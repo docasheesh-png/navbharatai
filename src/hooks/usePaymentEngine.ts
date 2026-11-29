@@ -20,6 +20,7 @@ import { launchPlayPurchase, consumePlayPurchase, pendingPlayPurchases, playBill
 import { fetchPlatformFeePct, DEFAULT_PLATFORM_FEE_PCT } from '../lib/platformFee';
 import { unlockHeaders } from '../lib/appLock';
 import { recordNonFatal } from '../lib/observability';
+import { useRechargeClosed } from '../lib/rechargeClosed';
 
 export interface UsePaymentEngineDeps {
   /** The signed-in Firebase user (or null when anonymous). Payment actions no-op when null. */
@@ -102,6 +103,13 @@ export function usePaymentEngine({ user, addLog }: UsePaymentEngineDeps) {
   const [giftFaceInput, setGiftFaceInput] = useState<string>('500');
   const [isBuyingGift, setIsBuyingGift] = useState(false);
   const [giftError, setGiftError] = useState<string | null>(null);
+  /**
+   * RECHARGES CLOSED (owner 2026-11-29). A second chokepoint beside the Apple one: while closed, no
+   * screen can open a gateway order or a Play purchase from here. The server refuses as well
+   * (RECHARGE_CLOSED), so this only spares the user a dead round-trip. Finishing purchases that were
+   * ALREADY paid (the pending Play sweep, verify, the webhook) is untouched.
+   */
+  const rechargeClosed = useRechargeClosed();
   const [giftCodes, setGiftCodes] = useState<GiftCodeRow[]>([]);
   /**
    * The code this session just bought, shown large the moment it exists.
@@ -195,6 +203,7 @@ export function usePaymentEngine({ user, addLog }: UsePaymentEngineDeps) {
      * this is the net under that, and it is the half that cannot be forgotten.
      */
     if (storeRail === 'none') return;
+    if (rechargeClosed) return;
     setIsRecharging(true);
     // START THE GATEWAY SDK DOWNLOADING NOW, beside the order call rather than after it (admin
     // 2026-09-21, a 5-10 s wait on our own page). The SDK needs no session id, so the two are
@@ -298,6 +307,7 @@ export function usePaymentEngine({ user, addLog }: UsePaymentEngineDeps) {
    */
   const buyStorePack = useCallback(async (productId: string): Promise<PurchaseOutcome> => {
     if (!user) return 'failed';
+    if (rechargeClosed) return 'failed';
     const pack = storeConfig?.packs.find((p) => p.productId === productId) ?? null;
     setBuyingProductId(productId);
     setStorePurchaseNotice(null);
@@ -328,7 +338,7 @@ export function usePaymentEngine({ user, addLog }: UsePaymentEngineDeps) {
     } finally {
       setBuyingProductId(null);
     }
-  }, [user, storeConfig, creditPlayPurchase]);
+  }, [user, storeConfig, creditPlayPurchase, rechargeClosed]);
 
   /**
    * Replay any purchase Google still considers undelivered — the crash/offline safety net.
@@ -447,6 +457,7 @@ export function usePaymentEngine({ user, addLog }: UsePaymentEngineDeps) {
     // The same Apple 3.1.1 chokepoint the recharge obeys: a device that may not buy cannot open an
     // order, however it reached the button.
     if (storeRail === 'none') return;
+    if (rechargeClosed) return;
     setGiftError(null);
     setIsBuyingGift(true);
     warmCheckout();
@@ -646,5 +657,6 @@ export function usePaymentEngine({ user, addLog }: UsePaymentEngineDeps) {
     giftCodes, loadingGiftCodes, giftBounds,
     lastGiftCode, setLastGiftCode,
     fetchGiftCodes, createGiftOrder,
+    rechargeClosed,
   };
 }

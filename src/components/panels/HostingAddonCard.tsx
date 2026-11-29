@@ -10,6 +10,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import { authHeaders } from '../../lib/authedFetch';
 import { unlockHeaders } from '../../lib/appLock';
+import { useRechargeClosed, RECHARGE_CLOSED_NOTE } from '../../lib/rechargeClosed';
 import { addonAgreementTerms, type HostingAddon, type HostingAddonRecord } from '../../lib/hostingAddons';
 
 interface Menu {
@@ -23,6 +24,8 @@ export function HostingAddonCard({ userId, onWalletChanged, onToast }: {
   onToast: (message: string, type?: 'success' | 'error' | 'info' | 'warning') => void;
 }) {
   const [menu, setMenu] = useState<Menu | null>(null);
+  /** Recharges closed (owner 2026-11-29): nothing new to add; removing still works. */
+  const rechargeClosed = useRechargeClosed();
   const [busy, setBusy] = useState('');
   const [reviewing, setReviewing] = useState<string | null>(null);
   const [agreed, setAgreed] = useState(false);
@@ -107,6 +110,9 @@ export function HostingAddonCard({ userId, onWalletChanged, onToast }: {
                 <p className="text-[11px] text-muted mt-0.5">{addon.summary}</p>
                 <p className="text-[11px] text-ink mt-1">{mine.length} active{addon.max ? ` · up to ${addon.max}` : ''}</p>
               </div>
+              {rechargeClosed ? (
+                <p className="shrink-0 text-[11px] font-bold text-muted" data-testid="recharge-closed-note">{RECHARGE_CLOSED_NOTE}</p>
+              ) : (
               <button
                 type="button"
                 disabled={busy !== '' || mine.length >= addon.max}
@@ -115,8 +121,9 @@ export function HostingAddonCard({ userId, onWalletChanged, onToast }: {
               >
                 <Plus className="w-3.5 h-3.5" /> Add
               </button>
+              )}
             </div>
-            {open && (
+            {open && !rechargeClosed && (
               <div className="space-y-2 pt-1">
                 <ul className="text-[11px] text-muted space-y-1 list-disc pl-4">
                   {addonAgreementTerms(addon).map((line) => <li key={line}>{line}</li>)}

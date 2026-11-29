@@ -152,7 +152,7 @@ describe('🧱 a colony house is a wall', () => {
       for (let i = 0; i < 4; i++) t.map.update(t.plot.x + 5000, t.plot.z + 5000, 0);
       expect(t.map.colonyMesh.stats().colliders, quality).toBe(0);
     }
-  });
+  }, 45_000); // builds three towns (phone/mid/desktop); ~16 s on a loaded CI runner, so the default 20 s cap flaked
 
   it('the wall is what is drawn: every solid box is one of the drawn boxes, and awnings, crowns, slabs and tanks are never solid', () => {
     const t = townAt('shop', 'desktop');

@@ -1,4 +1,5 @@
 import { maskWalletForView, freeProgramPaused } from '../lib/freeProgram';
+import { refuseWhileRechargeClosed, refuseRenewOnWhileRechargeClosed } from '../lib/rechargeClosed';
 import type { Express, Request, Response } from 'express';
 // ADMIN-SDK binding (security-rules-bypassing) — see serverDb.ts. Reads/writes user_token_wallets,
 // which navbharat-prod's rules restrict to the owner (server is unauthenticated → was denied).
@@ -139,7 +140,7 @@ export function registerWalletRoutes(app: Express): void {
     }
   });
 
-  app.post('/api/wallet/:userId/hosting-plan/purchase', requireUserMatch('userId'), async (req: Request, res: Response) => {
+  app.post('/api/wallet/:userId/hosting-plan/purchase', refuseWhileRechargeClosed, requireUserMatch('userId'), async (req: Request, res: Response) => {
     try {
       // 🔒 APP LOCK (admin 2026-09-13). Checked BEFORE anything is charged, so a refusal costs the user
       // nothing but a PIN entry. Invisible to everyone who has not set a PIN or locked this area.
@@ -183,7 +184,7 @@ export function registerWalletRoutes(app: Express): void {
     }
   });
 
-  app.post('/api/wallet/:userId/hosting-plan/auto-renew', requireUserMatch('userId'), async (req: Request, res: Response) => {
+  app.post('/api/wallet/:userId/hosting-plan/auto-renew', refuseRenewOnWhileRechargeClosed, requireUserMatch('userId'), async (req: Request, res: Response) => {
     // 🔒 APP LOCK. Auto-renew decides whether this account is charged AGAIN, so it is guarded alongside
     // the purchase itself — switching it on is a commitment, and switching it off is one a thief would
     // never make but an argument over a shared phone might.
@@ -212,7 +213,7 @@ export function registerWalletRoutes(app: Express): void {
     }
   });
 
-  app.post('/api/wallet/:userId/hosting-addons/purchase', requireUserMatch('userId'), async (req: Request, res: Response) => {
+  app.post('/api/wallet/:userId/hosting-addons/purchase', refuseWhileRechargeClosed, requireUserMatch('userId'), async (req: Request, res: Response) => {
     try {
       const blocked = await appLockBlocks(req, routeParam(req.params.userId), 'hosting-addon-purchase');
       if (blocked) return res.status(blocked.status).json(blocked.body);

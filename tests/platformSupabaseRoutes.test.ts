@@ -31,6 +31,9 @@ import { registerResellHostingRoutes } from '../src/server/routes/resellHosting'
 let server: Server;
 let origin: string;
 beforeEach(async () => {
+  // These tests exercise the paid database purchase itself, so recharges are reopened here; the closed
+  // answer is proven in tests/rechargeClosed.test.ts.
+  vi.stubEnv('RECHARGE_CLOSED', 'off');
   vi.stubEnv('NAVBHARAT_SUPABASE_DEFAULT', 'on'); vi.stubEnv('NAVBHARAT_SUPABASE_TOKEN', 'fixture');
   vi.stubEnv('NAVBHARAT_SUPABASE_ORG', 'hkfoligpzrmcasgtzeoe');
   vi.stubEnv('NAVBHARAT_SUPABASE_PRODUCTION_APPROVED', 'on'); vi.stubEnv('NAVBHARAT_SUPABASE_MAX_PROJECTS', '2');

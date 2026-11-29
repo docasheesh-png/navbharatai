@@ -5467,3 +5467,28 @@ What it gates (each is a middleware placed BEFORE the route's own rate limit, ba
 | `GET /api/agentv3/status` | `enabled: true`, `billed: false`, `powerUnlocked: true`, `saleNotice: true` — no wallet chip, no tier locks, no upgrade prompt. |
 
 Untouched: Chat, Professional, existing previews, hosted/published apps, file viewing, history, publish/unpublish, the in-app AI of published apps. No data is deleted. Tests: `tests/proSaleNotice.test.ts`, `tests/proSaleNoticeLeavesFreeChatAlone.test.ts`, `tests/proSaleNoticeLeavesProfessionalAlone.test.ts`.
+
+### RECHARGE_CLOSED (code default: ON; not set in Cloud Run) — 2026-11-29
+
+Recharges are closed (owner decision 2026-11-29). `src/server/lib/rechargeClosed.ts`. Unset means ON; `off`
+(also `0`, `false`, `no`) reopens every purchase exactly as before. While ON, no user can buy credits, recharge,
+top up or subscribe.
+
+| Route | While ON |
+|---|---|
+| `POST /api/payment/create-order` (recharge, Professional Pass, gift code) | 403 `{code:'RECHARGE_CLOSED', charged:false, error:'Recharge is currently closed.'}` before any gateway order exists |
+| `GET /api/payment/store/packs` | `{enabled:false, packs:[]}`, so the phone app has no Play/App Store pack to buy |
+| `POST /api/wallet/:userId/hosting-plan/purchase`, `.../hosting-addons/purchase` | 403 RECHARGE_CLOSED, wallet not debited |
+| `POST /api/agentv3/resell/server`, `/resell/database`, `/resell/database/dedicated` | 403 RECHARGE_CLOSED, nothing started or charged |
+| `POST /api/wallet/:userId/hosting-plan/auto-renew`, `/api/agentv3/resell/auto-renew` | turning renewal ON is refused; turning it OFF still works |
+| `GET /api/payment/recharge-status` | `{closed, note}`: what every buy screen asks before showing a control |
+
+**Deliberately left open so no user's money is lost:** the gateway webhook, `verify-payment`, `verify-redirect`
+and `reconcile` (they finish orders paid before or during the switch), `store/verify` (the store has already
+charged the user when it arrives), `redeem-coupon` (already-paid codes), every stop/remove/refund-unused-days
+route, wallet reads, and the existing hosting renewal sweep for plans whose auto-renew was already on.
+Existing balances keep working in Chat, Professional and everywhere else.
+
+UI: Wallet & Billing's top-up, the gift purchase, the hosting plan and add-on cards, the publish-time
+server/database choice and the profile wallet card show "Recharge is currently closed." instead of a buy
+button. Tests: `tests/rechargeClosed.test.ts`, `tests/rechargeClosedLeavesBalancesAlone.test.ts`.

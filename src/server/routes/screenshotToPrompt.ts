@@ -98,7 +98,7 @@ const s2pLimiter = () => rateLimiter({
 });
 
 export function registerScreenshotToPromptRoutes(app: Express): void {
-  app.post('/api/screenshot/to-prompt', proSaleNoticeScreenshotGate, freeModuleInferenceScope, s2pLimiter(), validateBody(schema), inAiSpendZone(async (req: Request, res: Response) => {
+  app.post('/api/screenshot/to-prompt', freeModuleInferenceScope, proSaleNoticeScreenshotGate, s2pLimiter(), validateBody(schema), inAiSpendZone(async (req: Request, res: Response) => {
     if (strictFreeRequired()) { const error = new StrictFreeCapabilityError('screenshot-vision'); res.status(error.status).json({ code: error.code, error: error.message }); return; }
     const body = req.body as { image?: string; imageType?: string; style?: string; framework?: string; includeJs?: boolean };
     const image = typeof body.image === 'string' ? body.image.trim() : '';

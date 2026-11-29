@@ -1,7 +1,7 @@
 // THE ATHREE MAP IS WIRED, AND WIRED HONESTLY (admin plan 2026-11-14): the recipe tool decides from the REQUEST through the same
 // pure intent the tests in src/server/lib/athreeMap check, so the builder cannot put a world under an app that has none, cannot
 // override a refusal, and the library lists the map only while it is switched on. These tests drive the REAL ToolDispatcher.
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { ToolDispatcher, type ActuatorPort } from '../src/server/AgentV3/ToolDispatcher';
 import { WorkspaceState } from '../src/server/AgentV3/WorkspaceState';
 import { AgentEventStream } from '../src/server/AgentV3/AgentEventStream';
@@ -10,6 +10,10 @@ import { defaultToolCatalog, CATALOG_TOOL_NAMES } from '../src/server/AgentV3/To
 import { GAME_RECIPES } from '../src/server/lib/gameRecipeLayers';
 import { searchGameLibrary } from '../src/server/AgentV3/gameAssets/gameLibrary';
 import { ATHREE_MAP } from '../src/server/lib/athreeMap/athreeMapLibrary';
+
+// These tests write the real Athree map files through the dispatcher; on a loaded CI runner one passed the
+// default 20 s cap and flaked. A 45 s limit for this file only; no production code changes.
+vi.setConfig({ testTimeout: 45_000 });
 
 class Fake implements ActuatorPort {
   files = new Map<string, string>();

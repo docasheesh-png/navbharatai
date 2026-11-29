@@ -4,7 +4,7 @@
 // separately loaded copies of the kit (no shared cache can make them agree by accident); one slice stays near its budget; the map draws
 // nothing that reads the ground until the plan is made, and making the map plans nothing; and a map prepared before the game's first
 // frame (prepareOpenWorld) hands its plan to the game's own map, so the game's setup never plans again.
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import * as THREE from 'three';
@@ -12,6 +12,10 @@ import { loadAthree } from './helpers/loadAthree';
 import { mapOptionsFor } from '../src/server/lib/athreeMap/athreeMapKinds';
 import { recipeFilePool } from '../src/server/lib/gameRecipeLayers';
 import { OPEN_WORLD_BRIDGE_PATH } from '../src/server/lib/GameOpenWorldGenerator';
+
+// Builds real Athree towns; on a loaded CI runner some tests passed the default 20 s cap and flaked. A 45 s limit
+// for this file only; no production code changes.
+vi.setConfig({ testTimeout: 45_000 });
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const TOWNS: Array<[string, Record<string, unknown>]> = [

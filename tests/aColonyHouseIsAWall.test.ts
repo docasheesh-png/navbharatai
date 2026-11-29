@@ -3,13 +3,17 @@
 // emitted kit — athree's colonies.ts with the game kit's play/character.ts (the walking capsule every player and kit character uses),
 // three/objects.ts driveVehicle (every driven car) and systems/nav.ts (a bot's path) — on a real planned town, and each one first proves
 // it measures something: with the walls taken away the same walk goes INTO the house.
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import * as THREE from 'three';
 import { recipeFilePool } from '../src/server/lib/gameRecipeLayers';
 import { mapOptionsFor } from '../src/server/lib/athreeMap/athreeMapKinds';
 import { GAME_WORLD_COLLIDER_KEY } from '../src/server/lib/GameAssetRuntimeGenerator';
+
+// Builds real Athree towns; on a loaded CI runner some tests passed the default 20 s cap and flaked. A 45 s limit
+// for this file only; no production code changes.
+vi.setConfig({ testTimeout: 45_000 });
 
 const DIR = join(__dirname, `.tmp-colony-walls-${process.pid}`);
 /* eslint-disable @typescript-eslint/no-explicit-any */

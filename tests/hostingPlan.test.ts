@@ -365,7 +365,8 @@ describe('plan wiring', () => {
     for (const route of ['hosting-plan\'', 'hosting-plan/purchase', 'hosting-plan/auto-renew']) {
       const at = src.indexOf(route);
       expect(at).toBeGreaterThan(-1);
-      expect(src.slice(at, at + 80)).toContain("requireUserMatch('userId')");
+      // 140, not 80: a purchase route may carry the recharge-closed gate before the ownership check.
+      expect(src.slice(at, at + 140)).toContain("requireUserMatch('userId')");
     }
   });
 

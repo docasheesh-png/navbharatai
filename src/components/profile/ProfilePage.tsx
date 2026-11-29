@@ -881,7 +881,7 @@ export function ProfilePage({ effectiveDeviceMode, user, onNavigateToBilling, on
             */}
             <div className="text-left">
               <p className="text-sm font-black text-ink">{purchasesBlocked || rechargeClosed ? 'Wallet' : 'Add Balance'}</p>
-              <p className="text-[10px] text-faint">{purchasesBlocked ? 'Balance and history' : rechargeClosed ? RECHARGE_CLOSED_NOTE : 'Recharge via UPI / Card'}</p>
+              <p className="text-[10px] text-faint">{rechargeClosed && !purchasesBlocked ? RECHARGE_CLOSED_NOTE : purchasesBlocked ? 'Balance and history' : 'Recharge via UPI / Card'}</p>
             </div>
             <ChevronRight className="w-4 h-4 text-faint ml-auto group-hover:text-accent-text transition-colors" />
           </button>

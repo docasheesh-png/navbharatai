@@ -60,7 +60,7 @@ export async function freeChainRequestContext(req: Request, input: { tier: strin
   const healthTurn = HEALTH_TURN_PATTERN.test(input.message.toLowerCase())
     || req.body?.mode === 'doctor' || req.body?.mode === 'health';
   // Paid ordering for the added rungs (ALL_PROVIDERS). Read only when that switch is on; a health turn never uses it.
-  const paidUser = allProvidersEnabled() && !healthTurn ? await isPaidChatUser(req, uid) : false;
+  const paidUser = allProvidersEnabled() && !healthTurn && !privateTurn ? await isPaidChatUser(req, uid) : false;
   return { uid, ...(entryAdmission ? { entryAdmission } : {}), ...(paidUser ? { paidUser: true } : {}), conversationKey: conversationHash(uid, conversation), privateTurn, healthTurn,
     ...(input.replyLanguage ? { replyLanguage: input.replyLanguage } : {}),
     teachingTurn: typeof req.body?.mode === 'string' && /^(teacher|teacher_ai|exam|exam_mode|tutor|study)$/i.test(req.body.mode),

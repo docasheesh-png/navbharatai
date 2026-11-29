@@ -265,9 +265,10 @@ export class UniversalAIRouter {
     if (context.healthTurn || strictFreeRequired() || fixedTextChainSelected()) return null;
     const mod = await import('./AllProviders/chain');
     const paid = context.paidUser === true;
-    const plan = mod.planExtraRungs({ surface: 'chat', paid, health: false, seed: `${context.uid}:${context.conversationKey}:${Date.now()}` });
+    // A private turn (profile/memory) keeps FreeChain's own exclusion of paid rungs: nothing is added.
+    const plan = mod.planExtraRungs({ surface: 'chat', paid, health: false, private: context.privateTurn === true, seed: `${context.uid}:${context.conversationKey}:${Date.now()}` });
     if (!plan || (!plan.race.length && !plan.before.length && !plan.after.length)) return null;
-    const turn = { surface: 'chat' as const, paid, health: false, system: systemPrompt, prompt: this.buildPrompt(message, history), signal, ...(onText ? { onText } : {}) };
+    const turn = { surface: 'chat' as const, paid, health: false, private: context.privateTurn === true, system: systemPrompt, prompt: this.buildPrompt(message, history), signal, ...(onText ? { onText } : {}) };
     return { plan, turn, runFront: mod.runFront, runRungsInOrder: mod.runRungsInOrder, NoticeGate: mod.NoticeGate };
   }
 

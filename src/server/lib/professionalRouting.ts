@@ -36,7 +36,7 @@ export interface ProfessionalDispatchOptions {
    * `paid` = existing Pass holder or free-listed account. Every other caller (Other-AI tools, developer API, Doctor
    * AI) leaves this unset and gets exactly the chain below, unchanged.
    */
-  allProviders?: { paid: boolean; health: boolean };
+  allProviders?: { paid: boolean; health: boolean; private?: boolean };
 }
 function assertProfessionalDispatch(opts?: ProfessionalDispatchOptions): void { opts?.signal?.throwIfAborted(); opts?.beforeDispatch?.(); }
 
@@ -124,9 +124,10 @@ export async function callProfessionalAIWithUsage(
 async function professionalExtra(systemPrompt: string, prompt: string, opts: ProfessionalDispatchOptions) {
   const mod = await import('../AI/AllProviders/chain');
   const paid = opts.allProviders?.paid === true;
-  const plan = mod.planExtraRungs({ surface: 'professional', paid, health: false });
+  const privateTurn = opts.allProviders?.private === true;
+  const plan = mod.planExtraRungs({ surface: 'professional', paid, health: false, private: privateTurn });
   if (!plan || (!plan.race.length && !plan.before.length && !plan.after.length)) return null;
-  return { mod, plan, turn: { surface: 'professional' as const, paid, health: false, system: systemPrompt, prompt, ...(opts.signal ? { signal: opts.signal } : {}) } };
+  return { mod, plan, turn: { surface: 'professional' as const, paid, health: false, private: privateTurn, system: systemPrompt, prompt, ...(opts.signal ? { signal: opts.signal } : {}) } };
 }
 
 /** An added rung's answer in the shape `answer()` prices. `provider`/`model` stay ADMIN-ONLY (spend record). */

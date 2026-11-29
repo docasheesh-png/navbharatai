@@ -26,6 +26,12 @@ export interface ExtraTurn {
   paid: boolean;
   /** Health / medical turn: nothing is added, the existing chain runs unchanged. */
   health: boolean;
+  /**
+   * Private turn: the user's profile or memory is in the prompt (FreeChainContext.privateTurn for Chat; a
+   * memory-on professional for a signed-in user, or recalled memory, for Professional). Only `privateOk` rungs
+   * are added — the same exclusion FreeChain already applies to its paid rungs.
+   */
+  private?: boolean;
   system?: string;
   prompt: string;
   signal?: AbortSignal;
@@ -57,8 +63,14 @@ function hashPercent(seed: string): number {
 }
 
 /** The added rungs for this turn, or null when nothing is added (switch off, health turn). Pure apart from env. */
-export function planExtraRungs(turn: Pick<ExtraTurn, 'surface' | 'paid' | 'health' | 'seed'>, env: Env = process.env): ExtraPlan | null {
+export function planExtraRungs(turn: Pick<ExtraTurn, 'surface' | 'paid' | 'health' | 'seed' | 'private'>, env: Env = process.env): ExtraPlan | null {
   if (turn.health || !allProvidersEnabled(env)) return null;
+  if (turn.private) {
+    // Privacy first, for paid and free alike: no race, no expensive or reseller rung — only rungs FreeChain
+    // itself lets serve a private turn, after the existing chain.
+    const safe = (turn.surface === 'professional' ? freeChainRungsForProfessional(env) : []).filter((r) => r.privateOk === true);
+    return { race: [], before: [], after: safe };
+  }
   const cheap = rungsFor(CHEAP_ORDER, env);
   const professionalFree = turn.surface === 'professional' ? freeChainRungsForProfessional(env) : [];
   if (turn.paid) {

@@ -11,7 +11,7 @@ import { resellerGatewayState } from '../../lib/resellerGateways';
 import { moyiBuilderModels, moyiBuilderRate, MOYI_BUILDER_LABEL } from '../../AgentV3/moyiBuilder';
 import { opusRate, sonnetRate } from '../../AgentV3/pricing';
 import { isProviderSwitchedOff } from '../../lib/providerSwitches';
-import { freeChainConfig } from '../FreeChain/config';
+import { freeChainConfig, isPaidRung } from '../FreeChain/config';
 import { parseEnvNumber } from '../../lib/envNumber';
 import { ALL_PROVIDERS_BLOCKED, type Env } from './config';
 
@@ -36,6 +36,12 @@ export interface ExtraRung {
   priceOut: number;
   /** Ask for token usage in the stream (`stream_options`). Only where the provider is known to accept it. */
   streamUsage?: boolean;
+  /**
+   * May serve a PRIVATE turn (the user's profile or memory is in the prompt). Only the Free Chat rungs that
+   * FreeChain itself lets serve private turns carry this (its free-plan rungs and CheaperInference); every
+   * metered/reseller rung here is kept away from private turns, exactly as FreeChain keeps its paid rungs away.
+   */
+  privateOk?: boolean;
 }
 
 const clean = (v: string | undefined): string => String(v ?? '').trim();
@@ -182,7 +188,9 @@ export function freeChainRungsForProfessional(env: Env = process.env): ExtraRung
     let url: string;
     try { const u = new URL(r.baseURL); if (u.protocol !== 'https:') continue; url = `${r.baseURL.replace(/\/+$/, '')}/chat/completions`; } catch { continue; }
     out.push({ id: `fc-${r.id}`, family, label: r.id === 'openrouter' ? 'OPENROUTER' : `FREECHAIN_${r.id.toUpperCase()}`, model: r.model, wire: 'openai', url, apiKey: r.key,
-      streamUsage: r.streamUsage, cost: 'cheap', priceIn: r.priceIn, priceOut: r.priceOut });
+      streamUsage: r.streamUsage, cost: 'cheap', priceIn: r.priceIn, priceOut: r.priceOut,
+      // FreeChain's own private/health rule (runtime.ts rungReason): paid rungs are excluded, CheaperInference is not.
+      ...(!isPaidRung(r.id) || r.id === 'cheapinf' ? { privateOk: true } : {}) });
   }
   return out.filter(usable);
 }

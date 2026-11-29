@@ -992,6 +992,7 @@ paid, health). The existing chains (FreeChain, the legacy `free` ladder, `profes
 | Free Professional | GLM leader → Vertex (unchanged) → Free Chat's Groq / Cloudflare / OpenRouter / CheaperInference / DeepInfra rungs (when configured) → cheap rungs → expensive (last resort) |
 | Paid Professional | race → remaining expensive → GLM leader → `professional` namespace (unchanged) → cheap rungs |
 | Health turns, health professionals, Doctor AI | **unchanged** — no added rung, no race |
+| Private turns (saved profile or memory in the prompt) | FreeChain's existing exclusion kept: no race, no reseller or expensive rung. Chat adds nothing; Professional adds only the Free Chat rungs FreeChain lets serve private turns |
 
 - **🔴 Owner override, recorded:** expensive models may serve a FREE turn as the very last resort. This overrides the
   free-tier price ceiling (`freeTierCostCeiling.ts`, kimi-k2.7 line) and the "GLM + Vertex only" rule for free

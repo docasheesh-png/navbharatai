@@ -146,6 +146,30 @@ describe('kill switches', () => {
   });
 });
 
+describe('private turns keep FreeChain\'s paid-rung exclusion', () => {
+  const FREE_RUNGS = { FREE_CHAIN_GROQ_API_KEY: 'test-groq', FREE_CHAIN_GROQ_MODEL: 'openai/gpt-oss-120b', FREE_CHAIN_GROQ_FREE_VERIFIED_UNTIL: '2999-01-01' };
+  it('Chat, paid or free: nothing is added (no race, no reseller, no expensive model)', () => {
+    for (const paid of [true, false]) {
+      const plan = planExtraRungs({ surface: 'chat', paid, health: false, private: true }, env({ CHAT_SUPPLIER_SPREAD: 'on', CHAT_SUPPLIER_SPREAD_PERCENT: '100' }))!;
+      expect(plan).toEqual({ race: [], before: [], after: [] });
+    }
+  });
+  it('Professional: only the Free Chat rungs FreeChain lets serve a private turn, after the existing chain', () => {
+    const open = planExtraRungs({ surface: 'professional', paid: true, health: false }, env(FREE_RUNGS))!;
+    expect(ids(open.after)).toContain('fc-groq');
+    const plan = planExtraRungs({ surface: 'professional', paid: true, health: false, private: true }, env(FREE_RUNGS))!;
+    expect(plan.race).toEqual([]);
+    expect(plan.before).toEqual([]);
+    expect(ids(plan.after)).toEqual(['fc-groq']);
+    expect(plan.after.every((r) => r.privateOk === true)).toBe(true);
+  });
+  it('no native added rung (metered or reseller) may serve a private turn', () => {
+    const all = rungsFor([...CHEAP_ORDER, ...EXPENSIVE_PAID_ORDER], env());
+    expect(all.length).toBeGreaterThan(5);
+    expect(all.some((r) => r.privateOk)).toBe(false);
+  });
+});
+
 describe('pre-dispatch policy', () => {
   it('an added rung obeys the same legacy-dispatch policy as every other provider: refused ⇒ nothing is sent', async () => {
     network(() => ({ chunks: ['should never be sent'] }));

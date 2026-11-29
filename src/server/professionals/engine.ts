@@ -169,7 +169,7 @@ export interface ProfessionalChatOptions {
    */
   allProvidersPaid?: boolean;
   /** Resolved by the engine from `allProvidersPaid`; never set by a caller. */
-  allProviders?: { paid: boolean; health: boolean };
+  allProviders?: { paid: boolean; health: boolean; private?: boolean };
 }
 
 /** One professional turn, with what the model call cost — see ProfessionalAnswer / chatSpend.ts. */
@@ -295,8 +295,10 @@ async function runProfessionalChatInContext(
   // chunks carrying THIS conversation's id are eligible — a second Teacher AI window never sees what was
   // said in the first. The chunks are verbatim text, which is exactly what must not cross.
   const memoryScope = `professional:${config.id}`;
+  let recalledMemory = false;
   try {
     const recalled = await retrieveMemoryBlock(verifiedUserId, memoryScope, message, recentTurns.map((m) => m.content), conversationId);
+    recalledMemory = !!recalled;
     // Through the one door (lib/platformContext.ts): recall goes to the SYSTEM prompt, never in front of
     // the user's words — a model quotes what it finds in the user turn (admin 2026-10-17).
     if (recalled) ({ system: systemPrompt, user: prompt } = placePlatformContext({ system: systemPrompt, user: prompt, blocks: [{ label: 'Recalled from earlier in this conversation', body: recalled }] }));
@@ -315,7 +317,9 @@ async function runProfessionalChatInContext(
   const callerOpts: ProfessionalChatOptions = { ...opts };
   delete callerOpts.allProviders;
   const dispatchOpts: ProfessionalChatOptions = opts.allProvidersPaid === undefined ? callerOpts
-    : { ...callerOpts, allProviders: { paid: opts.allProvidersPaid === true, health: isHealthProfessionalTurn(config.id, message) } };
+    : { ...callerOpts, allProviders: { paid: opts.allProvidersPaid === true, health: isHealthProfessionalTurn(config.id, message),
+      // Private turn (the user's saved profile or recalled memory is in the prompt): FreeChain's paid-rung exclusion.
+      private: (!!memory && !!verifiedUserId) || recalledMemory } };
   const { content: raw, spend } = await resilientCall(systemPrompt, prompt, tier, dispatchOpts);
 
   // ALWAYS strip any memory block from what the user sees (even for memory-off

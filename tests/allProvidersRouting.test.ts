@@ -103,6 +103,17 @@ describe('Chat', () => {
     expect(hosts).toEqual([]);
   });
 
+  it('PRIVATE turn (profile/memory): FreeChain\'s paid-rung exclusion holds — no added rung, no race, even for a paid user', async () => {
+    mocks.chain.mockImplementation(async ({ onChunk }: any) => { onChunk?.('busy', 'notice'); return { ok: false, content: 'busy', provider: 'NONE', model: '', latencyMs: 1, reason: 'all-failed' }; });
+    const onChunk = vi.fn();
+    const out = await new UniversalAIRouter().routeStream('remember my name?', [], 'navbharat', 'sys', onChunk, undefined, false, { ...base, privateTurn: true, paidUser: true });
+    expect(out).toMatchObject({ ok: false, reason: 'all-failed' });
+    expect(onChunk).toHaveBeenCalledWith('busy', 'notice');
+    const routed = await new UniversalAIRouter().routeDetailed('remember my name?', [], 'navbharat', undefined, 'sys', false, undefined, { ...base, privateTurn: true });
+    expect(routed.ok).toBe(false);
+    expect(hosts).toEqual([]);
+  });
+
   it('ALL_PROVIDERS_CHAT=off: exactly today\'s path', async () => {
     vi.stubEnv('ALL_PROVIDERS_CHAT', 'off');
     mocks.chain.mockImplementation(async ({ onChunk }: any) => { onChunk?.('busy', 'notice'); return { ok: false, content: 'busy', provider: 'NONE', model: '', latencyMs: 1, reason: 'all-failed' }; });
@@ -134,6 +145,14 @@ describe('Professional', () => {
     expect(mocks.fallback).toHaveBeenCalled();
     expect(out.spend.provider).toBe('ENGINE_SC');
     expect(out.content).toBe('answer from api.surplusintelligence.ai');
+  });
+
+  it('PRIVATE turn (memory/profile in the prompt): no reseller or expensive rung, even for a paid user', async () => {
+    mocks.leader.mockResolvedValue({ response: { content: '', provider: 'GLM', model: 'x', latencyMs: 1 }, telemetry: { success: false } });
+    mocks.fallback.mockResolvedValue({ response: { content: '', provider: 'VERTEX', model: 'x', latencyMs: 1 }, telemetry: { success: false } });
+    await expect(callProfessionalAIWithUsage('sys', 'q', 'paid', { allProviders: { paid: true, health: false, private: true } })).rejects.toThrow('All AI providers failed.');
+    expect(mocks.leader).toHaveBeenCalled();
+    expect(hosts).toEqual([]);
   });
 
   it('HEALTH turn: existing chain only, even for a paid user', async () => {

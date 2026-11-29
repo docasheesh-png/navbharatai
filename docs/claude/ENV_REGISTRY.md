@@ -5448,4 +5448,4 @@ What it gates (each is a middleware placed BEFORE the route's own rate limit, ba
 | `POST /api/screenshot/to-prompt` | No vision call; `code: PRO_SALE_NOTICE` with the notice. |
 | `GET /api/agentv3/status` | `enabled: true`, `billed: false`, `powerUnlocked: true`, `saleNotice: true` — no wallet chip, no tier locks, no upgrade prompt. |
 
-Untouched: Chat, Professional, existing previews, hosted/published apps, file viewing, history, publish/unpublish, the in-app AI of published apps. No data is deleted. Tests: `tests/proSaleNotice.test.ts`.
+Untouched: Chat, Professional, existing previews, hosted/published apps, file viewing, history, publish/unpublish, the in-app AI of published apps. No data is deleted. Tests: `tests/proSaleNotice.test.ts`, `tests/proSaleNoticeLeavesFreeChatAlone.test.ts`, `tests/proSaleNoticeLeavesProfessionalAlone.test.ts`.

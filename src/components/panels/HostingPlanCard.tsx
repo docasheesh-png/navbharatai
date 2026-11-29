@@ -30,6 +30,7 @@ import { Globe, Database, Cpu, BadgeCheck, RefreshCw, Check , ChevronDown} from 
 import { authHeaders } from '../../lib/authedFetch';
 import { HOSTING_TIERS, hostingAgreementTerms, type HostingTier, HOSTING_OVERAGE_INR_PER_GB, FREE_PUBLISHED_APPS } from '../../lib/hostingTiers';
 import { unlockHeaders } from '../../lib/appLock';
+import { useRechargeClosed, RECHARGE_CLOSED_NOTE } from '../../lib/rechargeClosed';
 
 interface PlanStatus {
   enabled: boolean;
@@ -50,6 +51,8 @@ export function HostingPlanCard({ userId, onWalletChanged, onToast }: {
   onToast: (message: string, type?: 'success' | 'error' | 'info' | 'warning') => void;
 }) {
   const [status, setStatus] = useState<PlanStatus | null>(null);
+  /** Recharges closed (owner 2026-11-29): no new plan, no switching renewal back on. */
+  const rechargeClosed = useRechargeClosed();
   const [busy, setBusy] = useState(false);
   /** The tier whose terms are open for review. null = no purchase in progress. */
   const [reviewing, setReviewing] = useState<HostingTier | null>(null);
@@ -204,7 +207,7 @@ export function HostingPlanCard({ userId, onWalletChanged, onToast }: {
           {active && (
             <button
               onClick={toggleAutoRenew}
-              disabled={busy}
+              disabled={busy || (rechargeClosed && status.plan!.autoRenew === false)}
               className="px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider border border-line text-body hover:bg-raised disabled:opacity-50 flex items-center gap-1.5 shrink-0"
             >
               <RefreshCw className="w-3 h-3" />
@@ -298,6 +301,8 @@ export function HostingPlanCard({ userId, onWalletChanged, onToast }: {
 
                 {held ? (
                   <p className="text-[10px] font-black uppercase tracking-wider text-success">Your current plan</p>
+                ) : rechargeClosed ? (
+                  <p className="text-[10px] font-bold text-muted" data-testid="recharge-closed-note">{RECHARGE_CLOSED_NOTE}</p>
                 ) : (
                   <button
                     onClick={() => openTerms(tier)}
@@ -311,7 +316,7 @@ export function HostingPlanCard({ userId, onWalletChanged, onToast }: {
                 {/* THE AGREEMENT. Generated from the tier, so it can never quote a limit the meter
                     does not enforce. Buying is impossible until it is ticked — here for courtesy,
                     and on the server for real. */}
-                {open && (
+                {open && !rechargeClosed && (
                   <div className="rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 space-y-2">
                     <p className="text-[10px] font-black uppercase tracking-wider text-warn">Before you buy — please read</p>
                     <ul className="space-y-1.5">

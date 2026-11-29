@@ -30,6 +30,7 @@ import { auth as firebaseAuth } from '../../lib/firebase';
 import { sendVerificationEmail, linkGithubAccount, isGithubLinked, describeLinkGithubError } from '../../lib/accountVerificationActions';
 import { consumeProfileFocus, scrollToProfileVerifications, PROFILE_FOCUS_EVENT, PROFILE_VERIFICATIONS_ID } from '../../lib/profileFocus';
 import { ProfileEditForm } from './ProfileEditForm';
+import { useRechargeClosed, RECHARGE_CLOSED_NOTE } from '../../lib/rechargeClosed';
 
 // ── Types mirroring server responses ──────────────────────────────────────────
 
@@ -139,6 +140,8 @@ export function ProfilePage({ effectiveDeviceMode, user, onNavigateToBilling, on
    * two questions about one fact are how a surface drifts out of compliance while the other stays in.
    */
   const purchasesBlocked = isApplePlatform(nativePlatformName());
+  /** Recharges closed (owner 2026-11-29): the card still opens the wallet, but promises no recharge. */
+  const rechargeClosed = useRechargeClosed();
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [wallet, setWallet] = useState<WalletData | null>(null);
   const [monthlySpend, setMonthlySpend] = useState<MonthlySpend | null>(null);
@@ -877,8 +880,8 @@ export function ProfilePage({ effectiveDeviceMode, user, onNavigateToBilling, on
               the balance and the history.
             */}
             <div className="text-left">
-              <p className="text-sm font-black text-ink">{purchasesBlocked ? 'Wallet' : 'Add Balance'}</p>
-              <p className="text-[10px] text-faint">{purchasesBlocked ? 'Balance and history' : 'Recharge via UPI / Card'}</p>
+              <p className="text-sm font-black text-ink">{purchasesBlocked || rechargeClosed ? 'Wallet' : 'Add Balance'}</p>
+              <p className="text-[10px] text-faint">{rechargeClosed && !purchasesBlocked ? RECHARGE_CLOSED_NOTE : purchasesBlocked ? 'Balance and history' : 'Recharge via UPI / Card'}</p>
             </div>
             <ChevronRight className="w-4 h-4 text-faint ml-auto group-hover:text-accent-text transition-colors" />
           </button>

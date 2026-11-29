@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { Database, Server } from 'lucide-react';
 import { LONG_REQUEST_TIMEOUT_MS, fetchFailureLine } from '../../lib/longRequest';
 import { addonById } from '../../lib/hostingAddons';
+import { useRechargeClosed, RECHARGE_CLOSED_NOTE } from '../../lib/rechargeClosed';
 
 interface ResellSide {
   mode: 'included' | 'addon' | 'unavailable';
@@ -41,6 +42,8 @@ const SERVER_PRICE = addonById('server')?.priceInr ?? 0;
 
 export function ResellHostingChoice({ workspaceId, authedFetch, onOpenDatabaseSettings, busy }: ResellHostingChoiceProps) {
   const [options, setOptions] = useState<ResellOptions | null>(null);
+  /** Recharges closed (owner 2026-11-29): nothing new to buy here; stopping and own-database still work. */
+  const rechargeClosed = useRechargeClosed();
   const [serverAgreed, setServerAgreed] = useState(false);
   const [dbAgreed, setDbAgreed] = useState(false);
   const [dedicatedAgreed, setDedicatedAgreed] = useState(false);
@@ -124,10 +127,10 @@ export function ResellHostingChoice({ workspaceId, authedFetch, onOpenDatabaseSe
     const term = side.terms && side.terms.length > 0 ? side.terms[side.terms.length - 1] : null;
     return (
       <>
-        {side.canStart && term && <p className="text-[11px] text-muted leading-relaxed pl-5">{term}</p>}
+        {side.canStart && !rechargeClosed && term && <p className="text-[11px] text-muted leading-relaxed pl-5">{term}</p>}
         {side.autoRenew && (
           <label className="flex items-start gap-2 text-[11.5px] text-muted leading-relaxed">
-            <input type="checkbox" checked={side.autoRenew.on} disabled={working !== null}
+            <input type="checkbox" checked={side.autoRenew.on} disabled={working !== null || (rechargeClosed && !side.autoRenew.on)}
               onChange={(e) => void toggleRenew(side, e.target.checked)} className="mt-0.5" />
             <span>
               {side.autoRenew.on
@@ -182,14 +185,14 @@ export function ResellHostingChoice({ workspaceId, authedFetch, onOpenDatabaseSe
       {options?.server && (
         <p className="text-[11.5px] text-body leading-relaxed">{options.server.reason}</p>
       )}
-      {options?.server.canStart && (
+      {options?.server.canStart && !rechargeClosed && (
         <label className="flex items-start gap-2 text-[11.5px] text-muted leading-relaxed">
           <input type="checkbox" checked={serverAgreed} onChange={(e) => setServerAgreed(e.target.checked)} className="mt-0.5" />
           <span>{options.server.terms?.[0] || `₹${options.server.priceInr} from the money I added, only after the server is live.`}</span>
         </label>
       )}
       {renewBits(options?.server)}
-      {options?.server.canStart && (
+      {options?.server.canStart && !rechargeClosed && (
         <button
           type="button"
           disabled={!!busy || working !== null || !serverAgreed}
@@ -212,14 +215,14 @@ export function ResellHostingChoice({ workspaceId, authedFetch, onOpenDatabaseSe
       {options?.database && (
         <p className="text-[11.5px] text-body leading-relaxed">{options.database.reason}</p>
       )}
-      {options?.database.canStart && (
+      {options?.database.canStart && !rechargeClosed && (
         <label className="flex items-start gap-2 text-[11.5px] text-muted leading-relaxed">
           <input type="checkbox" checked={dbAgreed} onChange={(e) => setDbAgreed(e.target.checked)} className="mt-0.5" />
           <span>{options.database.terms?.[0] || `₹${options.database.priceInr} from the money I added, only after the database is ready.`}</span>
         </label>
       )}
       {renewBits(options?.database)}
-      {options?.database.canStart && (
+      {options?.database.canStart && !rechargeClosed && (
         <button
           type="button"
           disabled={!!busy || working !== null || !dbAgreed}
@@ -243,14 +246,14 @@ export function ResellHostingChoice({ workspaceId, authedFetch, onOpenDatabaseSe
       {(options?.dedicated?.canStart || options?.dedicated?.stopRef) && (
         <p className="text-[11.5px] text-body leading-relaxed">{options.dedicated.reason}</p>
       )}
-      {options?.dedicated?.canStart && (
+      {options?.dedicated?.canStart && !rechargeClosed && (
         <label className="flex items-start gap-2 text-[11.5px] text-muted leading-relaxed">
           <input type="checkbox" checked={dedicatedAgreed} onChange={(e) => setDedicatedAgreed(e.target.checked)} className="mt-0.5" />
           <span>{options.dedicated.terms?.[0] || `₹${options.dedicated.priceInr} from the money I added, only after the private database is ready.`}</span>
         </label>
       )}
       {renewBits(options?.dedicated)}
-      {options?.dedicated?.canStart && (
+      {options?.dedicated?.canStart && !rechargeClosed && (
         <button
           type="button"
           disabled={!!busy || working !== null || !dedicatedAgreed}
@@ -278,6 +281,9 @@ export function ResellHostingChoice({ workspaceId, authedFetch, onOpenDatabaseSe
         >
           Connect my own database
         </button>
+      )}
+      {rechargeClosed && (options?.server.canStart || options?.database.canStart || options?.dedicated?.canStart) && (
+        <p className="text-[11.5px] text-muted font-semibold" data-testid="recharge-closed-note">{RECHARGE_CLOSED_NOTE}</p>
       )}
       {note && <p className="text-[11.5px] text-warn leading-relaxed">{note}</p>}
     </div>

@@ -6,6 +6,7 @@
 // Cloud Run server stays the door it already was. Own hosting and the user's own Supabase stay ₹0.
 
 import type { Express, Request, Response } from 'express';
+import { refuseWhileRechargeClosed, refuseRenewOnWhileRechargeClosed } from '../lib/rechargeClosed';
 import { verifyFirebaseIdentity } from '../lib/authMiddleware';
 import { appLockBlocks } from '../lib/appLockEnforce';
 import { ownedByVerifiedUid } from '../lib/workspaceIdentity';
@@ -190,7 +191,7 @@ export function registerResellHostingRoutes(app: Express, deps: ResellRouteDeps)
     });
   });
 
-  app.post('/api/agentv3/resell/server', async (req: Request, res: Response) => {
+  app.post('/api/agentv3/resell/server', refuseWhileRechargeClosed, async (req: Request, res: Response) => {
     const who = await caller(req);
     if (!who) return noCharge(res, 401, 'Please sign in. Nothing was charged.');
     const blocked = await appLockBlocks(req, who.uid, 'hosting-addon-purchase');
@@ -252,7 +253,7 @@ export function registerResellHostingRoutes(app: Express, deps: ResellRouteDeps)
   });
 
   /** RESELL_AUTO_RENEW: switch auto-renew for ONE paid server/database on this app. Charges nothing. */
-  app.post('/api/agentv3/resell/auto-renew', async (req: Request, res: Response) => {
+  app.post('/api/agentv3/resell/auto-renew', refuseRenewOnWhileRechargeClosed, async (req: Request, res: Response) => {
     if (!resellAutoRenewEnabled()) return noCharge(res, 404, 'Auto-renew is not switched on yet. Nothing was changed.');
     const who = await caller(req);
     if (!who) return noCharge(res, 401, 'Please sign in. Nothing was changed.');
@@ -320,7 +321,7 @@ function dataOrigin(req: Request): string {
   return 'https://navbharatai.com';
 }
 
-  app.post('/api/agentv3/resell/database', async (req: Request, res: Response) => {
+  app.post('/api/agentv3/resell/database', refuseWhileRechargeClosed, async (req: Request, res: Response) => {
     // Old tabs accepted the shared-product price. Never silently substitute a paid Supabase order.
     if (platformSupabaseDefault()) return noCharge(res, 409, 'The default database has changed. Refresh Publish and review the current terms. Nothing was charged.');
     const who = await caller(req);
@@ -394,7 +395,7 @@ function dataOrigin(req: Request): string {
     return res.status(outcome.status).json(body);
   });
 
-  app.post('/api/agentv3/resell/database/dedicated', async (req: Request, res: Response) => {
+  app.post('/api/agentv3/resell/database/dedicated', refuseWhileRechargeClosed, async (req: Request, res: Response) => {
     const who = await caller(req);
     if (!who) return noCharge(res, 401, 'Please sign in. Nothing was charged.');
     const blocked = await appLockBlocks(req, who.uid, 'hosting-addon-purchase');

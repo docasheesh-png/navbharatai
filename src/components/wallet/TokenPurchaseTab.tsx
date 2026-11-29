@@ -29,6 +29,7 @@ import { TOKENS_PER_RUPEE } from '../../lib/walletPricing';
 import { quickAmounts, selectedQuickAmount } from '../../lib/walletQuickAmounts';
 import { paymentRows } from '../../lib/walletPaymentRows';
 import { TOP_UP_DOT_LABEL } from '../../lib/walletNeedsTopUp';
+import { useRechargeClosed, RECHARGE_CLOSED_NOTE } from '../../lib/rechargeClosed';
 
 export const MIN_BUY_INR = 1;
 export const MAX_BUY_INR = 999_999;
@@ -116,6 +117,8 @@ export function TokenPurchaseTab(props: TokenPurchaseTabProps) {
   const tokens = Math.round(split.creditInr * TOKENS_PER_RUPEE);
   const problem = buyAmountProblem(buyAmountInput);
   const picked = selectedQuickAmount(buyAmountInput);
+  /** Recharges closed (owner 2026-11-29): no top-up on any rail; the balance keeps working. */
+  const rechargeClosed = useRechargeClosed();
 
   return (
     <AppLockGate
@@ -135,7 +138,14 @@ export function TokenPurchaseTab(props: TokenPurchaseTabProps) {
             </div>
           )}
 
-          {storeRail === 'none' ? (
+          {rechargeClosed ? (
+            <div role="status" className="space-y-2 rounded-2xl border border-line bg-card p-5" data-testid="recharge-closed-note">
+              <h3 className="text-sm font-bold text-ink">{RECHARGE_CLOSED_NOTE}</h3>
+              <p className="text-sm text-muted">
+                Your balance, your apps and any tokens you already have all work exactly as before.
+              </p>
+            </div>
+          ) : storeRail === 'none' ? (
             // 🍎 Apple 3.1.1: stated, not hidden, and it does NOT say "buy on the website".
             <div className="space-y-2 rounded-2xl border border-line bg-card p-5">
               <h3 className="text-sm font-bold text-ink">Buying tokens is not available in this app</h3>

@@ -5427,6 +5427,29 @@ The turn-end probe sweep (`src/server/AgentV3/scratchProbes.ts`, `buildPhases/tu
 
 The game photo judge (`src/server/AgentV3/gamePhotoJudge.ts`, Kadam 1, admin decision 2026-11-27). Unset means ON; `off` stops it. After a game turn's playtest, it asks at most three yes/no questions derived from THIS request (an item in the hero's hand, enemies on screen, ground/road not covered by haze or water, houses visible) about the playtest's proof pictures, in ONE vision-chain call with a hard 25 s limit (12 s per provider). Weak and Normal use the free vision chain (no Claude); Strong may reach Claude last. A clear NO becomes `GAME_DEFECT_ASK_NOT_MET` with the question and answer as evidence; YES, UNCLEAR, no reply, a timeout or no readable picture says nothing about the game. The call's REAL reported tokens go on the build's own usage ledger in billing phase `game-photo-judge`, so the markup and "a failed build is never charged" apply as for every build cost; unreported tokens are recorded as unmeasured, never estimated. A judge with no clear answer is a barren phase (the platform's cost). One admin-only `GAME_PHOTO_JUDGE` report line; the provider and model are in its admin-only detail.
 
+### PRO_SALE_NOTICE (code default: ON; not set in Cloud Run) — 2026-11-29
+
+NavBharatAI Pro closed for sale (owner decision 2026-11-29, `src/server/AgentV3/proSaleNotice.ts`). Unset means ON, so a deploy shows the notice with no configuration. `off` (also `0`, `false`, `no`) restores normal Pro exactly as before.
+
+While ON, every Pro build request from every user (web and the phone apps, which call the same backend) is answered with this fixed text as a normal assistant reply, and nothing is built:
+
+> NavBharatAI is temporarily out of service.
+>
+> NavBharatAI is currently for sale. If you're interested in acquiring the platform, please contact us at info@navbharatai.com
+
+What it gates (each is a middleware placed BEFORE the route's own rate limit, ban, free-program pause, sign-in, plan and wallet checks, so nobody sees a limit or upgrade message first):
+
+| Route | While ON |
+|---|---|
+| `POST /api/agentv3/chat` (new app, follow-up, retry, resume, template, starter chip, Plan/Advise lanes, queued step) | Streams the notice as narration + `done` + `result` (`steps: 0`, billed 0, `code: PRO_SALE_NOTICE`). No model call, tool, sandbox, deploy, queue job or credit debit. |
+| `POST /api/agentv3/feature-plan` | `show: false` — no feature card in front of a build that will not run. |
+| `POST /api/agentv3/preview-error/auto-repair` | `run: false` — no automatic repair, no sandbox browse. |
+| `POST /api/agentv3/queue/next` | Read-only: the stored queue with `claimed: null`. Saved steps are kept, never drained. |
+| `POST /api/screenshot/to-prompt` | No vision call; `code: PRO_SALE_NOTICE` with the notice. |
+| `GET /api/agentv3/status` | `enabled: true`, `billed: false`, `powerUnlocked: true`, `saleNotice: true` — no wallet chip, no tier locks, no upgrade prompt. |
+
+Untouched: Chat, Professional, existing previews, hosted/published apps, file viewing, history, publish/unpublish, the in-app AI of published apps. No data is deleted. Tests: `tests/proSaleNotice.test.ts`, `tests/proSaleNoticeLeavesFreeChatAlone.test.ts`, `tests/proSaleNoticeLeavesProfessionalAlone.test.ts`.
+
 ### RECHARGE_CLOSED (code default: ON; not set in Cloud Run) — 2026-11-29
 
 Recharges are closed (owner decision 2026-11-29). `src/server/lib/rechargeClosed.ts`. Unset means ON; `off`

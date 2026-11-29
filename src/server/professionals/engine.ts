@@ -3,6 +3,7 @@ import { isGatewayRouteSelected } from '../AI/InferenceGateway/runtime';
 import { InferenceGatewayTerminalError } from '../AI/InferenceGateway/dispatchBoundary';
 import { placePlatformContext } from '../lib/platformContext';
 import { cleanTurns } from '../../lib/platformTags';
+import { isHealthProfessionalTurn } from '../AI/AllProviders/health';
 import { callProfessionalAIWithUsage, type ProfessionalAnswer } from '../lib/professionalRouting';
 import type { ChatTurnUsage } from '../lib/chatSpend';
 import { retrieveKnowledge, formatKnowledge } from './knowledge';
@@ -106,9 +107,13 @@ async function resilientCall(systemPrompt: string, prompt: string, tier: Profess
   // Fixed ingress must retain authenticated supplier funding and cannot escape to legacy.
   if (opts.fixedTextChainIngress && fixedTextChainEnabled() && !isGatewayRouteSelected()) throw new InferenceGatewayTerminalError('fixed-chain-professional-authority-unavailable');
   try {
+    // ALL_PROVIDERS: only when the route asked for it (opts.allProviders), never for a health turn.
+    const allProviders = opts.allProviders ? { allProviders: opts.allProviders } : {};
     return await (opts.beforeGeneration
-      ? callProfessionalAIWithUsage(systemPrompt, prompt, tier, { signal: opts.signal, beforeDispatch: opts.beforeGeneration })
-      : callProfessionalAIWithUsage(systemPrompt, prompt, tier));
+      ? callProfessionalAIWithUsage(systemPrompt, prompt, tier, { signal: opts.signal, beforeDispatch: opts.beforeGeneration, ...allProviders })
+      : opts.allProviders
+        ? callProfessionalAIWithUsage(systemPrompt, prompt, tier, { ...(opts.signal ? { signal: opts.signal } : {}), ...allProviders })
+        : callProfessionalAIWithUsage(systemPrompt, prompt, tier));
   } catch (error) {
     if (isGatewayTerminalError(error)) throw error;
     throw new Error('All AI providers failed for this professional.');
@@ -158,6 +163,13 @@ export interface ProfessionalChatOptions {
   /** Server-owned connection cancellation and absolute request deadline, never body fields. */
   signal?: AbortSignal;
   deadlineAtMs?: number;
+  /**
+   * ALL_PROVIDERS ordering (owner 2026-11-29), server-owned: set only by routes/professionals.ts. `paid` = Pass
+   * holder or free-listed. The engine fills in `health` itself from the professional and the message.
+   */
+  allProvidersPaid?: boolean;
+  /** Resolved by the engine from `allProvidersPaid`; never set by a caller. */
+  allProviders?: { paid: boolean; health: boolean };
 }
 
 /** One professional turn, with what the model call cost — see ProfessionalAnswer / chatSpend.ts. */
@@ -299,7 +311,12 @@ async function runProfessionalChatInContext(
   } catch (error) { if (isGatewayTerminalError(error)) throw error; /* legacy search is best-effort */ }
 
   if (opts.beforeGeneration) { opts.signal?.throwIfAborted(); opts.beforeGeneration(); }
-  const { content: raw, spend } = await resilientCall(systemPrompt, prompt, tier, opts);
+  // ALL_PROVIDERS: health professionals and health questions keep the existing chain exactly (owner decision).
+  const callerOpts: ProfessionalChatOptions = { ...opts };
+  delete callerOpts.allProviders;
+  const dispatchOpts: ProfessionalChatOptions = opts.allProvidersPaid === undefined ? callerOpts
+    : { ...callerOpts, allProviders: { paid: opts.allProvidersPaid === true, health: isHealthProfessionalTurn(config.id, message) } };
+  const { content: raw, spend } = await resilientCall(systemPrompt, prompt, tier, dispatchOpts);
 
   // ALWAYS strip any memory block from what the user sees (even for memory-off
   // professionals / anonymous users — a leaked machine block must never reach the

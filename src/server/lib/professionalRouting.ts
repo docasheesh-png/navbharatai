@@ -28,7 +28,16 @@ import { assistantSpendStore } from './AssistantSpendStore';
 import { usdInrRate } from './UsdInrRate';
 
 export type ProfessionalTier = 'free' | 'paid';
-export interface ProfessionalDispatchOptions { signal?: AbortSignal; beforeDispatch?: () => void }
+export interface ProfessionalDispatchOptions {
+  signal?: AbortSignal;
+  beforeDispatch?: () => void;
+  /**
+   * ALL_PROVIDERS (owner 2026-11-29): opt-in, passed ONLY by the professionals engine for a non-health turn.
+   * `paid` = existing Pass holder or free-listed account. Every other caller (Other-AI tools, developer API, Doctor
+   * AI) leaves this unset and gets exactly the chain below, unchanged.
+   */
+  allProviders?: { paid: boolean; health: boolean };
+}
 function assertProfessionalDispatch(opts?: ProfessionalDispatchOptions): void { opts?.signal?.throwIfAborted(); opts?.beforeDispatch?.(); }
 
 /** One answered turn: the text the user gets, plus what it cost us to produce. */
@@ -93,6 +102,47 @@ export async function callProfessionalAIWithUsage(
 
   // Strict policy has one bounded dispatcher; never repeat its exhausted fallback chain.
   if (!gatewaySelected && strictFreeRequired()) return answer(await strictFreeText({ prompt, systemPrompt, ...(opts?.signal ? { signal: opts.signal } : {}) }));
+
+  // ALL_PROVIDERS: paid → race/expensive BEFORE the existing chain; free → cheap, then expensive AFTER it.
+  const extra = !gatewaySelected && opts?.allProviders && !opts.allProviders.health ? await professionalExtra(systemPrompt, prompt, opts) : null;
+  if (extra) {
+    assertProfessionalDispatch(opts);
+    const front = await extra.mod.runFront(extra.plan, extra.turn);
+    if (front?.ok) return answer(extraResponse(front));
+    try {
+      return await existingProfessionalChain(systemPrompt, prompt, tier, opts, gatewaySelected, answer);
+    } catch (error) {
+      if (isGatewayTerminalError(error) || opts?.signal?.aborted) throw error;
+      const tail = await extra.mod.runRungsInOrder(extra.plan.after, extra.turn);
+      if (tail?.ok) return answer(extraResponse(tail));
+      throw error;
+    }
+  }
+  return existingProfessionalChain(systemPrompt, prompt, tier, opts, gatewaySelected, answer);
+}
+
+async function professionalExtra(systemPrompt: string, prompt: string, opts: ProfessionalDispatchOptions) {
+  const mod = await import('../AI/AllProviders/chain');
+  const paid = opts.allProviders?.paid === true;
+  const plan = mod.planExtraRungs({ surface: 'professional', paid, health: false });
+  if (!plan || (!plan.race.length && !plan.before.length && !plan.after.length)) return null;
+  return { mod, plan, turn: { surface: 'professional' as const, paid, health: false, system: systemPrompt, prompt, ...(opts.signal ? { signal: opts.signal } : {}) } };
+}
+
+/** An added rung's answer in the shape `answer()` prices. `provider`/`model` stay ADMIN-ONLY (spend record). */
+function extraResponse(out: import('../AI/AllProviders/chain').ExtraOutcome): Pick<AIProviderResponse, 'content' | 'provider' | 'model' | 'usage'> {
+  return { content: out.content, provider: out.provider as AIProviderResponse['provider'], model: out.model, ...(out.usage ? { usage: out.usage } : {}) };
+}
+
+/** The chain as it was before ALL_PROVIDERS: GLM leader, then the tier's fallback namespace. Unchanged. */
+async function existingProfessionalChain(
+  systemPrompt: string,
+  prompt: string,
+  tier: ProfessionalTier,
+  opts: ProfessionalDispatchOptions | undefined,
+  gatewaySelected: boolean,
+  answer: (response: Pick<AIProviderResponse, 'content' | 'provider' | 'model' | 'usage' | 'pricingProof' | 'inferenceGateway' | 'gatewayPricingProof'>) => ProfessionalAnswer,
+): Promise<ProfessionalAnswer> {
 
   // Tier-1 leader (both tiers) — GLM-flash. Any failure/rate-limit/empty reply falls through silently.
   try {

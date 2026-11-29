@@ -21,6 +21,11 @@ export interface FreeChainContext {
    * freeChainRequestContext — never from body. Used for CHEAPERINFERENCE=admin exclusive path.
    */
   isAdmin?: boolean;
+  /**
+   * Existing Pass holder or free-listed account (AllProviders/paid.ts — the passGate reading). Server-derived,
+   * never from body. Only orders the rungs ALL_PROVIDERS adds; FreeChain itself ignores it.
+   */
+  paidUser?: boolean;
 }
 export function rolloutBucket(uid: string): number { return parseInt(createHash('sha256').update(`free-chat-chain:v1:${uid}`).digest('hex').slice(0, 8), 16) % 10000; }
 export function selectedForFreeChain(config: FreeChainConfig, control: FreeChainControl, uid: string | undefined): boolean {

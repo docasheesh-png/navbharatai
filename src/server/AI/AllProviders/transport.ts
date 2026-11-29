@@ -2,6 +2,8 @@
 // Abortable (the race aborts its losers), time-bounded, and honest about emptiness: a reply with no visible text
 // (a reasoning model that spent its whole budget thinking) is a FAILURE, so the chain skips that rung.
 
+import { assertLegacyInferenceAllowed } from '../inferencePolicy';
+import { anthropicTotalInput } from '../../lib/anthropicUsage';
 import type { ExtraRung } from './rungs';
 
 export interface RungRequest {
@@ -21,7 +23,7 @@ export interface RungResult {
 }
 
 export class RungFailure extends Error {
-  constructor(message: string, readonly kind: 'http' | 'empty' | 'timeout' | 'aborted' | 'network', readonly status?: number, readonly partial = '') {
+  constructor(message: string, readonly kind: 'http' | 'empty' | 'timeout' | 'aborted' | 'network' | 'policy', readonly status?: number, readonly partial = '') {
     super(message);
     this.name = 'RungFailure';
   }
@@ -62,7 +64,7 @@ function readEvent(rung: ExtraRung, data: string, usage: { input: number; output
   let json: any;
   try { json = JSON.parse(data); } catch { return ''; }
   if (rung.wire === 'anthropic') {
-    if (json?.type === 'message_start') { usage.input = num(json.message?.usage?.input_tokens) + num(json.message?.usage?.cache_read_input_tokens) + num(json.message?.usage?.cache_creation_input_tokens); usage.output = num(json.message?.usage?.output_tokens); usage.seen = true; }
+    if (json?.type === 'message_start') { usage.input = anthropicTotalInput(json.message?.usage); usage.output = num(json.message?.usage?.output_tokens); usage.seen = true; }
     if (json?.type === 'message_delta' && json.usage) { usage.output = num(json.usage.output_tokens) || usage.output; usage.seen = true; }
     if (json?.type === 'content_block_delta' && json.delta?.type === 'text_delta') return String(json.delta.text ?? '');
     if (json?.type === 'error') throw new RungFailure(String(json.error?.type ?? 'provider-error'), 'http');
@@ -84,6 +86,9 @@ export async function callRung(rung: ExtraRung, req: RungRequest): Promise<RungR
   const stop = (kind: 'timeout' | 'aborted') => { if (!local.signal.aborted) local.abort(kind); };
   const onParent = () => stop('aborted');
   if (req.signal.aborted) throw new RungFailure('aborted', 'aborted');
+  // The same pre-dispatch policy every other direct text provider obeys (free-answer quota, strict-free, canary,
+  // gateway selection, Surplus build scope). Refused ⇒ nothing is sent; the chain skips this rung.
+  try { assertLegacyInferenceAllowed('direct-text-provider'); } catch { throw new RungFailure('policy', 'policy'); }
   req.signal.addEventListener('abort', onParent, { once: true });
   // No first byte within FIRST_BYTE ⇒ give up; no new bytes for IDLE once streaming ⇒ give up; never past TOTAL.
   const firstByteMs = envMs('ALL_PROVIDERS_FIRST_BYTE_MS', 20_000, 2_000, 120_000);

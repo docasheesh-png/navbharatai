@@ -12,6 +12,7 @@ import { moyiBuilderModels, moyiBuilderRate, MOYI_BUILDER_LABEL } from '../../Ag
 import { opusRate, sonnetRate } from '../../AgentV3/pricing';
 import { isProviderSwitchedOff } from '../../lib/providerSwitches';
 import { freeChainConfig } from '../FreeChain/config';
+import { parseEnvNumber } from '../../lib/envNumber';
 import { ALL_PROVIDERS_BLOCKED, type Env } from './config';
 
 export type RungWire = 'openai' | 'anthropic';
@@ -40,7 +41,7 @@ export interface ExtraRung {
 const clean = (v: string | undefined): string => String(v ?? '').trim();
 const firstKey = (env: Env, names: string[]): string => { for (const n of names) { const v = clean(env[n]); if (v && !/[\s,]/.test(v)) return v; } return ''; };
 const modelId = (raw: string | undefined, fallback: string): string => { const v = clean(raw); return /^[\w.:/@+-]{1,128}$/.test(v) ? v : fallback; };
-const rate = (env: Env, name: string, fallback: number): number => { const n = Number(env[name]); return clean(env[name]) && Number.isFinite(n) && n >= 0 ? n : fallback; };
+const rate = (env: Env, name: string, fallback: number): number => { const n = parseEnvNumber(env[name]); return n !== null && n >= 0 ? n : fallback; };
 
 function httpsOn(raw: string, host: string): string | null {
   try {

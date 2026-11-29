@@ -107,9 +107,10 @@ export async function runRungsInOrder(rungs: ExtraRung[], turn: ExtraTurn, env: 
       return { ok: true, content: scrubSelfIdentification(result.content), provider: rung.label, model: result.model, latencyMs: result.latencyMs,
         ...(result.usage ? { usage: result.usage } : {}), raced: false };
     } catch (error) {
-      settleSpend(hold, rung, null);
       const failure = error instanceof RungFailure ? error : null;
-      if (failure?.kind !== 'aborted') noteProviderCall({ provider: rung.family, model: rung.model, surface: surfaceOf(turn), ok: false, totalMs: Date.now() - started, error });
+      // Refused by policy before dispatch: nothing was spent.
+      settleSpend(hold, rung, failure?.kind === 'policy' ? { inputTokens: 0, outputTokens: 0 } : null);
+      if (failure?.kind !== 'aborted' && failure?.kind !== 'policy') noteProviderCall({ provider: rung.family, model: rung.model, surface: surfaceOf(turn), ok: false, totalMs: Date.now() - started, error });
       adminLog(`[ALL_PROVIDERS] rung=${rung.id} failed=${failure?.kind ?? 'error'}`);
       if (stream && stream.sent > 0) {
         // Text already reached the user: finish what is held and stop here — switching models mid-answer would
@@ -184,8 +185,9 @@ export async function raceRungs(rungs: ExtraRung[], turn: ExtraTurn, env: Env = 
           // A loser stopped by the race paid for its input and at most a short opening; settle to that estimate
           // instead of keeping its full worst-case hold, so the daily brake measures real spend more closely.
           const abortedLoser = failure?.kind === 'aborted' && winner !== null && winner !== lane;
-          settleSpend(lane.hold!, lane.rung, abortedLoser ? { inputTokens, outputTokens: Math.min(maxTokens, RACE_LOSER_OUTPUT_ESTIMATE) } : null);
-          if (failure?.kind !== 'aborted') noteProviderCall({ provider: lane.rung.family, model: lane.rung.model, surface: turn.surface, ok: false, totalMs: Date.now() - started, error });
+          settleSpend(lane.hold!, lane.rung, failure?.kind === 'policy' ? { inputTokens: 0, outputTokens: 0 }
+            : abortedLoser ? { inputTokens, outputTokens: Math.min(maxTokens, RACE_LOSER_OUTPUT_ESTIMATE) } : null);
+          if (failure?.kind !== 'aborted' && failure?.kind !== 'policy') noteProviderCall({ provider: lane.rung.family, model: lane.rung.model, surface: turn.surface, ok: false, totalMs: Date.now() - started, error });
           if (winner === lane) {
             const s = stream as BrandSafeStream | null;
             if (s && s.sent > 0) {

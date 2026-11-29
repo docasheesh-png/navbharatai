@@ -10,6 +10,7 @@ import { rungsFor, EXPENSIVE_FREE_ORDER, EXPENSIVE_PAID_ORDER, CHEAP_ORDER } fro
 import { __setRungFetchForTests } from '../src/server/AI/AllProviders/transport';
 import { isHealthProfessionalTurn } from '../src/server/AI/AllProviders/health';
 import { CREATOR_IDENTITY } from '../src/server/lib/prompts';
+import { runWithInferenceScope } from '../src/server/AI/inferencePolicy';
 
 const KEYS: Record<string, string> = {
   SURPLUS_API_KEY: 'test-surplus', ROUTER_ONE_API_KEY: 'test-r1', ROUTER_ONE_CHAT_MODEL: 'deepseek-v4.1-flash',
@@ -142,6 +143,24 @@ describe('kill switches', () => {
     const out = await runRungsInOrder([grok], { surface: 'chat', paid: false, health: false, prompt: 'hi' }, env({ EXPENSIVE_FOR_FREE_DAILY_CAP_USD: '0' }));
     expect(out).toBeNull();
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe('pre-dispatch policy', () => {
+  it('an added rung obeys the same legacy-dispatch policy as every other provider: refused ⇒ nothing is sent', async () => {
+    network(() => ({ chunks: ['should never be sent'] }));
+    const prev = process.env.STRICT_FREE_MODULES_ENABLED;
+    process.env.STRICT_FREE_MODULES_ENABLED = 'true';
+    try {
+      const turn: ExtraTurn = { surface: 'chat', paid: true, health: false, prompt: 'hi' };
+      const seq = await runWithInferenceScope('free-modules', () => runRungsInOrder(rungsFor(['surplus', 'grok'], env()), turn, env()));
+      const raced = await runWithInferenceScope('free-modules', () => raceRungs(rungsFor(['sonnet', 'grok'], env()), turn, env()));
+      expect(seq).toBeNull();
+      expect(raced).toBeNull();
+      expect(calls).toHaveLength(0);
+    } finally {
+      if (prev === undefined) delete process.env.STRICT_FREE_MODULES_ENABLED; else process.env.STRICT_FREE_MODULES_ENABLED = prev;
+    }
   });
 });
 

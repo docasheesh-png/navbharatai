@@ -193,8 +193,10 @@ describe('census: every door asks the switch', () => {
     visit(parsed);
     expect(registrations).toHaveLength(1);
     const args = registrations[0].arguments;
+    // `proSaleNoticeChatGate` (PR "Pro sale notice", 2026-11-29) runs FIRST: while Pro is closed for sale it
+    // answers every turn with the notice before any limiter, ban or pause check, and builds nothing.
     expect(args.slice(1, -1).map(arg => arg.getText(parsed))).toEqual([
-      'buildRateLimiter()', 'enforceNotBanned()', 'enforceFreeProgramPause()', 'surplusBuildInferenceScope', 'routerOneAccountingScope',
+      'proSaleNoticeChatGate', 'buildRateLimiter()', 'enforceNotBanned()', 'enforceFreeProgramPause()', 'surplusBuildInferenceScope', 'routerOneAccountingScope',
     ]);
     const handler = args[args.length - 1];
     expect(ts.isCallExpression(handler) && handler.expression.getText(parsed) === 'withBuildRequestCleanup').toBe(true);

@@ -5444,3 +5444,26 @@ keys: the rungs reuse `SURPLUS_API_KEY`, `ROUTER_ONE_API_KEY`, `NEMOTRON_API_KEY
 - `ALL_PROVIDERS_FIRST_BYTE_MS` (20000), `ALL_PROVIDERS_IDLE_MS` (30000), `ALL_PROVIDERS_TOTAL_MS` (90000) — per-call time bounds.
 - Optional model overrides: `SURPLUS_CHAT_MODEL`, `ROUTER_ONE_CHAT_MODEL`, `MOYI_CHAT_MODEL`, `KIMI_CHAT_MODEL` (default kimi-k2.7), `KIMI_K3_CHAT_MODEL` (kimi-k3), `GROK_CHAT_MODEL` (grok-3), `SONNET_CHAT_MODEL` (claude-sonnet-4-6), `OPUS_CHAT_MODEL` (claude-opus-4-8).
 - Optional spend-brake prices (USD / 1M tokens): `SURPLUS_CHAT_RATE_IN`/`_OUT`, `ROUTER_ONE_CHAT_RATE_IN`/`_OUT` (default DeepSeek peak list 0.30 / 1.20), `RATE_KIMI_K27_IN`/`_OUT`, `RATE_KIMI_K3_IN`/`_OUT`, `RATE_GLM5_IN`/`_OUT`; the rest reuse `RATE_GROK_*`, `RATE_NEMOTRON_SUPER_*`, `SONNET_*`/`OPUS_*_PER_MTOK` and Moyi's published rates.
+
+### PRO_SALE_NOTICE (code default: ON; not set in Cloud Run) — 2026-11-29
+
+NavBharatAI Pro closed for sale (owner decision 2026-11-29, `src/server/AgentV3/proSaleNotice.ts`). Unset means ON, so a deploy shows the notice with no configuration. `off` (also `0`, `false`, `no`) restores normal Pro exactly as before.
+
+While ON, every Pro build request from every user (web and the phone apps, which call the same backend) is answered with this fixed text as a normal assistant reply, and nothing is built:
+
+> NavBharatAI is temporarily out of service.
+>
+> NavBharatAI is currently for sale. If you're interested in acquiring the platform, please contact us at info@navbharatai.com
+
+What it gates (each is a middleware placed BEFORE the route's own rate limit, ban, free-program pause, sign-in, plan and wallet checks, so nobody sees a limit or upgrade message first):
+
+| Route | While ON |
+|---|---|
+| `POST /api/agentv3/chat` (new app, follow-up, retry, resume, template, starter chip, Plan/Advise lanes, queued step) | Streams the notice as narration + `done` + `result` (`steps: 0`, billed 0, `code: PRO_SALE_NOTICE`). No model call, tool, sandbox, deploy, queue job or credit debit. |
+| `POST /api/agentv3/feature-plan` | `show: false` — no feature card in front of a build that will not run. |
+| `POST /api/agentv3/preview-error/auto-repair` | `run: false` — no automatic repair, no sandbox browse. |
+| `POST /api/agentv3/queue/next` | Read-only: the stored queue with `claimed: null`. Saved steps are kept, never drained. |
+| `POST /api/screenshot/to-prompt` | No vision call; `code: PRO_SALE_NOTICE` with the notice. |
+| `GET /api/agentv3/status` | `enabled: true`, `billed: false`, `powerUnlocked: true`, `saleNotice: true` — no wallet chip, no tier locks, no upgrade prompt. |
+
+Untouched: Chat, Professional, existing previews, hosted/published apps, file viewing, history, publish/unpublish, the in-app AI of published apps. No data is deleted. Tests: `tests/proSaleNotice.test.ts`, `tests/proSaleNoticeLeavesFreeChatAlone.test.ts`, `tests/proSaleNoticeLeavesProfessionalAlone.test.ts`.

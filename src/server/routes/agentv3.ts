@@ -49,7 +49,8 @@ import { CORE_TOOL_NAMES, DynamicToolset, coreToolsetEnabled } from '../AgentV3/
 import { reliabilityFlag } from '../AgentV3/reliability/flags';
 import { createStickyState, escalateSticky } from '../AgentV3/reliability/stickyRung';
 import { onStreamClosed } from '../lib/clientDisconnect';
-import type { Express, Request, Response } from 'express';
+import type { Express, NextFunction, Request, Response } from 'express';
+import { proSaleNoticeEnabled, proSaleNoticeChatGate, proSaleNoticeFeaturePlanGate, proSaleNoticeAutoRepairGate, proSaleNoticeStatusOverlay } from '../AgentV3/proSaleNotice';
 import { copyName, copyStatus } from '../AgentV3/duplicateApp';
 import { decideMarkupOnProof, markupNeedsPreview, markupWaiverSettledLine } from '../AgentV3/previewEarnsMarkup';
 import { moduleTurnEtaLine, moduleTurnEtaNote, skipsOpeningEta } from '../AgentV3/moduleTurnEta';
@@ -4590,7 +4591,7 @@ export function registerAgentV3Routes(app: Express): void {
   // or resume deep inside any handler can name its cause (sandboxSessionZone.ts). Decides nothing.
   app.use('/api/agentv3', sandboxReasonMiddleware);
   // Capability probe — lets the frontend decide whether to show the v5.0 toggle.
-  app.get('/api/agentv3/status', async (req: Request, res: Response) => {
+  app.get('/api/agentv3/status', proSaleNoticeStatusOverlay, async (req: Request, res: Response) => {
     const userId = typeof req.query.userId === 'string' ? req.query.userId : null;
     const email = typeof req.query.email === 'string' ? req.query.email : null;
     // `workspaceId` is OPTIONAL (older/other callers that only care "is this account building
@@ -6291,7 +6292,7 @@ async function noteBuildOutcome(
    * route decides and returns the repair request; the client sends it as an ordinary build turn, billed
    * exactly like a pressed "Fix with AI". It spends nothing itself.
    */
-  app.post('/api/agentv3/preview-error/auto-repair', previewPollRateLimiter(), async (req: Request, res: Response) => {
+  app.post('/api/agentv3/preview-error/auto-repair', proSaleNoticeAutoRepairGate, previewPollRateLimiter(), async (req: Request, res: Response) => {
     const userId = typeof req.body?.userId === 'string' ? req.body.userId : null;
     const email = typeof req.body?.email === 'string' ? req.body.email : null;
     const workspaceId = typeof req.body?.workspaceId === 'string' ? req.body.workspaceId : '';
@@ -7458,6 +7459,18 @@ async function noteBuildOutcome(
       res.status(e instanceof QueueClaimConflictError ? 409 : 503).json({ error: e.message, code: e.code, retryable: true });
     }
   };
+  // PRO SALE NOTICE (owner 2026-11-29, proSaleNotice.ts): while Pro is closed, the queue hands out no
+  // step, so a queue saved before the switch is kept as it is (nothing deleted) and never drains into
+  // builds. A read only: the answer is the queue as stored, with nothing claimed.
+  const queueNextUnderSaleNotice = (req: Request, res: Response, next: NextFunction): void => {
+    if (!proSaleNoticeEnabled()) { next(); return; }
+    void queueRoute(async (rq, rs) => {
+      const workspaceId = typeof rq.body?.workspaceId === 'string' ? rq.body.workspaceId : '';
+      if (!(await assertVerifiedWorkspaceOwner(rq, workspaceId))) { rs.status(403).json({ error: 'Not your workspace.' }); return; }
+      const queue = await loadQueue(workspaceId);
+      rs.json({ claimed: null, summary: queueSummary(queue), items: queue.items, paused: queue.paused === true, saleNotice: true });
+    })(req, res).catch(next);
+  };
   app.post('/api/agentv3/queue/enqueue', queueRoute(async (req, res) => {
     const workspaceId = typeof req.body?.workspaceId === 'string' ? req.body.workspaceId : '';
     if (!(await assertVerifiedWorkspaceOwner(req, workspaceId))) { res.status(403).json({ error: 'Not your workspace.' }); return; }
@@ -7487,7 +7500,7 @@ async function noteBuildOutcome(
     const queue = await mutateQueue(workspaceId, (q) => cancelQueueItem(q, id));
     res.json({ summary: queueSummary(queue), items: queue.items, paused: queue.paused === true });
   }));
-  app.post('/api/agentv3/queue/next', queueRoute(async (req, res) => {
+  app.post('/api/agentv3/queue/next', queueNextUnderSaleNotice, queueRoute(async (req, res) => {
     const workspaceId = typeof req.body?.workspaceId === 'string' ? req.body.workspaceId : '';
     if (!(await assertVerifiedWorkspaceOwner(req, workspaceId))) { res.status(403).json({ error: 'Not your workspace.' }); return; }
     const { queue, result: claimed } = await claimQueuedCommand(workspaceId, req.body?.resumeAfterFailure === true);
@@ -10715,7 +10728,7 @@ async function noteBuildOutcome(
   // THE FEATURE LIST, SHOWN BEFORE A FRESH BUILD (admin 2026-09-26). Deterministic: the same two lists
   // the build would restate to the builder (see featurePlan.ts) — no model call, no workspace, nothing
   // written. The client shows them as a card; the answer comes back on the build as `confirmedFeatures`.
-  app.post('/api/agentv3/feature-plan', workspaceRateLimiter(), (req: Request, res: Response) => {
+  app.post('/api/agentv3/feature-plan', proSaleNoticeFeaturePlanGate, workspaceRateLimiter(), (req: Request, res: Response) => {
     const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim().slice(0, 20_000) : '';
     try {
       res.json(featurePlanFor(prompt, { requirementAware: requirementAwareBuildEnabled() }));
@@ -10725,7 +10738,7 @@ async function noteBuildOutcome(
     }
   });
 
-  app.post('/api/agentv3/chat', buildRateLimiter(), enforceNotBanned(), enforceFreeProgramPause(), surplusBuildInferenceScope, routerOneAccountingScope, withBuildRequestCleanup(async (req: Request, res: Response, registerCleanup) => {
+  app.post('/api/agentv3/chat', proSaleNoticeChatGate, buildRateLimiter(), enforceNotBanned(), enforceFreeProgramPause(), surplusBuildInferenceScope, routerOneAccountingScope, withBuildRequestCleanup(async (req: Request, res: Response, registerCleanup) => {
     // ⏱️ THE USER'S WAIT STARTS HERE — the first statement, before every await of the preamble (autopsy 303e8a6f,
     // adversarial review): the build's event stream used to take its own construction time as the origin, up to
     // ~30 s of checks later, so "Still working — Ns so far" still undercounted. Every user-visible clock reads this.

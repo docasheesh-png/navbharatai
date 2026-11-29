@@ -2045,6 +2045,11 @@ export function AgentV3Panel({ userId, email, resume, freshOpenNonce, openPrevie
         body: JSON.stringify({ image: base64, imageType: file.type || 'image/png' }),
       });
       const data = await res.json().catch(() => null);
+      // Pro closed for sale (server proSaleNotice.ts): the notice is a normal reply, not an error.
+      if (data && data.code === 'PRO_SALE_NOTICE' && typeof data.notice === 'string') {
+        setUserMsgs((c) => [...c, { role: 'agent', text: data.notice, ts: Date.now() }]);
+        return;
+      }
       if (!res.ok || !data || typeof data.prompt !== 'string') {
         throw new Error((data && typeof data.error === 'string' && data.error) || 'Could not read the screenshot — try a clearer image.');
       }

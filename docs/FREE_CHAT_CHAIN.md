@@ -660,3 +660,13 @@ and blocks controls, including pending confirmations against an older snapshot.
 Successful snapshots still pass the strict shared validator. Other malformed or
 stale responses remain untrusted; this diagnostic does not prove which field
 caused a historical live page failure without its actual sanitized response.
+
+## Rungs after FreeChain (2026-11-29, ALL_PROVIDERS)
+
+FreeChain itself is unchanged. For ordinary (non-health) Chat turns, `UniversalAIRouter` now runs extra rungs
+around it (`src/server/AI/AllProviders/`): a FREE user's turn continues after FreeChain is exhausted with Surplus →
+Router One → Moyi → Nemotron → Bedrock GLM-5 → Kimi K2.7, then — owner override of the free ceiling — Kimi K3 →
+Grok → Claude Sonnet → Claude Opus as the last resort. FreeChain's "busy" notice is held until those rungs have
+failed too. A PAID user (Pass holder / free-listed) gets a race of the top expensive rungs BEFORE FreeChain. Health
+turns run FreeChain exactly as before. `ALL_PROVIDERS_CHAT=off` removes all of it. See
+`docs/claude/ROUTING_AND_BILLING.md` (2026-11-29).

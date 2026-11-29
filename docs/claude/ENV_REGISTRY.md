@@ -5427,6 +5427,24 @@ The turn-end probe sweep (`src/server/AgentV3/scratchProbes.ts`, `buildPhases/tu
 
 The game photo judge (`src/server/AgentV3/gamePhotoJudge.ts`, Kadam 1, admin decision 2026-11-27). Unset means ON; `off` stops it. After a game turn's playtest, it asks at most three yes/no questions derived from THIS request (an item in the hero's hand, enemies on screen, ground/road not covered by haze or water, houses visible) about the playtest's proof pictures, in ONE vision-chain call with a hard 25 s limit (12 s per provider). Weak and Normal use the free vision chain (no Claude); Strong may reach Claude last. A clear NO becomes `GAME_DEFECT_ASK_NOT_MET` with the question and answer as evidence; YES, UNCLEAR, no reply, a timeout or no readable picture says nothing about the game. The call's REAL reported tokens go on the build's own usage ledger in billing phase `game-photo-judge`, so the markup and "a failed build is never charged" apply as for every build cost; unreported tokens are recorded as unmeasured, never estimated. A judge with no clear answer is a barren phase (the platform's cost). One admin-only `GAME_PHOTO_JUDGE` report line; the provider and model are in its admin-only detail.
 
+## All providers in Chat + Professional (2026-11-29, owner t407u/t408u; NOT confirmed deployed)
+
+Code: `src/server/AI/AllProviders/`. Policy: `docs/claude/ROUTING_AND_BILLING.md` (2026-11-29 section). No new provider
+keys: the rungs reuse `SURPLUS_API_KEY`, `ROUTER_ONE_API_KEY`, `NEMOTRON_API_KEY`, `MOYI_API_KEY`, `KIMI_API_KEY`,
+`BEDROCK_API_KEY`, `XAI_API_KEY`/`GROK_API_KEY`, `ANTHROPIC_API_KEY`/`CLAUDE_API_KEY` and the Free Chat rung keys.
+
+- `ALL_PROVIDERS_CHAT` — master kill switch, default ON. `off` restores today's Chat and Professional chains exactly.
+- `EXPENSIVE_FOR_FREE` — default ON. Grok / Claude Sonnet / Claude Opus / Kimi K3 as the LAST resort for free users (owner override of the free ceiling). `off` keeps them away from free users.
+- `PAID_RACE` — default ON. Paid users' parallel race of the top expensive rungs. `off` ⇒ one after another.
+- `PAID_RACE_WIDTH` — default 2, bounded 2…3. Each extra lane is extra spend.
+- `CHAT_SUPPLIER_SPREAD` — default OFF. When on, `CHAT_SUPPLIER_SPREAD_PERCENT` (default 30) of free Chat turns try one of Surplus / Router One / Kimi FIRST (uses their prepaid balance).
+- `ALL_PROVIDERS_MAX_TOKENS` — default 2048 (512…8192). Output room for the added rungs; reasoning models returned empty answers at 250.
+- `ALL_PROVIDERS_DAILY_CAP_USD` — default 25. Per instance, per IST day, all added rungs together. `0` stops them.
+- `EXPENSIVE_FOR_FREE_DAILY_CAP_USD` — default 5. Per instance, per IST day, free users on expensive models. `0` stops it.
+- `ALL_PROVIDERS_FIRST_BYTE_MS` (20000), `ALL_PROVIDERS_IDLE_MS` (30000), `ALL_PROVIDERS_TOTAL_MS` (90000) — per-call time bounds.
+- Optional model overrides: `SURPLUS_CHAT_MODEL`, `ROUTER_ONE_CHAT_MODEL`, `MOYI_CHAT_MODEL`, `KIMI_CHAT_MODEL` (default kimi-k2.7), `KIMI_K3_CHAT_MODEL` (kimi-k3), `GROK_CHAT_MODEL` (grok-3), `SONNET_CHAT_MODEL` (claude-sonnet-4-6), `OPUS_CHAT_MODEL` (claude-opus-4-8).
+- Optional spend-brake prices (USD / 1M tokens): `SURPLUS_CHAT_RATE_IN`/`_OUT`, `ROUTER_ONE_CHAT_RATE_IN`/`_OUT` (default DeepSeek peak list 0.30 / 1.20), `RATE_KIMI_K27_IN`/`_OUT`, `RATE_KIMI_K3_IN`/`_OUT`, `RATE_GLM5_IN`/`_OUT`; the rest reuse `RATE_GROK_*`, `RATE_NEMOTRON_SUPER_*`, `SONNET_*`/`OPUS_*_PER_MTOK` and Moyi's published rates.
+
 ### PRO_SALE_NOTICE (code default: ON; not set in Cloud Run) — 2026-11-29
 
 NavBharatAI Pro closed for sale (owner decision 2026-11-29, `src/server/AgentV3/proSaleNotice.ts`). Unset means ON, so a deploy shows the notice with no configuration. `off` (also `0`, `false`, `no`) restores normal Pro exactly as before.

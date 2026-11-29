@@ -55,6 +55,17 @@ export interface RoutedCall {
 /** Which path answered, for the P4 decision record (read at the end of the call, inside its own context). */
 const decisionPath = (): 'gateway' | 'legacy' => (isGatewayRouteSelected() ? 'gateway' : 'legacy');
 
+type ExtraAnswer = import('./AllProviders/chain').ExtraOutcome;
+/** An added rung's answer in the router's own shape. `provider`/`model` are ADMIN-ONLY (cost log). */
+function routedFromExtra(answer: ExtraAnswer): RoutedCall {
+  return { ok: true, content: answer.content, provider: answer.provider, model: answer.model, latencyMs: answer.latencyMs, ...(answer.usage ? { usage: answer.usage } : {}) };
+}
+function streamFromExtra(answer: ExtraAnswer): StreamOutcome {
+  // `stalled` keeps ok:true, the router's own contract: what was delivered stands (AIRouter.ts StreamOutcome).
+  return { ok: true, provider: answer.provider, model: answer.model, latencyMs: answer.latencyMs, raced: answer.raced,
+    ...(answer.usage ? { usage: answer.usage } : {}), ...(answer.reason === 'stalled' ? { reason: 'stalled' as const } : {}) };
+}
+
 export class UniversalAIRouter {
   private readonly TIMEOUT_MS = 90000;
 
@@ -105,7 +116,18 @@ export class UniversalAIRouter {
     signal = signal && quotaSignal ? AbortSignal.any([signal, quotaSignal]) : signal ?? quotaSignal;
     if (!isGatewayRouteSelected() && (tier === 'navbharat' || (fixedTextChainSelected() && tier === 'free')) && freeChainContext) {
       const { maybeFreeChain } = await import('./FreeChain/runtime');
+      // ALL_PROVIDERS (owner 2026-11-29): extra rungs around FreeChain for ordinary Chat turns. Null plan (switch
+      // off, health turn, strict-free, fixed chain) ⇒ exactly today's path.
+      const extra = tier === 'navbharat' ? await this.allProvidersPlan(message, history, systemPrompt, signal, freeChainContext) : null;
+      if (extra) {
+        const front = await extra.runFront(extra.plan, extra.turn);
+        if (front?.ok) return routedFromExtra(front);
+      }
       const chain = await maybeFreeChain({ message, history, systemPrompt, signal, context: freeChainContext });
+      if (chain && extra && !chain.ok && !signal?.aborted) {
+        const tail = await extra.runRungsInOrder(extra.plan.after, extra.turn);
+        if (tail?.ok) return routedFromExtra(tail);
+      }
       if (chain) return chain;
     }
     if (fixedTextChainSelected() && !isGatewayRouteSelected()) {
@@ -199,8 +221,24 @@ export class UniversalAIRouter {
   ): Promise<StreamOutcome> {
     if (!isGatewayRouteSelected() && (tier === 'navbharat' || (fixedTextChainSelected() && tier === 'free')) && freeChainContext) {
       const { maybeFreeChain } = await import('./FreeChain/runtime');
-      const chain = await maybeFreeChain({ message, history, systemPrompt, signal, onChunk, context: freeChainContext });
-      if (chain) return chain;
+      // ALL_PROVIDERS (owner 2026-11-29). Null plan ⇒ exactly today's path.
+      const extra = tier === 'navbharat' ? await this.allProvidersPlan(message, history, systemPrompt, signal, freeChainContext, (text) => onChunk(text)) : null;
+      if (!extra) {
+        const chain = await maybeFreeChain({ message, history, systemPrompt, signal, onChunk, context: freeChainContext });
+        if (chain) return chain;
+      } else {
+        const front = await extra.runFront(extra.plan, extra.turn);
+        if (front) return streamFromExtra(front);
+        // FreeChain's "busy" notice is held while the cheap/expensive tail can still answer.
+        const gate = new extra.NoticeGate(onChunk);
+        const chain = await maybeFreeChain({ message, history, systemPrompt, signal, onChunk: gate.wrap, context: freeChainContext });
+        if (chain && !chain.ok && !gate.sentAnswer && !signal?.aborted && chain.reason !== 'aborted') {
+          const tail = await extra.runRungsInOrder(extra.plan.after, extra.turn);
+          if (tail) return streamFromExtra(tail);
+        }
+        gate.flush();
+        if (chain) return chain;
+      }
     }
     if (fixedTextChainSelected() && !isGatewayRouteSelected()) {
       signal?.throwIfAborted();
@@ -214,6 +252,24 @@ export class UniversalAIRouter {
     const router = AIRouterManager.getRouter(ns);
     const fullPrompt = this.buildPrompt(message, history);
     return await router.routeStream(fullPrompt, systemPrompt, onChunk, signal);
+  }
+
+  /**
+   * The ALL_PROVIDERS plan for one Chat turn, or null when nothing is added: master switch off, a health turn
+   * (unchanged by owner decision), strict-free mode, or the fixed text chain. Loaded lazily, like FreeChain.
+   */
+  private async allProvidersPlan(
+    message: string, history: any[], systemPrompt: string | undefined, signal: AbortSignal | undefined,
+    context: FreeChainContext, onText?: (text: string) => void,
+  ) {
+    if (context.healthTurn || strictFreeRequired() || fixedTextChainSelected()) return null;
+    const mod = await import('./AllProviders/chain');
+    const paid = context.paidUser === true;
+    // A private turn (profile/memory) keeps FreeChain's own exclusion of paid rungs: nothing is added.
+    const plan = mod.planExtraRungs({ surface: 'chat', paid, health: false, private: context.privateTurn === true, seed: `${context.uid}:${context.conversationKey}:${Date.now()}` });
+    if (!plan || (!plan.race.length && !plan.before.length && !plan.after.length)) return null;
+    const turn = { surface: 'chat' as const, paid, health: false, private: context.privateTurn === true, system: systemPrompt, prompt: this.buildPrompt(message, history), signal, ...(onText ? { onText } : {}) };
+    return { plan, turn, runFront: mod.runFront, runRungsInOrder: mod.runRungsInOrder, NoticeGate: mod.NoticeGate };
   }
 
   // Map a request tier to its ISOLATED router universe. Every professional AI —

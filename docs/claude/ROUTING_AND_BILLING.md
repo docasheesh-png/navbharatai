@@ -976,3 +976,44 @@ Supersedes, for Surplus only, the 90% floor and the "no list-tariff cap" note of
 - One source of truth: `src/server/AI/SurplusRegistry/config.ts` (`SURPLUS_MIN_DISCOUNT_PCT`, `SURPLUS_CLAUDE_MIN_DISCOUNT_PCT`,
   `surplusFloorFor`, `surplusBaseUrl`, `surplusBuildEndpoint`, `surplusModelPermitted`). The builder endpoint has no env override.
   Receipts are quarantined at the request's own floor (`realized_discount_below_floor`). Locked by `tests/surplusDiscountFloor85.test.ts`.
+
+## 2026-11-29 — Every allowed provider in Chat + Professional; expensive models last for free, first + raced for paid (owner t407u/t408u)
+
+Owner, verbatim: *"jitne bhi provider hai … 100% navbharatai chat+professional me laga do! pro band kar do!!"* and
+*"mahgee wale sabhi user ke liye last me. paid user ke liye starting me. paid user ke liye api call race ki vyavastha
+karo, fast response aye!!"*. Code: `src/server/AI/AllProviders/` (config, rungs, chain, transport, identity, ledger,
+paid, health). The existing chains (FreeChain, the legacy `free` ladder, `professional-free`,
+`professional-free-fallback`, `professional`) are NOT edited; the new rungs run before or after them.
+
+| Who | Order |
+| --- | --- |
+| Free Chat | [optional spread pick] → FreeChain (unchanged) → Surplus → Router One → Moyi → Nemotron → Bedrock GLM-5 → Kimi K2.7 → **Kimi K3 → Grok → Claude Sonnet → Claude Opus (last resort)** |
+| Paid Chat (Pass holder / free-listed) | **race(Claude Sonnet, Grok)** → Kimi K3 → Claude Opus → FreeChain → cheap rungs |
+| Free Professional | GLM leader → Vertex (unchanged) → Free Chat's Groq / Cloudflare / OpenRouter / CheaperInference / DeepInfra rungs (when configured) → cheap rungs → expensive (last resort) |
+| Paid Professional | race → remaining expensive → GLM leader → `professional` namespace (unchanged) → cheap rungs |
+| Health turns, health professionals, Doctor AI | **unchanged** — no added rung, no race |
+| Private turns (saved profile or memory in the prompt) | FreeChain's existing exclusion kept: no race, no reseller or expensive rung. Chat adds nothing; Professional adds only the Free Chat rungs FreeChain lets serve private turns |
+
+- **🔴 Owner override, recorded:** expensive models may serve a FREE turn as the very last resort. This overrides the
+  free-tier price ceiling (`freeTierCostCeiling.ts`, kimi-k2.7 line) and the "GLM + Vertex only" rule for free
+  Professional turns, for these last-resort rungs only. The ceiling still governs the legacy free ladder unchanged.
+- **Paid** = an existing Pass holder or a free-listed account (the `passGate.ts` reading). Wallet balance alone is not
+  paid. Strict-Free mode makes everyone free and adds nothing.
+- **Race:** the same request goes to the top `PAID_RACE_WIDTH` (2, max 3) expensive rungs. The first VISIBLE text wins,
+  the other lanes are aborted at that moment (AbortController), only the winner streams. The winner is logged
+  admin-only (`[PAID_RACE] … winner=…` server log, `raced: true` in `ai_usage_logs`). All lanes failing ⇒ the
+  sequential chain runs.
+- **Identity:** every added rung gets `CREATOR_IDENTITY` + an explicit "never claim another model or maker" line first in
+  its system prompt, and its output passes `scrubSelfIdentification` (English, Hinglish, Hindi; first-person claims
+  only) through a 120-character hold-back stream.
+- **Empty replies:** added rungs ask for 2048 output tokens (`ALL_PROVIDERS_MAX_TOKENS`), not 250; a reply with no
+  visible text (a reasoning model that only "thought") is a skip, never an answer.
+- **Never used:** NVIDIA, ModelScope, LLM7, Requesty, BluesMinds, MirAPI, DiscountedTokens (`ALL_PROVIDERS_BLOCKED`).
+- **Ledger labels (admin-only):** `ENGINE_SC` (Surplus) and `ENGINE_RC` (Router One) — the builder labels `SURPLUS` /
+  `ENGINE_R1` throw in `realRateFor` by design. DeepSeek on these labels is priced at the conservative Sonnet rate in
+  the admin cost report (an over-statement, never an under-charge).
+- **Spend brake:** per instance, per IST day: `ALL_PROVIDERS_DAILY_CAP_USD` (default 25) for all added rungs, and
+  `EXPENSIVE_FOR_FREE_DAILY_CAP_USD` (default 5) for free users on expensive models. Worst case is held before
+  dispatch and settled to reported usage. N instances ⇒ up to N × the cap.
+- Kill switches: `ALL_PROVIDERS_CHAT=off` (everything), `EXPENSIVE_FOR_FREE=off`, `PAID_RACE=off`. Tests:
+  `tests/allProvidersChain.test.ts`, `tests/allProvidersRouting.test.ts`.

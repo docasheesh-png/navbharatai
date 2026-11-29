@@ -19,6 +19,15 @@
 // them. Eight is a deliberate, conservative reading of the prompt sizes involved, not a measurement.
 // When real numbers exist, retune this ONE constant; every ordering follows from it.
 
+// ── 🔴 OWNER OVERRIDE, 2026-11-29 (t408u: "mahgee wale sabhi user ke liye last me") ────────────────
+// Expensive models (Grok, Claude Sonnet, Claude Opus, Kimi K3) may now answer a FREE Chat or FREE Professional
+// turn as the VERY LAST resort, after every cheap rung has failed. That rung list lives in
+// `AI/AllProviders/` (EXPENSIVE_FREE_ORDER), NOT on this ladder: this ceiling still governs the legacy FREE
+// AIRouterManager ladder exactly as before, and its tests are unchanged. The override has its own kill switch
+// (EXPENSIVE_FOR_FREE=off) and its own daily spend brake (EXPENSIVE_FOR_FREE_DAILY_CAP_USD). The same override
+// lifts the "GLM + Vertex only" rule for free Professional turns, only for those last-resort rungs.
+// tests/allProvidersChain.test.ts pins the override.
+
 import { realRateFor } from '../AgentV3/providerRates';
 
 /** Input tokens per output token on a typical grounded chat turn. An assumption — see above. */

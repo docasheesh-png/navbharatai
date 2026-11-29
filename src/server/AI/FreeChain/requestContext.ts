@@ -10,6 +10,9 @@ import {
   cheaperInferenceConfiguredMode,
 } from '../../lib/cheaperInferencePolicy';
 import { isAdminEmail } from '../../lib/adminEmails';
+import { allProvidersEnabled } from '../AllProviders/config';
+import { isPaidChatUser } from '../AllProviders/paid';
+import { HEALTH_TURN_PATTERN } from '../AllProviders/health';
 
 /** Called only after attachment, vision, image, safety and direct-answer paths have returned. */
 export async function freeChainRequestContext(req: Request, input: { tier: string; message: string; history: unknown[]; replyLanguage?: FreeChainContext['replyLanguage']; attachments: number; hasProfile: boolean; hasMemory: boolean; grounded: boolean }): Promise<FreeChainContext | undefined> {
@@ -54,9 +57,11 @@ export async function freeChainRequestContext(req: Request, input: { tier: strin
   const conversation = typeof req.body?.conversationId === 'string' && req.body.conversationId.length <= 200
     ? req.body.conversationId : String(first?.text ?? first?.content ?? input.message);
   const privateTurn = req.body?.private === true || req.body?.privacy === 'private' || input.hasProfile || input.hasMemory;
-  const healthTurn = /\b(doctor|patient|diagnos\w*|symptom\w*|medicine|dose|pregnan\w*|medical|health)\b|दवा|बीमारी|मरीज़|मरीज|डॉक्टर|स्वास्थ्य|रोग/u.test(input.message.toLowerCase())
+  const healthTurn = HEALTH_TURN_PATTERN.test(input.message.toLowerCase())
     || req.body?.mode === 'doctor' || req.body?.mode === 'health';
-  return { uid, ...(entryAdmission ? { entryAdmission } : {}), conversationKey: conversationHash(uid, conversation), privateTurn, healthTurn,
+  // Paid ordering for the added rungs (ALL_PROVIDERS). Read only when that switch is on; a health turn never uses it.
+  const paidUser = allProvidersEnabled() && !healthTurn && !privateTurn ? await isPaidChatUser(req, uid) : false;
+  return { uid, ...(entryAdmission ? { entryAdmission } : {}), ...(paidUser ? { paidUser: true } : {}), conversationKey: conversationHash(uid, conversation), privateTurn, healthTurn,
     ...(input.replyLanguage ? { replyLanguage: input.replyLanguage } : {}),
     teachingTurn: typeof req.body?.mode === 'string' && /^(teacher|teacher_ai|exam|exam_mode|tutor|study)$/i.test(req.body.mode),
     cacheEligible: !privateTurn && !healthTurn && !input.grounded && !input.history.length && !input.attachments,

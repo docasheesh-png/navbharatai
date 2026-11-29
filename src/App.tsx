@@ -335,6 +335,7 @@ export default function App() {
     isBuyingGift, giftError,
     giftCodes, giftBounds, lastGiftCode,
     createGiftOrder,
+    rechargeClosed,
   } = usePaymentEngine({ user, addLog });
 
   // 💳 THE TOP-UP TRAIL (admin 2026-09-22: "agar balance khatam hai, to ☰ menu → wallet and billing →
@@ -3959,7 +3960,8 @@ export default function App() {
               giftCodes={giftCodes}
               giftBounds={giftBounds}
               lastGiftCode={lastGiftCode}
-              onCreateGiftOrder={createGiftOrder}
+              // RECHARGES CLOSED (owner 2026-11-29): no wiring, so the panel shows no gift purchase.
+              onCreateGiftOrder={rechargeClosed ? undefined : createGiftOrder}
               onToast={addToast}
               monthlyAiCost={monthlyAiCost}
             />

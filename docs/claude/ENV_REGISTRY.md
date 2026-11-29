@@ -5426,3 +5426,28 @@ The turn-end probe sweep (`src/server/AgentV3/scratchProbes.ts`, `buildPhases/tu
 ### AGENTV3_GAME_PHOTO_JUDGE (code default: ON; not set in Cloud Run) — 2026-11-27
 
 The game photo judge (`src/server/AgentV3/gamePhotoJudge.ts`, Kadam 1, admin decision 2026-11-27). Unset means ON; `off` stops it. After a game turn's playtest, it asks at most three yes/no questions derived from THIS request (an item in the hero's hand, enemies on screen, ground/road not covered by haze or water, houses visible) about the playtest's proof pictures, in ONE vision-chain call with a hard 25 s limit (12 s per provider). Weak and Normal use the free vision chain (no Claude); Strong may reach Claude last. A clear NO becomes `GAME_DEFECT_ASK_NOT_MET` with the question and answer as evidence; YES, UNCLEAR, no reply, a timeout or no readable picture says nothing about the game. The call's REAL reported tokens go on the build's own usage ledger in billing phase `game-photo-judge`, so the markup and "a failed build is never charged" apply as for every build cost; unreported tokens are recorded as unmeasured, never estimated. A judge with no clear answer is a barren phase (the platform's cost). One admin-only `GAME_PHOTO_JUDGE` report line; the provider and model are in its admin-only detail.
+
+### RECHARGE_CLOSED (code default: ON; not set in Cloud Run) — 2026-11-29
+
+Recharges are closed (owner decision 2026-11-29). `src/server/lib/rechargeClosed.ts`. Unset means ON; `off`
+(also `0`, `false`, `no`) reopens every purchase exactly as before. While ON, no user can buy credits, recharge,
+top up or subscribe.
+
+| Route | While ON |
+|---|---|
+| `POST /api/payment/create-order` (recharge, Professional Pass, gift code) | 403 `{code:'RECHARGE_CLOSED', charged:false, error:'Recharge is currently closed.'}` before any gateway order exists |
+| `GET /api/payment/store/packs` | `{enabled:false, packs:[]}`, so the phone app has no Play/App Store pack to buy |
+| `POST /api/wallet/:userId/hosting-plan/purchase`, `.../hosting-addons/purchase` | 403 RECHARGE_CLOSED, wallet not debited |
+| `POST /api/agentv3/resell/server`, `/resell/database`, `/resell/database/dedicated` | 403 RECHARGE_CLOSED, nothing started or charged |
+| `POST /api/wallet/:userId/hosting-plan/auto-renew`, `/api/agentv3/resell/auto-renew` | turning renewal ON is refused; turning it OFF still works |
+| `GET /api/payment/recharge-status` | `{closed, note}`: what every buy screen asks before showing a control |
+
+**Deliberately left open so no user's money is lost:** the gateway webhook, `verify-payment`, `verify-redirect`
+and `reconcile` (they finish orders paid before or during the switch), `store/verify` (the store has already
+charged the user when it arrives), `redeem-coupon` (already-paid codes), every stop/remove/refund-unused-days
+route, wallet reads, and the existing hosting renewal sweep for plans whose auto-renew was already on.
+Existing balances keep working in Chat, Professional and everywhere else.
+
+UI: Wallet & Billing's top-up, the gift purchase, the hosting plan and add-on cards, the publish-time
+server/database choice and the profile wallet card show "Recharge is currently closed." instead of a buy
+button. Tests: `tests/rechargeClosed.test.ts`, `tests/rechargeClosedLeavesBalancesAlone.test.ts`.

@@ -1,4 +1,5 @@
 import { freeProgramPaused } from '../lib/freeProgram';
+import { refuseWhileRechargeClosed, noStorePacksWhileRechargeClosed, rechargeClosedEnabled, RECHARGE_CLOSED_NOTE } from '../lib/rechargeClosed';
 import crypto from 'crypto';
 import axios from 'axios';
 import type { Express, Request, Response } from 'express';
@@ -99,7 +100,13 @@ export function timingSafeStringEqual(a: string, b: string): boolean {
  * real money taken and not delivered. See appLockEnforce.ts.
  */
 export function registerPaymentRoutes(app: Express, paymentLimiter: RateLimitRequestHandler): void {
-  app.post('/api/payment/create-order', paymentLimiter, async (req: Request, res: Response) => {
+  // RECHARGES CLOSED (owner 2026-11-29, rechargeClosed.ts): the one fact every screen asks before it
+  // shows a buy, recharge or upgrade control.
+  app.get('/api/payment/recharge-status', (_req: Request, res: Response) => {
+    res.json({ closed: rechargeClosedEnabled(), note: RECHARGE_CLOSED_NOTE });
+  });
+
+  app.post('/api/payment/create-order', refuseWhileRechargeClosed, paymentLimiter, async (req: Request, res: Response) => {
     const db = getDb() as any;
     const { amount, userEmail, userName, userPhone, productType, passPlan, passDays, giftFaceInr } = req.body;
 
@@ -827,7 +834,7 @@ export function registerPaymentRoutes(app: Express, paymentLimiter: RateLimitReq
    * `payment_transactions` doc id), and cannot credit a refunded or pending purchase — the verifier
    * refuses those before this route ever sees money.
    */
-  app.get('/api/payment/store/packs', async (_req: Request, res: Response) => {
+  app.get('/api/payment/store/packs', noStorePacksWhileRechargeClosed, async (_req: Request, res: Response) => {
     // The app asks what to show; honest about whether buying can work at all on this server.
     res.json({
       enabled: storeBillingEnabled(),

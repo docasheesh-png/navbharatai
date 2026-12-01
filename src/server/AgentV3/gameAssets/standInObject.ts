@@ -37,13 +37,14 @@ export function standInSource(id: string, plan: ObjectPlan): string {
     ].join('\n');
   }).join('\n');
   return `import * as THREE from 'three';
+import { markWorldCollider } from '../three/collision';
 import { standOnGround } from '../three/surfaces';
 
-/** A simple stand-in. Its lowest point sits on the ground. */
+/** A simple stand-in. Its lowest point sits on the ground, and every part stops a bullet. */
 export function create${id.replace(/(^|-)([a-z])/g, (_m, _d, c) => c.toUpperCase())}(): THREE.Group {
   const group = new THREE.Group();
   group.name = ${JSON.stringify(plan.label)};
-${parts}
+${parts.replace(/group\.add\(mesh\);/g, 'group.add(markWorldCollider(mesh));')}
   return standOnGround(group);
 }
 `;
@@ -85,16 +86,18 @@ function requestWords(text: string): string[] {
 
 function fittedSource(id: string, fit: { libraryId: string; scale: number; color: string | null; texture: string | null; parts: string[] }): string {
   return `import type { Object3D } from 'three';
+import { markWorldCollider } from '../three/collision';
 import { standOnGround } from '../three/surfaces';
 
-/** Closest library object, adjusted. scale, colour, texture and extra parts. */
+/** Closest library object, adjusted. scale, colour, texture and extra parts. Every mesh stops a bullet. */
 export const libraryFit = ${JSON.stringify({ ...fit, id })};
 export function placeFitted(root: Object3D): Object3D {
   root.scale.multiplyScalar(${fit.scale});
   const tint = ${JSON.stringify(fit.color)};
-  if (tint) root.traverse((node) => {
-    const mesh = node as { material?: { color?: { set: (hex: string) => void } } };
-    if (mesh.material?.color) mesh.material.color.set(tint);
+  root.traverse((node) => {
+    const mesh = node as { isMesh?: boolean; material?: { color?: { set: (hex: string) => void } } };
+    if (mesh.material?.color && tint) mesh.material.color.set(tint);
+    if (mesh.isMesh) markWorldCollider(node as never);
   });
   return standOnGround(root);
 }

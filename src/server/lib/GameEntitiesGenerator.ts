@@ -38,6 +38,10 @@ import { Health, Cooldown } from './combat';
 import { stepEnemyAI, initialEnemyState, DEFAULT_ENEMY, RANGED_ENEMY, FLANKER_ENEMY, type EnemyConfig, type EnemyState, type Vec2 } from './ai';
 import type { NavGrid } from './nav';
 import type { ProjectileHit, ProjectileTarget } from './projectile';
+import { lineOfSight } from '../play/bulletCollision';
+
+/** How long an enemy trusts its last look at the player. 0.2 s is quicker than a person reacts and costs 5 rays a second per enemy. */
+const SIGHT_RECHECK_SECONDS = 0.2;
 
 /** What the entities need from the game — ctx is one. Without onStep, call entities.update(dt) yourself every step. */
 export interface EntityHost {
@@ -237,6 +241,8 @@ function publishHook(): void {
 
 export class Entities {
   private readonly list: Inner[] = [];
+  /** Line of sight to the player, re-cast every SIGHT_RECHECK_SECONDS per enemy instead of every step (one ray each, not one per frame). */
+  private readonly sight = new WeakMap<Inner, { wait: number; can: boolean }>();
   private readonly off: (() => void) | null;
   private readonly offShot: () => void;
   private readonly offBlows: Array<() => void>;
@@ -453,7 +459,13 @@ export class Entities {
           if (Math.abs(q.x - pos.x) < 4 && Math.abs(q.z - pos.z) < 4) neighbours.push({ x: q.x, z: q.z });
         }
         e.state = { ...e.state, position: { x: pos.x, z: pos.z } };
-        const decision = stepEnemyAI(e.state, { player: e.hostile ? me : far, neighbours, canSeePlayer: e.hostile, nav: this.options.nav }, e.config, dt);
+        const eyes = { x: pos.x, y: pos.y + 1.5, z: pos.z };
+        const chest = { x: player.x, y: player.y + 1.2, z: player.z };
+        const seen = this.sight.get(e);
+        let canSeePlayer = false;
+        if (e.hostile && seen && seen.wait > 0) { seen.wait -= dt; canSeePlayer = seen.can; }
+        else if (e.hostile) { canSeePlayer = lineOfSight(this.host.scene, eyes, chest); this.sight.set(e, { wait: SIGHT_RECHECK_SECONDS, can: canSeePlayer }); }
+        const decision = stepEnemyAI(e.state, { player: e.hostile ? me : far, neighbours, canSeePlayer, nav: this.options.nav }, e.config, dt);
         e.state = decision.state;
         vx = decision.velocity.x; vz = decision.velocity.z;
         if (decision.alerted) events.emit('ENTITY_ALERTED', { id: e.id, kind: e.kind });

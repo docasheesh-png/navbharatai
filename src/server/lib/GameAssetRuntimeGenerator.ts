@@ -103,7 +103,7 @@ export function generateAssetModelLoader(models: Readonly<Record<string, unknown
 import { applyGameAssetCustomization, customizedGameAsset, loadGameAsset, loadOwnGameAsset, type GameAssetCustomization, type GameAssetHandle, type LocalGameAsset } from './externalAssets';
 
 const assets: Record<string, LocalGameAsset> = ${JSON.stringify(models)};
-const solidScenery = new Set(['building', 'house', 'wall', 'rock', 'hill', 'mountain', 'well', 'barrel', 'streetlight', 'windmill']);
+const solidScenery = new Set(['building', 'house', 'wall', 'rock', 'hill', 'mountain', 'well', 'barrel', 'streetlight', 'windmill', 'car', 'truck', 'vehicle', 'door', 'bed', 'sofa', 'chair', 'table', 'cabinet', 'fridge', 'crate', 'fence', 'furniture']);
 const markSolid = (object: THREE.Object3D) => { object.userData[${JSON.stringify(GAME_WORLD_COLLIDER_KEY)}] = 'solid'; };
 
 function markSceneryCollider(subject: string, root: THREE.Object3D): void {

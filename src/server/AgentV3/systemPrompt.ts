@@ -22,6 +22,7 @@ import { DEVICE_POWERS_RULE } from './devicePowers';
 import { GAME_COLLISION_RULE } from './gameCollisionRule';
 import { GROUND_CONTACT_RULE } from './groundContactRule';
 import { ENTERABLE_HOUSE_RULE } from './enterableHouseRule';
+import { BULLET_COLLISION_RULE } from './bulletCollisionRule';
 import { BOOLEAN_DISCRIMINANT_RULE } from './booleanDiscriminant';
 import { ACTION_VISIBLE_RULE } from './actionVisibility';
 import { LISTENING_PORTS_COMMAND } from './PortDiscovery';
@@ -698,6 +699,7 @@ export const GAME_KIT_RULE = [
   GAME_COLLISION_RULE,
   GROUND_CONTACT_RULE,
   ENTERABLE_HOUSE_RULE,
+  BULLET_COLLISION_RULE,
   ...VEHICLE_CAMERA_RULE_LINES,
   ...FORWARD_DIRECTION_RULE_LINES,
 ].join('\n');
@@ -1157,6 +1159,7 @@ export function architectSystemPrompt(framework?: string, opts?: { parallelBuild
     '  user who reports it will describe it as "the speed is not increasing", not as "the car is stuck".',
     `  ${GROUND_CONTACT_RULE}`,
     `  ${ENTERABLE_HOUSE_RULE}`,
+    `  ${BULLET_COLLISION_RULE}`,
     // ⚙️ Admin 2026-11-19 game-gap audit: the 3D shell now owns these screens, so a builder must not add a second set.
     '  ⚙️ A 3D GAME ON <GameCanvas> ALREADY HAS the start screen, the pause menu (Resume / Restart / Settings / Menu),',
     '  the game-over screen, a mute button, a Full screen button (the ONLY way into full screen — never call requestFullscreen on Play, a tap or a swipe; it locks a phone sideways;',

@@ -279,7 +279,7 @@ import { vehicleShapeHalves, vehicleShapeFindings, handWrittenVehicleNote, type 
 import { unguardedEnvClient, unguardedEnvClientNote } from './unguardedEnvClient';
 import { kitLibraryRewriteRefusal } from './kitLibraryGuard';
 import { groundShapeHalves, groundShapeFindings, handWrittenGroundNote, ownLandFindings, ownLandNote, type GroundShapeHalves } from './handWrittenGroundScan';
-import { missingGroundContact } from './groundContactRule';
+import { missingCityGround, missingGroundContact } from './groundContactRule';
 import { heldSubjects, missingHeldModels, PLAYER_FILE_PATH } from './heldItemRule';
 import { missingEnterableHouses } from './enterableHouseRule';
 import { missingBulletCollision } from './bulletCollisionRule';
@@ -5321,6 +5321,7 @@ export class ToolDispatcher {
     try {
       for (const p of paths) if (typeof files[p] === 'string') this._groundContactIndex.set(p, files[p]);
       vehicle += missingGroundContact(this._groundContactIndex);
+      vehicle += missingCityGround(this._groundContactIndex);
       vehicle += missingEnterableHouses(this.userRequest ?? '', this._groundContactIndex);
       vehicle += missingBulletCollision(this.userRequest ?? '', this._groundContactIndex);
     } catch { /* a note is best-effort */ }

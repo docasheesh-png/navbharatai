@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import ts from 'typescript';
 import { generateGame3D } from '../src/server/lib/Game3DGenerator';
 import { GROUND_CONTACT_SOURCE } from '../src/server/lib/groundContact';
-import { missingGroundContact, GROUND_CONTACT_RULE } from '../src/server/AgentV3/groundContactRule';
+import { missingCityGround, missingGroundContact, GROUND_CONTACT_RULE } from '../src/server/AgentV3/groundContactRule';
 import { architectSystemPrompt, GAME_KIT_RULE } from '../src/server/AgentV3/systemPrompt';
 
 interface Wheel { x: number; y: number; z: number; radius: number }
@@ -108,5 +108,16 @@ describe('the kit ships that module and the builder cannot skip it', () => {
     expect(architectSystemPrompt()).toContain('GROUND CONTACT IS MANDATORY');
     expect(GAME_KIT_RULE).toContain('GROUND CONTACT IS MANDATORY');
     expect(GROUND_CONTACT_RULE).toContain('standOnGround');
+    expect(GROUND_CONTACT_RULE).toContain('every city');
+  });
+
+  it('a second town that never takes the ground is rejected', () => {
+    const regions = new Map([
+      ['src/game/Towns.ts', "export const WORLD = { regions: [{ id: 'harbour-main', kind: 'city' }, { id: 'harbour-east', kind: 'town' }] };"],
+    ]);
+    expect(missingCityGround(regions)).toContain('A CITY SKIPS THE GROUND');
+    const held = new Map([...regions, ['src/game/play/openWorld.ts', 'map.world.levelGround(x, z, 40, 40, 60);']]);
+    expect(missingCityGround(held)).toBe('');
+    expect(missingCityGround(new Map([['src/game/ExtraTown.ts', 'createCity({ blocksX: 2 });']]))).toContain('A CITY SKIPS THE GROUND');
   });
 });

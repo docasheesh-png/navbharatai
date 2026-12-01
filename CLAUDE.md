@@ -596,7 +596,7 @@ broken `main`. Concurrency is a reason to hold those tighter, never looser.
 
 This rule must never be removed. It applies to every game build: a template, a from-scratch build, and a follow-up edit.
 
-- When a game creates ground, land, grass or terrain, characters, vehicles and objects never sink into it. The ground has a physics collider. An object's lowest point (its bounding box, not its origin) sits on the surface. Position is clamped every frame. A vehicle's wheels and suspension stay on the ground.
+- When a game creates ground, land, grass or terrain, characters, vehicles and objects never sink into it. The ground has a physics collider. An object's lowest point (its bounding box, not its origin) sits on the surface. Position is clamped every frame. A vehicle's wheels and suspension stay on the ground. On a big map this is every city, town, chunk, terrain tile, streamed region and spawn, not only the place the hero starts. A town outside the main map has its own ground collider, and the hero and every vehicle are clamped onto that ground every frame, including on a slope.
 - The one implementation is `src/server/lib/groundContact.ts`, copied into every 3D kit as `src/game/three/groundContact.ts`. `standOnGround`, `driveVehicle` and the character controller call it. `missingGroundContact` tells the builder on every write until the call is there. A bird or a plane sets `userData.ground = false`.
 - Models, sounds and textures come from the NavBharatAI library first.
 - When the library has no match, `generate_stand_in` makes one model call for a simple low-poly object. That object goes through `standOnGround`.

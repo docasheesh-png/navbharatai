@@ -680,7 +680,8 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "a7d09d5b2a1bdf6cf76db40c614228cc337ac9710242581b09bb1401799d2cdf",
     "cfd525626dfdc1eb2ea9aebc1cf8cbd538e8dcd171b663ae7969b03a750e49a4",
     "0eaf4b568985d9b01461190db32d11202ed09898c2b8be8f513a04127b4f5497",
-    "a874807e933c7e24111076392c688a0bd706c42ee309b78b4a8c38da4428f88b"
+    "a874807e933c7e24111076392c688a0bd706c42ee309b78b4a8c38da4428f88b",
+    "74f60dfe43606f4235e9b76423c54e7a0f98c1364e8a1306da5db71471ef0103"
   ],
   "src/game/play/playerBody.ts": [
     "2e2543847b4288c61ccb57de82aa1f9c5ace4789cc25b3f454a994e9147d909f",
@@ -920,7 +921,9 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "0860a92fa906136253954ba12d60d6f4ff5e2db64a9016a571ef46e1bd4fc68d",
     "c6291cd810de85277da268bdb21175372609e0b1b3ed84e59bb0e221ead993dc",
     "048e2cda77e676d1e69f38673ade9ecac6d4cbf0a9862377b0b6b20f6b36906a",
-    "af46d317e6228d897f1dec14182d166ef8cbb133f9635bfe43f18ab04b8dffcf"
+    "9caee431b37cd2e7c12b0cb7b6506b3fb9bc0145f859bdb71c986c31ff7d5648",
+    "af46d317e6228d897f1dec14182d166ef8cbb133f9635bfe43f18ab04b8dffcf",
+    "6121cf244aacdf1692bd39c0e68e40e54f8ca6f2a6eab5d8edb1f487ba405aef"
   ],
   "src/game/three/physics.ts": [
     "a4bb8d49546dfe95b0308c25f10149391ef288e9f1a7757555c2732c86c9cfb1",

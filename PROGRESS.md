@@ -1,6 +1,10 @@
 > 📚 **Older entries are archived by month in `docs/progress/PROGRESS-YYYY-MM.md`** (moved verbatim on 2026-11-24, admin decision):
 > `PROGRESS-2026-06.md` (112), `PROGRESS-2026-07.md` (546), `PROGRESS-2026-08.md` (400), `PROGRESS-2026-09.md` (664), `PROGRESS-2026-10.md` (270). This file keeps the current month and every undated entry, and stays append-only.
 
+## 2026-12-01 — Bullets stop at the first solid
+
+Gun games stopped shots only when a caller remembered to pass a wall query, and cars, distant town houses and stand-ins were not in that query. Hitscan and projectile sweeps now share `src/game/play/bulletCollision.ts`. The shell arms it for every game. A shot stops at the nearest collider; damage applies only when that hit is a character. Enemies check line of sight before they shoot. Piercing stays off unless the user asks for wallbang, piercing or x-ray bullets. The prompt, the post-build validator, CLAUDE.md and AGENTS.md state the rule.
+
 ## 2026-11-09 — Voice AI text-to-speech implementation (not production activation)
 
 Added a separate white-label Voice AI mode between Image Generator AI and Teacher AI. It uses the reviewed text-to-speech REST schema and nine language-specific built-in personas, with playback and WAV download. Existing live voice conversations, chat provider chains, Pro/App Builder and user projects are unchanged.

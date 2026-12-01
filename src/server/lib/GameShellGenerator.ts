@@ -30,6 +30,7 @@ import { kitTypeContract } from './kitTypeContract';
 import { GAME_PLAYER_BODY, GAME_PLAYER_BODY_PATH } from './GamePlayerBodyGenerator';
 import { GAME_ACTIONS, GAME_ACTIONS_PATH } from './GameActionsGenerator';
 import { GAME_AIM, GAME_AIM_PATH } from './GameAimGenerator';
+import { GAME_BULLET, GAME_BULLET_BIND, GAME_BULLET_PATH, GAME_BULLET_BIND_PATH } from './GameBulletCollisionGenerator';
 import { GAME_BOUNDARY, GAME_BOUNDARY_PATH } from './GameBoundaryGenerator';
 import { GAME_CINEMATICS, GAME_CINEMATICS_PATH } from './GameCinematicsGenerator';
 import { RACE_CUSTOM, RACE_CUSTOM_PATH } from './GameRaceCustomGenerator';
@@ -68,6 +69,7 @@ import { createHumanoid, type Humanoid, type HumanoidAction, type HumanoidOption
 import { applyPlayerChoice, resolvePlayerChoice, humanoidCollider, findBones, playerModelRoot, type PlayerBody, type PlayerChoice } from './play/playerBody';
 import { updateActions } from './play/actions';
 import { aimFrom, type AimResult } from './play/aim';
+import { armBulletCollision } from './play/bulletCollision';
 import { Director, DEATH_CAM, HERO_SHOT, introDrone, type Shot, type CinematicFrame } from './play/cinematics';
 export type { Shot, CinematicFrame } from './play/cinematics';
 import { applyRealism, type Realism } from './three/realism';
@@ -448,6 +450,8 @@ export class Game {
     this.options = options;
     // The words first: everything built below (touch buttons, hints) reads them.
     setGameLanguage(options.language ?? 'en', options.strings);
+    // Every gun in this game stops at the first collider, even when a caller forgets to pass the world.
+    armBulletCollision(this.scene);
 
     try {
     this.canvas = document.createElement('canvas');
@@ -5251,11 +5255,13 @@ const FILES: Record<string, string> = {
   [GAME_PLAYER_BODY_PATH]: GAME_PLAYER_BODY,
   [GAME_ACTIONS_PATH]: GAME_ACTIONS,
   [GAME_AIM_PATH]: GAME_AIM,
+  [GAME_BULLET_PATH]: GAME_BULLET,
+  [GAME_BULLET_BIND_PATH]: GAME_BULLET_BIND,
   [GAME_BOUNDARY_PATH]: GAME_BOUNDARY,
   [GAME_CINEMATICS_PATH]: GAME_CINEMATICS,
 };
 
-export const GAME_SHELL_MODULES: readonly string[] = ['game', 'gamecanvas', 'hud', 'touchcontrols', 'worldmap', 'features', 'playerbody', 'actions', 'aim', 'boundary', 'cinematics', 'racingroadgame', 'racecustom', 'lanerunnergame'];
+export const GAME_SHELL_MODULES: readonly string[] = ['game', 'gamecanvas', 'hud', 'touchcontrols', 'worldmap', 'features', 'playerbody', 'actions', 'aim', 'bulletcollision', 'bulletbind', 'boundary', 'cinematics', 'racingroadgame', 'racecustom', 'lanerunnergame'];
 
 
 /**
@@ -5354,6 +5360,8 @@ export function generateGameShell(include?: string[]): GameShellResult {
     if (files['src/game/Game.ts']) files[GAME_PLAYER_BODY_PATH] = FILES[GAME_PLAYER_BODY_PATH];
     if (files['src/game/Game.ts']) files[GAME_ACTIONS_PATH] = FILES[GAME_ACTIONS_PATH];
     if (files['src/game/Game.ts']) files[GAME_AIM_PATH] = FILES[GAME_AIM_PATH];
+    if (files['src/game/Game.ts'] || files[GAME_AIM_PATH]) files[GAME_BULLET_PATH] = FILES[GAME_BULLET_PATH];
+    if (files[GAME_BULLET_PATH]) files[GAME_BULLET_BIND_PATH] = FILES[GAME_BULLET_BIND_PATH];
     if (files['src/game/Game.ts']) files[GAME_BOUNDARY_PATH] = FILES[GAME_BOUNDARY_PATH];
     if (files['src/game/Game.ts']) files[GAME_CINEMATICS_PATH] = FILES[GAME_CINEMATICS_PATH];
     if (files['src/game/GameCanvas.tsx']) files['src/game/ui/Hud.tsx'] = FILES['src/game/ui/Hud.tsx'];

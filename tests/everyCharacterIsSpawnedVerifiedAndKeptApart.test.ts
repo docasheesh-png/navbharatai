@@ -16,6 +16,7 @@ import { generateGameController } from '../src/server/lib/GameControllerGenerato
 import { generateGameSystems } from '../src/server/lib/GameSystemsGenerator';
 import { generateGameShell } from '../src/server/lib/GameShellGenerator';
 import { GAME_ENTITIES_PATH } from '../src/server/lib/GameEntitiesGenerator';
+import { GAME_BULLET, GAME_BULLET_PATH } from '../src/server/lib/GameBulletCollisionGenerator';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const DIR = join(__dirname, `.tmp-entities-${process.pid}`);
@@ -23,6 +24,7 @@ let E: any; let EV: any; let C: any;
 beforeAll(async () => {
   const files: Record<string, string> = {
     ...generateGameRuntime().files, ...generateGame3D().files, ...generateGameController().files, ...generateGameSystems().files,
+    [GAME_BULLET_PATH]: GAME_BULLET,
   };
   for (const [p, c] of Object.entries(files)) { mkdirSync(dirname(join(DIR, p)), { recursive: true }); writeFileSync(join(DIR, p), c); }
   E = await import(join(DIR, GAME_ENTITIES_PATH));

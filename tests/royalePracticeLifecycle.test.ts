@@ -55,6 +55,8 @@ function shellHarness(fail:'renderer'|'setup'|null) {
     three:THREE,'./core/loop':{GameLoop:class {stop(){}start(){}setPaused(){}}},'./core/input':{Input},'./core/keybinds':{loadKeyBindings:()=>({})},'./core/feel':{GameFeel:class {}},'./core/events':{events},
     './core/state':{state,setStatus(status:string){state.status=status;},resetRun(){}},'./core/meta':{startMeta(){},mountMetaToasts(){return ()=>{};},combo:{break(){}}},
     './play/aim':{aimFrom:()=>({})},
+    // play/bulletCollision.ts (bullets stop at the first solid): Game arms it with the scene; nothing is shot here.
+    './play/bulletCollision':{armBulletCollision:()=>()=>null},
     // play/cinematics.ts (camera shots, Q-3509): a director that never plays here.
     // three/realism.ts (graphics: 'real', Q-3514): never asked for here.
     './three/realism':{applyRealism:()=>({post:false,passes:[],render(){},setSize(){},dispose(){}})},

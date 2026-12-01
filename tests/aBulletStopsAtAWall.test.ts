@@ -15,12 +15,13 @@ import { generateGameRuntime } from '../src/server/lib/GameRuntimeGenerator';
 import { generateGame3D } from '../src/server/lib/Game3DGenerator';
 import { generateGameSystems } from '../src/server/lib/GameSystemsGenerator';
 import { GAME_AIM, GAME_AIM_PATH } from '../src/server/lib/GameAimGenerator';
+import { GAME_BULLET, GAME_BULLET_PATH } from '../src/server/lib/GameBulletCollisionGenerator';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const DIR = join(__dirname, `.tmp-wall-${process.pid}`);
 let P: any; let A: any; let COL: any; let EV: any;
 beforeAll(async () => {
-  const files: Record<string, string> = { ...generateGameRuntime().files, ...generateGame3D().files, ...generateGameSystems(['projectile']).files, [GAME_AIM_PATH]: GAME_AIM };
+  const files: Record<string, string> = { ...generateGameRuntime().files, ...generateGame3D().files, ...generateGameSystems(['projectile']).files, [GAME_AIM_PATH]: GAME_AIM, [GAME_BULLET_PATH]: GAME_BULLET };
   for (const [p, c] of Object.entries(files)) { mkdirSync(dirname(join(DIR, p)), { recursive: true }); writeFileSync(join(DIR, p), c); }
   P = await import(join(DIR, 'src/game/systems/projectile.ts'));
   A = await import(join(DIR, GAME_AIM_PATH));

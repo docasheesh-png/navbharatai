@@ -21,8 +21,12 @@ export const GAME_SHELL_PATH = 'src/game/Game.ts';
 
 /** The library id in the request the library screen sends (libraryThumbnails.useAsCharacterPrompt). Exactly that shape. */
 export function characterAsked(prompt: string | null | undefined): string | null {
-  const m = /my game's player character \(library id: "([^"\n]{1,160})"\)/.exec(String(prompt ?? ''));
-  return m ? m[1] : null;
+  const text = String(prompt ?? '');
+  const m = /my game's player character \(library id: "([^"\n]{1,160})"\)/.exec(text);
+  if (m) return m[1];
+  // The inline picker sends the id before its explicit player-role marker.
+  const picks = [...text.matchAll(/\(library id: "([^"\n]{1,160})"\)\s*\(as my player character\)/g)];
+  return picks.length === 1 ? picks[0][1] : null;
 }
 
 /** The subject a library model is saved under in a game (what loadRequestedAsset is called with), or null if not in the library. */
@@ -87,8 +91,8 @@ const NO_GUESS = 'Do NOT choose a different model, do NOT restyle the character 
 
 export function characterSetHandoff(name: string, subject: string, moves?: { has: readonly string[]; lacks: readonly string[] } | null): string {
   return `[DONE BY THE PLATFORM — the user's character] The user picked "${name}" in the Game library as the character they play as. The platform has `
-    + `already added that model to the game and set PLAYER.model = '${subject}' in ${PLAYER_FILE_PATH}. Do not edit ${PLAYER_FILE_PATH}, src/App.tsx, the map, `
-    + 'the controls or any feature for this request, and do not add the model again. The game reads that file by itself. Check that the game still runs, then tell '
+    + `already added that model to the game and set PLAYER.model = '${subject}' in ${PLAYER_FILE_PATH}. Keep this character selection. Complete any other explicit requests in the same message, including edits to PLAYER.holds. Do not change src/App.tsx, the map, `
+    + 'the controls or any feature unless separately requested, and do not add the model again. The game reads that file by itself. Check that the game still runs, then tell '
     + 'the user in their language that the character was changed, '
     + (moves ? `that it plays ${playerMovesLine(moves.has, moves.lacks)}, ` : 'that it has only the moves the model was made with, ')
     + 'and that "wapas purana character" brings the default person back.';

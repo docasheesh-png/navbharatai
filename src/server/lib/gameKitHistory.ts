@@ -603,7 +603,8 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
   ],
   "src/game/play/bulletCollision.ts": [
     "0f5fc08b3d36b08d064b5d4ad2105df5a2b7650746ec8aa60dbbb0529fcb6643",
-    "3e319da40caed69cb6a0e75471d2834e84e3b06a6e824a256b1886306e9c5d68"
+    "3e319da40caed69cb6a0e75471d2834e84e3b06a6e824a256b1886306e9c5d68",
+    "c443c2f989c5f9f5b240fadc6b7de4a5a4886e93b1f4d1e55105698c84a4489a"
   ],
   "src/game/play/character.ts": [
     "12479394af24b858d409c9a24bc4cd4ffbb34655ed27f08fb46f58f2629c4b17",
@@ -758,7 +759,8 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "258643ff6451c8f1c2082133ec262a6d24f1d94ee41e640f310969a0901073c9",
     "344e7c3340fb79061ebb9206afa96cd69acfb44c4509577129da325dcb691b85",
     "d4746a09f85f88e65b81dc914c9b35a49dc87dd6e6eb64929e9a86a37609eaf6",
-    "552fad4743f3f53b2a4ed00354f10817ea72cf97733a8b6e3df04720e9ad4d41"
+    "552fad4743f3f53b2a4ed00354f10817ea72cf97733a8b6e3df04720e9ad4d41",
+    "5505fe297e11ec11e3726f1435aa2fb25515f148bd0ef24f62ed80d03219d0e2"
   ],
   "src/game/systems/grenade.ts": [
     "e482cb46dcc1bd5f3f0a6955f2934623aad71e506e1b27049b955a7d0739293f"

@@ -55,9 +55,31 @@ function approach(p: BulletPoint, a: BulletPoint, b: BulletPoint): { distSq: num
 }
 
 /** The first world collider on the segment, as a fraction 0..1, or null when the segment is clear. */
+// The collider list is gathered by walking the whole scene. Every shot and every enemy look used to walk it again; now
+// the list is kept per scene and gathered again after LIST_REFRESH_MS or when the scene's top level changes. Matrices are
+// still read fresh each shot, so a door that just swung is where it is now.
+const LIST_REFRESH_MS = 250;
+const lists = new WeakMap<THREE.Object3D, { at: number; size: number; meshes: THREE.Mesh[] }>();
+function topOf(object: THREE.Object3D): THREE.Object3D {
+  let node = object;
+  while (node.parent) node = node.parent;
+  return node;
+}
+function collidersOf(scene: THREE.Object3D): THREE.Mesh[] {
+  const now = Date.now();
+  const kept = lists.get(scene);
+  if (kept && now - kept.at < LIST_REFRESH_MS && kept.size === scene.children.length && kept.meshes.every((mesh) => topOf(mesh) === scene)) {
+    for (const mesh of kept.meshes) mesh.updateWorldMatrix(true, false);
+    return kept.meshes;
+  }
+  const meshes = worldColliders(scene).concat(vehicleBulletMeshes(scene));
+  for (const mesh of meshes) mesh.updateWorldMatrix(true, false);
+  lists.set(scene, { at: now, size: scene.children.length, meshes });
+  return meshes;
+}
+
 export function firstSolid(scene: THREE.Object3D, from: BulletPoint, to: BulletPoint): { t: number; point: BulletPoint; object: THREE.Object3D } | null {
-  const list = worldColliders(scene).concat(vehicleBulletMeshes(scene));
-  for (const mesh of list) mesh.updateWorldMatrix(true, false);
+  const list = collidersOf(scene);
   origin.set(from.x, from.y, from.z);
   end.set(to.x, to.y, to.z);
   const span = origin.distanceTo(end);

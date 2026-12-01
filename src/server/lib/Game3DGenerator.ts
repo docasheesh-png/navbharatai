@@ -4840,6 +4840,18 @@ export function markVehicleBody<T extends THREE.Object3D>(vehicle: T): T {
   return vehicle;
 }
 
+/** Meshes of vehicles currently in this scene. Bullets stop on them; the vehicle's own sweep still ignores itself. */
+export function vehicleBulletMeshes(scene: THREE.Object3D): THREE.Mesh[] {
+  const meshes: THREE.Mesh[] = [];
+  for (const vehicle of vehicleBodies) {
+    let inScene = false;
+    for (let node: THREE.Object3D | null = vehicle; node; node = node.parent) if (node === scene) inScene = true;
+    if (!inScene) continue;
+    vehicle.traverse((object) => { const mesh = object as THREE.Mesh; if (mesh.isMesh) meshes.push(mesh); });
+  }
+  return meshes;
+}
+
 function carries(outer: THREE.Object3D, inner: THREE.Object3D): boolean {
   for (let o: THREE.Object3D | null = inner.parent; o; o = o.parent) if (o === outer) return true;
   return false;

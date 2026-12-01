@@ -38,6 +38,7 @@ import { Health, Cooldown } from './combat';
 import { stepEnemyAI, initialEnemyState, DEFAULT_ENEMY, RANGED_ENEMY, FLANKER_ENEMY, type EnemyConfig, type EnemyState, type Vec2 } from './ai';
 import type { NavGrid } from './nav';
 import type { ProjectileHit, ProjectileTarget } from './projectile';
+import { lineOfSight } from '../play/bulletCollision';
 
 /** What the entities need from the game — ctx is one. Without onStep, call entities.update(dt) yourself every step. */
 export interface EntityHost {
@@ -453,7 +454,10 @@ export class Entities {
           if (Math.abs(q.x - pos.x) < 4 && Math.abs(q.z - pos.z) < 4) neighbours.push({ x: q.x, z: q.z });
         }
         e.state = { ...e.state, position: { x: pos.x, z: pos.z } };
-        const decision = stepEnemyAI(e.state, { player: e.hostile ? me : far, neighbours, canSeePlayer: e.hostile, nav: this.options.nav }, e.config, dt);
+        const eyes = { x: pos.x, y: pos.y + 1.5, z: pos.z };
+        const chest = { x: player.x, y: player.y + 1.2, z: player.z };
+        const canSeePlayer = e.hostile && lineOfSight(this.host.scene, eyes, chest);
+        const decision = stepEnemyAI(e.state, { player: e.hostile ? me : far, neighbours, canSeePlayer, nav: this.options.nav }, e.config, dt);
         e.state = decision.state;
         vx = decision.velocity.x; vz = decision.velocity.z;
         if (decision.alerted) events.emit('ENTITY_ALERTED', { id: e.id, kind: e.kind });

@@ -611,6 +611,17 @@ This rule must never be removed. It applies to every action, shooter and open-wo
 - Distant houses are instanced shells. The interior is built only when the player is near, then removed. A solid library house is wrapped by `enterableShellFor`.
 - Furniture comes from the library subjects bed, sofa, chair, table, kitchen counter, fridge, lamp, cabinet and shelf.
 
+## Bullets stop at the first solid — hard rule (owner 2026-12-01). NEVER REMOVE.
+
+This rule must never be removed. It applies to every game with a gun or a projectile: templates, from-scratch builds, and follow-up edits.
+
+- A bullet stops at the first solid thing it meets. That includes walls, houses, doors (open or closed, using the door's collider as it is now), cars, trees, furniture, rocks, terrain, the ground, and any other object with a collider.
+- Hitscan uses a ray against every world collider and keeps the nearest hit. A projectile sweeps from its previous position to its current one every frame, so a fast bullet cannot tunnel through a thin wall at a low frame rate.
+- On a hit, the bullet stops and an impact plays. Damage is applied only when the first thing hit is a character. Someone behind cover cannot be hit through it.
+- An enemy checks line of sight before it shoots.
+- The shared module is `src/game/play/bulletCollision.ts`. The action town, enterable houses, library models and generated stand-ins register colliders with it.
+- A bullet passes through a solid only when the user explicitly asks for wallbang, piercing or x-ray bullets.
+
 ## Where things live
 
 - **`CLAUDE.md`** (this file) — rules that rarely change. Auto-loaded.

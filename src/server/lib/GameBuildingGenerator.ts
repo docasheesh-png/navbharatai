@@ -358,7 +358,7 @@ export function createActionTown(count = 100, seed = ownSeed(projectGameSeed().t
     geometry.translate(x, y, z);
     const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshStandardMaterial({ roughness: 0.9 }), plots.length);
     mesh.count = plots.length;
-    root.add(mesh);
+    root.add(markWorldCollider(mesh));
     return mesh;
   };
   const shells = [

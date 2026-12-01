@@ -27,6 +27,7 @@
 // PURE builder → the caller writes the files.
 
 import { GAME_ENTITIES, GAME_ENTITIES_PATH } from './GameEntitiesGenerator';
+import { GAME_BULLET, GAME_BULLET_BIND, GAME_BULLET_PATH, GAME_BULLET_BIND_PATH } from './GameBulletCollisionGenerator';
 import { GAME_DISPATCH, GAME_DISPATCH_PATH } from './GameDispatchGenerator';
 
 export interface GameSystemsResult {
@@ -525,6 +526,8 @@ export function initialEnemyState(x: number, z: number, patrolRadius = 0): Enemy
 `;
 
 const PROJECTILE = `import { events } from '../core/events';
+import { bindBulletWorld, boundBulletWorld } from '../play/bulletBind';
+export { bindBulletWorld };
 
 /**
  * Pooled projectiles with SEGMENT collision.
@@ -592,7 +595,10 @@ interface Slot {
   radius: number;
   gravity: number;
   ownerId?: string;
+  /** Set only when the user asked for wallbang, piercing or x-ray bullets. */
+  pierce?: boolean;
 }
+
 
 export interface FireOptions {
   position: Vec3;
@@ -603,6 +609,11 @@ export interface FireOptions {
   radius?: number;
   gravity?: number;
   ownerId?: string;
+  /**
+   * Pass through solids. Only when the user asked for wallbang, piercing or x-ray bullets.
+   * Off by default: a bullet stops at the first collider.
+   */
+  pierce?: boolean;
   /**
    * Fire without announcing it. A weapon that sends several projectiles per shot (a shotgun's pellets)
    * emits ONE WEAPON_FIRED itself; per-projectile events gave one shot eight flashes and eight bangs.
@@ -643,6 +654,7 @@ export class ProjectileSystem {
     slot.radius = options.radius ?? 0.15;
     slot.gravity = options.gravity ?? 0;
     slot.ownerId = options.ownerId;
+    slot.pierce = options.pierce === true;
     if (!options.silent) events.emit('WEAPON_FIRED', { position: { ...options.position }, ownerId: options.ownerId });
     return true;
   }
@@ -658,6 +670,7 @@ export class ProjectileSystem {
    * ignored the world colliders every other path uses, so a bullet went through walls).
    */
   update(delta: number, targets: ProjectileTarget[] = [], world?: (from: Vec3, to: Vec3) => number | null): ProjectileHit[] {
+    const walls = world ?? boundBulletWorld();
     const hits: ProjectileHit[] = [];
     for (const s of this.slots) {
       if (!s.active) continue;
@@ -681,8 +694,8 @@ export class ProjectileSystem {
         if (along < bestT) { bestT = along; best = t; }
       }
 
-      // A wall nearer along the path than the first target stops the bullet there.
-      const wallT = world ? world(from, to) : null;
+      // A wall nearer along the path than the first target stops the bullet there. pierce skips solids.
+      const wallT = !s.pierce && walls ? walls(from, to) : null;
       if (wallT !== null && wallT !== undefined && Number.isFinite(wallT) && wallT >= 0 && wallT <= 1 && (!best || wallT < bestT)) {
         s.active = false;
         const point = { x: from.x + (to.x - from.x) * wallT, y: from.y + (to.y - from.y) * wallT, z: from.z + (to.z - from.z) * wallT };
@@ -1527,11 +1540,14 @@ const FILES: Record<string, string> = {
   'src/game/systems/aimassist.ts': AIMASSIST,
   // Every character (enemy, police, villager) put in the game by one assembler — spawned, verified, ticked, kept apart (audit B–D).
   [GAME_ENTITIES_PATH]: GAME_ENTITIES,
+  // The shot every entity fires stops at the first collider (entities.ts imports it).
+  [GAME_BULLET_PATH]: GAME_BULLET,
+  [GAME_BULLET_BIND_PATH]: GAME_BULLET_BIND,
   // Crime → wanted → REAL police (and any other service) driving in and arriving — never a sentence (audit I).
   [GAME_DISPATCH_PATH]: GAME_DISPATCH,
 };
 
-export const GAME_SYSTEM_MODULES: readonly string[] = ['combat', 'combatrules', 'ai', 'projectile', 'spawner', 'weapon', 'director', 'nav', 'grenade', 'aimassist', 'entities', 'dispatch'];
+export const GAME_SYSTEM_MODULES: readonly string[] = ['combat', 'combatrules', 'ai', 'projectile', 'spawner', 'weapon', 'director', 'nav', 'grenade', 'aimassist', 'entities', 'bulletcollision', 'bulletbind', 'dispatch'];
 
 /** Generate the gameplay systems. Pure; never throws. */
 export function generateGameSystems(include?: string[]): GameSystemsResult {
@@ -1552,15 +1568,18 @@ export function generateGameSystems(include?: string[]): GameSystemsResult {
     if (files['src/game/systems/combat.ts']) files['src/game/systems/combatRules.ts'] = FILES['src/game/systems/combatRules.ts'];
     // weapon.ts fires through projectile.ts.
     if (files['src/game/systems/weapon.ts']) files['src/game/systems/projectile.ts'] = FILES['src/game/systems/projectile.ts'];
+    if (files['src/game/systems/projectile.ts']) files[GAME_BULLET_BIND_PATH] = FILES[GAME_BULLET_BIND_PATH];
     // ai.ts follows paths around walls (nav.ts).
     if (files['src/game/systems/ai.ts']) files['src/game/systems/nav.ts'] = FILES['src/game/systems/nav.ts'];
     if (files['src/game/systems/aimassist.ts']) files['src/game/systems/grenade.ts'] = FILES['src/game/systems/grenade.ts'];
     // dispatch.ts sends its crews as entities.
     if (files[GAME_DISPATCH_PATH]) files[GAME_ENTITIES_PATH] = FILES[GAME_ENTITIES_PATH];
+    if (files[GAME_ENTITIES_PATH]) files[GAME_BULLET_PATH] = FILES[GAME_BULLET_PATH];
     // entities.ts assembles health (combat), decisions (ai, which walks nav) and bullet targets (projectile).
     if (files[GAME_ENTITIES_PATH]) {
       for (const m of ['combat', 'combatRules', 'ai', 'nav', 'projectile']) files[`src/game/systems/${m}.ts`] = FILES[`src/game/systems/${m}.ts`];
     }
+    if (files['src/game/systems/projectile.ts'] || files[GAME_BULLET_PATH]) files[GAME_BULLET_BIND_PATH] = FILES[GAME_BULLET_BIND_PATH];
     if (Object.keys(files).length === 0) files = { ...FILES };
   }
 
@@ -1573,7 +1592,7 @@ export function generateGameSystems(include?: string[]): GameSystemsResult {
         ? 'EVERY CHARACTER (enemy, police, villager, guard) GOES IN WITH Entities (systems/entities.ts) — never a hand-wired body, ' +
           'AI and health: const npcs = new Entities(ctx, { playerHealth }); npcs.spawn({ x, z, kind: "enemy", ai: "ranged" }) ' +
           '(null + ENTITY_SPAWN_FAILED when it could not be verified). It ticks itself (ctx.onStep): the AI chases, the body walks ' +
-          'and faces, nobody walks through anybody. Bullets: npcs.applyHits(bullets.update(dt, npcs.targets(), worldBlocker(ctx.scene))) — worldBlocker from play/aim.ts, made once; a bullet stops at a wall. A punch: ' +
+          'and faces, nobody walks through anybody. Bullets: npcs.applyHits(bullets.update(dt, npcs.targets(), worldBlocker(ctx.scene))) — worldBlocker from play/bulletCollision.ts (also re-exported by play/aim.ts); the shell calls armBulletCollision so a forgotten argument still stops at the first collider. An enemy shoots only when lineOfSight says the player is not behind cover. pierce: true only when the user asked for wallbang, piercing or x-ray bullets. A punch: ' +
           'npcs.melee(ctx.player.object.position, facingYaw, 25). goTo(point, onArrive) sends one somewhere (ENTITY_ARRIVED). ' +
           'Enemies the user asked for go where the hero is: npcs.spawnAround(6, { kind: "enemy", body: model }) — a ring round the player, on the ground; the playtest checks one is alive and in view. ' +
           'Death falls, emits ENTITY_DIED, and clears the body away.\n'

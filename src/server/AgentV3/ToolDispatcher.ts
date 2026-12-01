@@ -282,6 +282,7 @@ import { groundShapeHalves, groundShapeFindings, handWrittenGroundNote, ownLandF
 import { missingGroundContact } from './groundContactRule';
 import { heldSubjects, missingHeldModels, PLAYER_FILE_PATH } from './heldItemRule';
 import { missingEnterableHouses } from './enterableHouseRule';
+import { missingBulletCollision } from './bulletCollisionRule';
 import { raceCourseHalves, raceCourseFinding, endlessRaceCourseNote, endlessRaceCourseBlocker, type RaceCourseHalves } from './endlessRaceCourse';
 import { actionPoseHalves, actionPoseFinding, actionPoseNote, actionPoseWarning, isGameOwnSource, type ActionPoseHalves } from './actionVisibility';
 import { shellHalves, shellBypassFinding, shellBypassNote, shellBypassWarning, type ShellHalves } from './shellBypass';
@@ -5321,6 +5322,7 @@ export class ToolDispatcher {
       for (const p of paths) if (typeof files[p] === 'string') this._groundContactIndex.set(p, files[p]);
       vehicle += missingGroundContact(this._groundContactIndex);
       vehicle += missingEnterableHouses(this.userRequest ?? '', this._groundContactIndex);
+      vehicle += missingBulletCollision(this.userRequest ?? '', this._groundContactIndex);
     } catch { /* a note is best-effort */ }
     // ✋ PLAYER.holds names a model the game has not saved (BR #2535): attached on every write of player.ts until it is.
     if (typeof files[PLAYER_FILE_PATH] === 'string' && heldSubjects(files[PLAYER_FILE_PATH]).length > 0) {

@@ -54,7 +54,14 @@ function realMakeRng(): (seed?: number) => () => number {
 
 const combat = load('src/game/systems/combat.ts', { '../core/events': eventStub });
 const ai = load('src/game/systems/ai.ts');
-const projectile = load('src/game/systems/projectile.ts', { '../core/events': eventStub });
+const bulletBind = (() => {
+  let bound: ((from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }) => number | null) | null = null;
+  return {
+    bindBulletWorld: (query: typeof bound) => { bound = query; },
+    boundBulletWorld: () => bound,
+  };
+})();
+const projectile = load('src/game/systems/projectile.ts', { '../core/events': eventStub, '../play/bulletBind': bulletBind });
 const spawner = load('src/game/systems/spawner.ts', { '../three/world': { makeRng: realMakeRng() } });
 
 describe('i-frames — the bug that kills a player in half a second', () => {

@@ -4730,7 +4730,11 @@ export function settleOnGround(
   const ride = tuning.rideHeight ?? 0;
   const lowest = vehicle.userData.nbBody === true ? localLowestY(vehicle) : 0;
   const L = (tuning.length ?? 2.6) / 2, W = (tuning.width ?? 1.6) / 2;
-  const x = vehicle.position.x, z = vehicle.position.z;
+  // World position, not the local one. A car parented to a town outside the main map has local x,z near 0,
+  // which is the MAIN map's ground — the car then floats or sinks in that town.
+  vehicle.updateWorldMatrix(true, false);
+  const world = vehicle.getWorldPosition(new THREE.Vector3());
+  const x = world.x, z = world.z;
   const fx = Math.sin(heading), fz = Math.cos(heading);   // the nose (+Z of the model)
   const lx = Math.cos(heading), lz = -Math.sin(heading);  // the driver's left (+X of the model)
   const fl = ground(x + fx * L + lx * W, z + fz * L + lz * W), fr = ground(x + fx * L - lx * W, z + fz * L - lz * W);
@@ -4739,8 +4743,12 @@ export function settleOnGround(
   const floor = restOriginY(Math.max(ground(x, z), (hF + hB) / 2), lowest, ride);
   const k = 1 - Math.exp(-14 * Math.max(0, dt));
   // Up is instant (the tyres are ON the surface); down is sprung — never below the floor.
-  const y = vehicle.position.y;
-  vehicle.position.y = y <= floor ? floor : Math.max(floor, y + (floor - y) * k);
+  const y = world.y;
+  const next = y <= floor ? floor : Math.max(floor, y + (floor - y) * k);
+  world.y = next;
+  const parent = vehicle.parent;
+  if (parent) { parent.updateWorldMatrix(true, false); parent.worldToLocal(world); vehicle.position.y = world.y; }
+  else vehicle.position.y = next;
   // Positive rotation.x tips +Z DOWN: a nose higher than the tail is a NEGATIVE pitch.
   const pitchT = Math.atan2(hB - hF, 2 * L);
   // Positive rotation.z lifts +X (the driver's left): left side higher is a POSITIVE roll.

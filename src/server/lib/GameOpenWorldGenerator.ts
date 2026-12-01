@@ -1094,6 +1094,12 @@ export function createOpenWorld(ctx: GameContext, options: OpenWorldOptions = {}
     const plan = city.plan;
     const root = new THREE.Group(); root.name = 'Region ' + p.region.id;
     root.add(city.root);
+    // The town's own ground, including one built outside the main map. The streaming patch follows the hero;
+    // this collider is here the moment the town is, so nobody falls through it before the patch arrives.
+    const townGround = new THREE.Mesh(new THREE.BoxGeometry(plan.width + 16, 0.4, plan.depth + 16), new THREE.MeshBasicMaterial({ visible: false }));
+    townGround.position.y = -0.2;
+    townGround.name = 'City ground';
+    root.add(markWorldCollider(townGround, 'ground'));
     const traffic = trafficOption === false ? null : createCityTraffic(city, { count: p.preset.traffic, tier: city.tier, ...(trafficOption || {}) });
     if (traffic) root.add(traffic.root);
     const people = peopleOption === false ? null : createCityPeople(city, { traffic, count: p.preset.people, tier: city.tier, ...(citizensOption || {}), ...(peopleOption || {}) });
@@ -1903,6 +1909,32 @@ export function createOpenWorld(ctx: GameContext, options: OpenWorldOptions = {}
         }
       }
       holdMovers();
+      // Every region, not only the one the hero started in. A car parented to a far town used to sample the
+      // main map's height; a hero under that town's ground is put back on it.
+      if (!ctx.vehicles.seated) {
+        const body = ctx.player.object;
+        const groundY = map.world.heightAt(body.position.x + chunks.origin.x, body.position.z + chunks.origin.z);
+        if (Number.isFinite(groundY) && body.position.y < groundY - 0.35) body.position.y = groundY + 0.05;
+      }
+      const seatOnMap = (obj: THREE.Object3D): void => {
+        if (!obj || obj.userData.ground === false) return;
+        obj.updateWorldMatrix(true, false);
+        const w = obj.getWorldPosition(new THREE.Vector3());
+        const groundY = map.world.heightAt(w.x + chunks.origin.x, w.z + chunks.origin.z);
+        if (!Number.isFinite(groundY)) return;
+        const lowest = obj.userData.nbBody === true ? localLowestY(obj) : 0;
+        const target = restOriginY(groundY, lowest, Number(obj.userData.groundOffset) || 0);
+        if (Math.abs(w.y - target) < 0.45) return;
+        w.y = target;
+        const parent = obj.parent;
+        if (parent) { parent.updateWorldMatrix(true, false); parent.worldToLocal(w); obj.position.y = w.y; }
+        else obj.position.y = target;
+      };
+      for (const t of towns) {
+        for (const car of t.parked) seatOnMap(car);
+        for (const car of t.traffic?.cars ?? []) seatOnMap(car.object);
+      }
+      for (const car of colonyLife.traffic?.cars ?? []) seatOnMap(car.object);
       // 🌊 Water hurts unless the user asked for swimming: the player loses health every second it is in water.
       if (waterMode !== 'swim' && !ctx.vehicles.seated && (ctx.player.swimming || ctx.player.underwater)) damagePlayer(DROWN_PER_SECOND * delta);
       if (lateEdits && map.world.editCount) {

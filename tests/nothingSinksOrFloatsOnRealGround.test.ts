@@ -124,4 +124,20 @@ describe('a car on real ground — four wheel contacts, not the centre height', 
     for (const g of wheelGaps(car)) expect(Math.abs(g)).toBeLessThan(0.35);
     SURF.setGround(null);
   });
+  it('a car parented to a town outside the main map sits on that slope, not on the main map height', () => {
+    const slope = (x: number, z: number) => (x > 400 ? 8 + z * 0.05 : 1);
+    SURF.setGround(slope);
+    const town = new THREE.Group();
+    town.position.set(800, 0, 40);
+    const car = OBJ.createCar();
+    car.position.set(0, 0, 0);
+    town.add(car);
+    OBJ.settleOnGround(car, 0, 1);
+    car.updateWorldMatrix(true, true);
+    const at = car.getWorldPosition(new THREE.Vector3());
+    const lowest = at.y + SURF.localLowestY(car);
+    expect(at.x).toBeGreaterThan(700);
+    expect(Math.abs(lowest - slope(at.x, at.z))).toBeLessThan(0.35);
+    SURF.setGround(null);
+  });
 });

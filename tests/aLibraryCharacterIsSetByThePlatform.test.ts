@@ -70,7 +70,8 @@ describe('the turn', () => {
     expect(t.disk.get(PLAYER_FILE_PATH)).toBe(GAME_PLAYER_FILE.replace('model: null', `model: '${subject}'`));
     expect(handoff).toContain('DONE BY THE PLATFORM');
     expect(handoff).toContain(`PLAYER.model = '${subject}'`);
-    expect(handoff).toMatch(/Do not edit src\/game\/player\.ts/);
+    expect(handoff).toMatch(/Keep this character selection/);
+    expect(handoff).toMatch(/PLAYER\.holds/);
     expect(t.issues.map((i) => i.code)).toEqual(['PLAYER_CHARACTER_SET']);
   });
   it('the model could not be added: NOTHING is written, and the builder is told to say so and ask — not to pick another', async () => {

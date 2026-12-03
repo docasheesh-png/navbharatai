@@ -37,6 +37,25 @@ const REACT_DOM_SHIM = `declare module 'react-dom/client' {
 }
 `;
 
+// ⏱️ ONE PARSE OF THE LIBRARY FILES, NOT EIGHTY (CI 2026-12-03). The census builds two programs per starter
+// (40+ starters), and each `createProgram` used to re-read and re-parse lib.dom.d.ts, lib.esnext and React's
+// types from scratch: 468 s of a ~50-minute suite on main, 625 s on a slower runner — the single largest file,
+// and the largest single share of a job that keeps meeting its 60-minute cap. A parsed declaration file does not depend on `strict`,
+// so every file OUTSIDE the starter's own directory is parsed once and shared. The starter's files are always
+// read fresh, so what is checked is unchanged.
+const LIB_SOURCES = new Map<string, ts.SourceFile | undefined>();
+function hostFor(options: ts.CompilerOptions, dir: string): ts.CompilerHost {
+  const host = ts.createCompilerHost(options, true);
+  const read = host.getSourceFile.bind(host);
+  host.getSourceFile = (fileName, languageVersion, onError, shouldCreate) => {
+    if (fileName.startsWith(dir)) return read(fileName, languageVersion, onError, shouldCreate);
+    const key = `${typeof languageVersion === 'object' ? JSON.stringify(languageVersion) : languageVersion}|${fileName}`;
+    if (!LIB_SOURCES.has(key)) LIB_SOURCES.set(key, read(fileName, languageVersion, onError, shouldCreate));
+    return LIB_SOURCES.get(key);
+  };
+  return host;
+}
+
 /** Typecheck one starter's source the way the app's own tsconfig would. Returns the error lines. */
 function typecheck(id: string, files: Record<string, string>, strict: boolean): string[] {
   const dir = join(TMP, `${id}-${strict ? 'strict' : 'loose'}`);
@@ -53,7 +72,7 @@ function typecheck(id: string, files: Record<string, string>, strict: boolean): 
   mkdirSync(join(dir, 'src'), { recursive: true });
   writeFileSync(shim, REACT_DOM_SHIM);
   names.push(shim);
-  const program = ts.createProgram(names, {
+  const options: ts.CompilerOptions = {
     target: ts.ScriptTarget.ESNext,
     module: ts.ModuleKind.ESNext,
     moduleResolution: ts.ModuleResolutionKind.Bundler,
@@ -67,7 +86,8 @@ function typecheck(id: string, files: Record<string, string>, strict: boolean): 
     baseUrl: join(dir, 'src'),
     paths: { '@/*': ['*'] },
     strict,
-  });
+  };
+  const program = ts.createProgram(names, options, hostFor(options, dir));
   return ts.getPreEmitDiagnostics(program)
     .filter((d) => d.file && d.file.fileName.startsWith(dir))
     .map((d) => `${d.file!.fileName.slice(dir.length + 1)}:${d.file!.getLineAndCharacterOfPosition(d.start ?? 0).line + 1} TS${d.code} ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`);

@@ -682,7 +682,8 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "cfd525626dfdc1eb2ea9aebc1cf8cbd538e8dcd171b663ae7969b03a750e49a4",
     "0eaf4b568985d9b01461190db32d11202ed09898c2b8be8f513a04127b4f5497",
     "a874807e933c7e24111076392c688a0bd706c42ee309b78b4a8c38da4428f88b",
-    "74f60dfe43606f4235e9b76423c54e7a0f98c1364e8a1306da5db71471ef0103"
+    "74f60dfe43606f4235e9b76423c54e7a0f98c1364e8a1306da5db71471ef0103",
+    "20ccab117559eef1ac460fc44e466be829fd4e135ca018fca2bd9fce5e34af9a"
   ],
   "src/game/play/playerBody.ts": [
     "2e2543847b4288c61ccb57de82aa1f9c5ace4789cc25b3f454a994e9147d909f",
@@ -962,7 +963,8 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "8d7336891cc7fcc5116800d769c44c3ddc4cf4310bcb03c02a5113785c5e47bd",
     "b37a78903ecf9dbfd2b8eca5f5578c82476a29143ba3bf9c92cb34cdb9fdba80",
     "1fa05f6a3cf43e268f233225274c562729938b2952080a05f5c5dc23ef5fc8f8",
-    "91dd603671d17b6e4f51206abe9811203b74e431d0a7f8f2ff41d7445285d3ef"
+    "91dd603671d17b6e4f51206abe9811203b74e431d0a7f8f2ff41d7445285d3ef",
+    "cc8a6e56aa83a19db7bbd0e5ee63f098b34fed4f303e664952a6d0f8b1161921"
   ],
   "src/game/three/world.ts": [
     "b759efdbb75d4b37ad32b20ab87bd6cbb46ff106d34ba56567c8d8b73b2ace0f",

@@ -1392,11 +1392,21 @@ let DIRTY = true;
 let TERRAIN_SIG = 0;
 
 /** Force a ground (tests, a custom world). null clears EVERYTHING: terrain, corridors and the override. */
-export function setGround(heightAt: GroundHeight | null): void {
+/**
+ * bodiesOnly: groundScene lifts only BODIES (userData.nbBody — what world.place, a vehicle or a kit system put down — or a single
+ * mesh), never a plain container group. The open world sets it (admin 2026-11-26, failedbr #2586–#2597: "main city ko chhod ke baaki sabhi city me
+ * cars hawa me ud rahi hai"): there the ground is tens of metres high, and a group at y = 0 holding correctly placed cars was
+ * lifted to the ground's height at its own origin — every car in it rose into the air with it.
+ */
+let BODIES_ONLY = false;
+export function setGround(heightAt: GroundHeight | null, options: { bodiesOnly?: boolean } = {}): void {
   OVERRIDE = heightAt;
+  BODIES_ONLY = !!heightAt && options.bodiesOnly === true;
   if (!heightAt) { TERRAIN = null; CORRIDORS.length = 0; }
   DIRTY = true;
 }
+/** Does groundScene lift only bodies (see setGround)? */
+export function groundBodiesOnly(): boolean { return BODIES_ONLY; }
 /** createTerrain() (or a track stream) registers itself here; a game never calls this. */
 export function registerTerrain(t: TerrainReg | null): void { TERRAIN = t; TERRAIN_SIG++; DIRTY = true; syncGround(); }
 /** Declare a road / track / path corridor. createRoad() and createRailTrack() do this themselves. */
@@ -1686,7 +1696,10 @@ export function groundScene(root: THREE.Object3D, ground: GroundHeight | null = 
     if (o.isLight || o.isCamera || o.isPoints || o.isInstancedMesh || o.isSprite || o.isLine) return;
     if (groundObject(o, ground)) lifted++;
   };
-  for (const obj of root.children) consider(obj);
+  // On a ground set with bodiesOnly (the open world), a top-level object is lifted only when it is a body: marked (nbBody), or one
+  // piece of geometry (a crate a game added, theShellNeverLiftsTheWorldItself). A bare group is a container whose children are
+  // already placed — lifting it to the ground at its own origin lifts every one of them into the air (failedbr #2586–#2597).
+  for (const obj of root.children) if (!BODIES_ONLY || obj.userData.nbBody === true || (obj as THREE.Mesh).isMesh === true) consider(obj);
   // A vehicle nested in a city is still a body. Its lowest point is clamped every frame; the city
   // group itself is not, so a street grid is never lifted by one deep foundation.
   root.traverse((obj) => { if (obj.userData.nbBody === true && obj.parent !== root) consider(obj); });

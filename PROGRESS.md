@@ -7156,6 +7156,14 @@ The admin's map order is frame → natural boundary → water → ground → roa
   picked from a bare ±1, and of createHumanoid for a sideways pose number not through RIGHT. Reverted → fails.
   `tests/aCricketBatterStandsInFrontOfHisStumps.test.ts` now checks the real kit batter's bat hand is toward the stumps line.
 - **Watch on the next real build:** a held gun/bat should show on the screen's right of a camera behind the player.
+## 2026-12-03 — cars no longer fly in the open world's other cities (a regression of Q-3511); merged game rows closed
+
+failedbr #2586–#2597: "main city ko chhod ke baaki sabhi city me cars hawa me ud rahi hai". Root, in the report's own words
+(#2588): a traffic group at y = 0 was lifted by the kit's groundScene to the ground's height. Registering the map's ground
+(Q-3511, 2026-11-26) made groundScene act on the open world for the first time, and it lifted every top-level object — a
+container included — by the ground at its origin. setGround now takes { bodiesOnly: true } on the open world: only nbBody
+objects or a single mesh are lifted. The two registrations of the ground (two sessions, same day) are now one.
+Closed (merged): the game-maker list rows of #4567, #4576, #4578–#4584 and #4591.
 
 ## 2026-12-03 — Q-3765 closed (resolved by #4631, merged 2026-11-28)
 

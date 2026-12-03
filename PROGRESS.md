@@ -7217,3 +7217,13 @@ The admin picked a car from the game library. It showed in the preview, but once
 - **Tests:** `tests/anImageCarriesDebiansSecurityFixes.test.ts` (2 new). Each half was reverted and failed.
 - **Not verified here:** no Docker daemon in this session, so the image was not built. Proof is the npm 11.21.3 package
   itself (0 copies of cross-spawn). The next nightly scan, or a manual run of "Container Image Scan (Trivy)", confirms it.
+
+### 2026-12-03 — Q-3754: a benched Surplus model hands over to one the market can fill; a failed dispatch says why
+- Read failedbr #2558–#2561 against #4536's pair rules: the pair memory held (qwen3-coder's refused sellers were skipped, never
+  benched). What broke: when glm-5.3 was benched, the next model was chosen from every model in the snapshot, refused pairs included —
+  qwen3-coder, whose every seller had just refused — so the next turn had nothing to dispatch to and fell to the Weak chain. The
+  handover (`nextStrongestSurplusModel` input in `buildSession.ts`) now reads only models with a fillable pair.
+- `dispatch: dispatch_failed` now carries a cause from our own codes (`dispatchCause.ts`): `transport_network|request|response|configuration`,
+  `unavailable_<reason>`, `reservation_failed`, `route_review_expired`, `request_exceeds_reviewed_context`, `aborted`, … ; anything not
+  ours is `unknown` and left out. A census test fails when the production adapter gains a guard without a cause.
+- Open until the next report: why glm-5.3's dispatch failed twice. The cause code on the next report names that fix.

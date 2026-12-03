@@ -7142,6 +7142,14 @@ The admin's map order is frame → natural boundary → water → ground → roa
 daalo / dalo / daal do / dal do / daal dijiye / daaliye joined EDIT_SIGNALS in IntentClassifier.ts. First-person questions stay
 chat; "mat daalo" stays low. 762 classifier tests pass; tests/daaloIsAnEditOrder.test.ts (reverted → chat again). The bare
 "<noun> karo" shape is split into its own OPEN row (ambiguous with questions and filler; needs a measured shape rule).
+## 2026-12-03 — cars no longer fly in the open world's other cities (a regression of Q-3511); merged game rows closed
+
+failedbr #2586–#2597: "main city ko chhod ke baaki sabhi city me cars hawa me ud rahi hai". Root, in the report's own words
+(#2588): a traffic group at y = 0 was lifted by the kit's groundScene to the ground's height. Registering the map's ground
+(Q-3511, 2026-11-26) made groundScene act on the open world for the first time, and it lifted every top-level object — a
+container included — by the ground at its origin. setGround now takes { bodiesOnly: true } on the open world: only nbBody
+objects or a single mesh are lifted. The two registrations of the ground (two sessions, same day) are now one.
+Closed (merged): the game-maker list rows of #4567, #4576, #4578–#4584 and #4591.
 
 ## 2026-12-03 — Q-3765 closed (resolved by #4631, merged 2026-11-28)
 

@@ -7140,6 +7140,14 @@ The admin's map order is frame → natural boundary → water → ground → roa
 ## 2026-12-03 — Q-3761..Q-3764 closed: #4630 merged (2026-11-28 09:58 UTC)
 
 The admin merged #4630 (colony walls, colony people and traffic, sliced town planning, and the edge-keyed river and road caches). `main` CI is green after it (latest CI run on `a4495b49`). The four rows leave the open queue and their IDs go to `docs/claude/BUILD_REPORT_QUEUE_CLOSED.txt`. The ledger stays in the 2026-11-28 entry above. Honest limits still stand from that entry: houses are solid shells you cannot enter, colony people do not cross roads, junctions have no traffic lights, a game that is not open-world and reads heights in its own setup still plans in one go, and a slice can run one step past its budget.
+## 2026-12-03 — cars no longer fly in the open world's other cities (a regression of Q-3511); merged game rows closed
+
+failedbr #2586–#2597: "main city ko chhod ke baaki sabhi city me cars hawa me ud rahi hai". Root, in the report's own words
+(#2588): a traffic group at y = 0 was lifted by the kit's groundScene to the ground's height. Registering the map's ground
+(Q-3511, 2026-11-26) made groundScene act on the open world for the first time, and it lifted every top-level object — a
+container included — by the ground at its origin. setGround now takes { bodiesOnly: true } on the open world: only nbBody
+objects or a single mesh are lifted. The two registrations of the ground (two sessions, same day) are now one.
+Closed (merged): the game-maker list rows of #4567, #4576, #4578–#4584 and #4591.
 
 ## 2026-12-03 — Q-3765 closed (resolved by #4631, merged 2026-11-28)
 

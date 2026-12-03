@@ -66,3 +66,56 @@ describe('🚗 a car follows the open world\'s ground, between the places too', 
     world.dispose();
   }, 120_000);
 });
+
+describe('🚗 nothing flies: on the open world the kit lifts BODIES only, never a container (failedbr #2586–#2597)', () => {
+  // "main city ko chhod ke baaki sabhi city me cars hawa me ud rahi hai" — the build's own diagnosis (#2588): "colony road traffic
+  // ka group y=0 par hota hai aur kit ka groundScene poore group ko zameen ki height tak utha deta hai".
+  const hill = (world: any) => {
+    for (let k = 0; k < 400; k++) { const x = 200 + k * 17, z = 150 - k * 11; if (world.map.world.heightAt(x, z) > 6) return { x, z }; }
+    return null;
+  };
+
+  it('a group at y = 0 holding a car placed on the ground stays where it is — the car does not rise into the air', () => {
+    const c = context();
+    const world = OW.createOpenWorld(c, { seed: 7, vegetation: false });
+    world.frame(c, 1 / 60);
+    const at = hill(world);
+    expect(at).not.toBeNull();
+    const o = world.map.chunks.origin;
+    const h = world.map.world.heightAt(at!.x, at!.z);
+    const traffic = new THREE.Group();                       // a game's own container, at y = 0, as #2588's colony traffic was
+    const car = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.2, 4));
+    car.position.set(at!.x - o.x, h + 0.6, at!.z - o.z);      // standing on the ground, in the container's frame
+    traffic.add(car);
+    c.scene.add(traffic);
+    for (let i = 0; i < 30; i++) SU.groundScene(c.scene);
+    expect(traffic.position.y).toBe(0);
+    expect(car.getWorldPosition(new THREE.Vector3()).y).toBeCloseTo(h + 0.6, 5);
+    world.dispose();
+  }, 120_000);
+
+  it('a body put down with world.place that sank is still lifted onto the ground', () => {
+    const c = context();
+    const world = OW.createOpenWorld(c, { seed: 7, vegetation: false });
+    world.frame(c, 1 / 60);
+    const at = hill(world)!;
+    const crate = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1));
+    world.place(crate, at.x, at.z);
+    const h = world.map.world.heightAt(at.x, at.z);
+    crate.position.y -= 3;                                    // pushed into the hill
+    SU.groundScene(c.scene);
+    expect(crate.getWorldPosition(new THREE.Vector3()).y).toBeGreaterThan(h - 0.01);
+    world.dispose();
+  }, 120_000);
+
+  it('a ground set without bodiesOnly (a small kit world) still lifts every top-level thing, as before', () => {
+    const scene = new THREE.Scene();
+    const prop = new THREE.Group(); prop.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1)));
+    scene.add(prop);
+    SU.setGround(() => 5);
+    expect(SU.groundBodiesOnly()).toBe(false);
+    SU.groundScene(scene);
+    expect(prop.position.y).toBeGreaterThanOrEqual(5);
+    SU.setGround(null);
+  });
+});

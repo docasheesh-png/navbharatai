@@ -581,12 +581,6 @@ export function createOpenWorld(ctx: GameContext, options: OpenWorldOptions = {}
   const ground = markWorldCollider(new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ visible: false })), 'ground');
   ground.frustumCulled = false;
   ctx.scene.add(ground);
-  // 🚗 THE MAP'S GROUND IS THE KIT'S GROUND (admin 2026-11-26 #7/#8/#11: "cities ke beech car zameen me dhas jati hai / hawa
-  // me"). The big map never told the kit where its ground is, so getGround() was null here: settleOnGround (every driven car)
-  // and groundScene (every frame's "nothing sinks") returned at once, and a car kept the height it had while the hills rose
-  // and fell under it between the places. Now every mover follows the map's own height, in render metres through the
-  // floating origin; a flier keeps userData.ground = false, and a car in water is the water's (WORLD.water).
-  setGround((x, z) => map.world.heightAt(x + chunks.origin.x, z + chunks.origin.z));
   const centre = { x: Number.NaN, z: Number.NaN };
   const step = patchSize / cells;
   const layGround = (wx: number, wz: number): void => {
@@ -1422,7 +1416,11 @@ export function createOpenWorld(ctx: GameContext, options: OpenWorldOptions = {}
   // groundHeightAt(). Nothing in an open world ever told it about the Athree terrain, so it answered 0 everywhere: an object
   // "stood on the ground" sank into a hill or floated over a valley. Registered here, in RENDER metres (the origin is read live,
   // so it stays right after every origin shift), and cleared in dispose().
-  setGround((x, z) => { const h = map.world.heightAt(x + chunks.origin.x, z + chunks.origin.z); return Number.isFinite(h) ? h : 0; });
+  // One registration (two sessions added it the same day — #7/#8/#11 "cars sink between the cities" too). BODIES ONLY: a container
+  // group at y = 0 (a game's own traffic, a crowd, a set of props) is never lifted with its children — it was, and the cars of
+  // every city but the first rose into the air (failedbr #2586–#2597). What world.place, a vehicle or a kit system put down is a
+  // body (userData.nbBody) and stays on the ground; a driven car follows it through settleOnGround.
+  setGround((x, z) => { const h = map.world.heightAt(x + chunks.origin.x, z + chunks.origin.z); return Number.isFinite(h) ? h : 0; }, { bodiesOnly: true });
 
   // 🏙️ THE NEAREST CITIES LIVE (map expansion item 4; owner decision: phone 2, mid 5, desktop 8). A city — all the tiles of a
   // grown city together — counts once. When the player nears a place and the budget is full, the standing city farthest from
@@ -2039,7 +2037,6 @@ export function createOpenWorld(ctx: GameContext, options: OpenWorldOptions = {}
     },
     dispose() {
       ctx.scene.remove(ground); geometry.dispose(); (ground.material as THREE.Material).dispose();
-      setGround(null);
       disposed = true;
       for (const off of offCrowdBlows) off();
       colonyLife.traffic?.dispose(); colonyLife.people?.dispose();

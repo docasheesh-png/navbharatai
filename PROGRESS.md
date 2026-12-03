@@ -7136,3 +7136,9 @@ The admin's map order is frame → natural boundary → water → ground → roa
   floor, and the river network's left out the edge (the island mask the rivers are traced on follows it), so a second world of one seed
   with another edge (the map preview, a prepared world) took the first one's rivers and roads. Both keys now name them; the new colony and
   pond keys were written with every input from the start. `tests/aRoadNetworkIsNotSharedAcrossEdges.test.ts` (reverted keys → fails).
+
+## 2026-12-03 — Q-3518: "<thing> daalo" is an edit order, not chat
+
+daalo / dalo / daal do / dal do / daal dijiye / daaliye joined EDIT_SIGNALS in IntentClassifier.ts. First-person questions stay
+chat; "mat daalo" stays low. 762 classifier tests pass; tests/daaloIsAnEditOrder.test.ts (reverted → chat again). The bare
+"<noun> karo" shape is split into its own OPEN row (ambiguous with questions and filler; needs a measured shape rule).

@@ -7157,3 +7157,6 @@ Closed (merged): the game-maker list rows of #4567, #4576, #4578–#4584 and #45
 ## 2026-12-03 — Q-3765 closed (resolved by #4631, merged 2026-11-28)
 
 #4631 merged with the ponds-in-towns placement and the measured layer verdicts. It also merged in #4630's colony work. Re-checked on main a4495b49: `tests/pondsArePlacedInTownsAndSaidHonestly.test.ts` plus the map plan, layer-edit and robot-check suites pass, 94 of 94. The row was deleted from the open queue and its ID added to `docs/claude/BUILD_REPORT_QUEUE_CLOSED.txt`. Known limits, not defects: only the first robot seed is measured, and places the open-world kit adds at runtime are not measured.
+
+### 2026-12-03 — Q-3518 closed (#4650 merged)
+"<thing> daalo" is an edit order in the keyword pass. Q-3539 ("<noun> karo") is 🟡 BLOCKED on an admin decision, measured. CI note: #4650 and #4653 hit the 60-minute build-and-test cap on slow runners while every test passed; #4653 makes the slowest file (aNewAppMayStartStrict) ~4x faster in CI (468 s -> 119 s). Sharding the suite is proposed to the admin.

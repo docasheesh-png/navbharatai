@@ -7136,3 +7136,8 @@ The admin's map order is frame → natural boundary → water → ground → roa
   floor, and the river network's left out the edge (the island mask the rivers are traced on follows it), so a second world of one seed
   with another edge (the map preview, a prepared world) took the first one's rivers and roads. Both keys now name them; the new colony and
   pond keys were written with every input from the start. `tests/aRoadNetworkIsNotSharedAcrossEdges.test.ts` (reverted keys → fails).
+
+
+## 2026-12-03 — Q-3765 closed (resolved by #4631, merged 2026-11-28)
+
+#4631 merged with the ponds-in-towns placement and the measured layer verdicts. It also merged in #4630's colony work. Re-checked on main a4495b49: `tests/pondsArePlacedInTownsAndSaidHonestly.test.ts` plus the map plan, layer-edit and robot-check suites pass, 94 of 94. The row was deleted from the open queue and its ID added to `docs/claude/BUILD_REPORT_QUEUE_CLOSED.txt`. Known limits, not defects: only the first robot seed is measured, and places the open-world kit adds at runtime are not measured.

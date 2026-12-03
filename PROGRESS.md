@@ -7149,6 +7149,14 @@ The admin's map order is frame → natural boundary → water → ground → roa
 - **Honest limits:** phone chunks two rings out (16 m cells, ≥256 m away) can still cross the verge. The map's own planned road network
   has the same shape — Q-3768, OPEN: the same verge there filled river beds under bridges and water beside older roads, so it was taken
   out of this change and needs a water-aware verge first.
+## 2026-12-03 — cars no longer fly in the open world's other cities (a regression of Q-3511); merged game rows closed
+
+failedbr #2586–#2597: "main city ko chhod ke baaki sabhi city me cars hawa me ud rahi hai". Root, in the report's own words
+(#2588): a traffic group at y = 0 was lifted by the kit's groundScene to the ground's height. Registering the map's ground
+(Q-3511, 2026-11-26) made groundScene act on the open world for the first time, and it lifted every top-level object — a
+container included — by the ground at its origin. setGround now takes { bodiesOnly: true } on the open world: only nbBody
+objects or a single mesh are lifted. The two registrations of the ground (two sessions, same day) are now one.
+Closed (merged): the game-maker list rows of #4567, #4576, #4578–#4584 and #4591.
 
 ## 2026-12-03 — Q-3765 closed (resolved by #4631, merged 2026-11-28)
 

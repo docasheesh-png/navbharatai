@@ -7142,3 +7142,7 @@ The admin's map order is frame → natural boundary → water → ground → roa
 daalo / dalo / daal do / dal do / daal dijiye / daaliye joined EDIT_SIGNALS in IntentClassifier.ts. First-person questions stay
 chat; "mat daalo" stays low. 762 classifier tests pass; tests/daaloIsAnEditOrder.test.ts (reverted → chat again). The bare
 "<noun> karo" shape is split into its own OPEN row (ambiguous with questions and filler; needs a measured shape rule).
+
+## 2026-12-03 — Q-3765 closed (resolved by #4631, merged 2026-11-28)
+
+#4631 merged with the ponds-in-towns placement and the measured layer verdicts. It also merged in #4630's colony work. Re-checked on main a4495b49: `tests/pondsArePlacedInTownsAndSaidHonestly.test.ts` plus the map plan, layer-edit and robot-check suites pass, 94 of 94. The row was deleted from the open queue and its ID added to `docs/claude/BUILD_REPORT_QUEUE_CLOSED.txt`. Known limits, not defects: only the first robot seed is measured, and places the open-world kit adds at runtime are not measured.

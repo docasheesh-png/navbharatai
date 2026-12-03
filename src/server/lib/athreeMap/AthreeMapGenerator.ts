@@ -190,6 +190,16 @@ export const QUALITY: Record<AthreeQuality, QualityTier> = {
 };
 
 /**
+ * 🛣️ THE FLAT VERGE BESIDE A ROAD (Q-3756, failedbr #2558–#2561: "road ke upar ek ajeeb si parat" — the land poked up to 1.33 m
+ * through the highway at its edges, in stair-steps). The ground was flat only out to the road's own edge and began to slope at
+ * once, but the terrain is drawn on a grid: a phone's near chunk has an 8 m cell, 11.3 m across its diagonal, so a triangle
+ * touching the road's edge had a corner up to 11.3 m out on the slope and drew itself, straight, OVER the asphalt. A road's land
+ * is flat for one full cell diagonal of the coarsest near grid past its edge, and only then slopes: every near triangle that
+ * touches the asphalt then has every corner on the flat. Read from QUALITY, so a coarser tier widens it by itself.
+ */
+export const ROAD_VERGE = Math.ceil(Math.max(...Object.values(QUALITY).map((t) => t.chunkSize / t.nearRes)) * Math.SQRT2);
+
+/**
  * 🌊 HOW HIGH THE SEA REACHES (failedbr #2565/#2566: a pale, moving "water wave" over the road near the player; #2568: "the sea is
  * so high its water comes into the city"). The wave mesh rose and fell up to several metres above sea level everywhere it was
  * drawn — over the sea and over the land around it alike — so every road and pad laid a metre or two above the sea (a road is
@@ -251,7 +261,7 @@ const WORLD = `// Athree map — the world: height, normal, biome, wind and spaw
 // a smooth island mask closes a bounded world into an island; a slowly drifting noise field is the shared wind. Own implementation.
 
 import { fieldNoise, mulberry32, stepUntil, nowMs, type Steps } from './noise';
-import { PROFILE_DEFAULTS, SEA_BREAK_RATIO, SEA_CREST_MAX, type AthreeProfile, type AthreeWorldMode } from './config';
+import { PROFILE_DEFAULTS, SEA_BREAK_RATIO, SEA_CREST_MAX, ROAD_VERGE, type AthreeProfile, type AthreeWorldMode } from './config';
 import { riverNetworkFor, riverNetworkStepsFor, type River, type Lake, type WaterHit } from './rivers';
 import { createDunes } from './dunes';
 import { roadNetworkFor, type RoadNetwork, type RoadHit, type Region, type RoadStyle } from './roads';
@@ -814,7 +824,9 @@ export function createAthreeWorld(options: AthreeWorldOptions = {}): AthreeWorld
   // Kept in a 100 m grid of buckets so a hundred long roads cost a lookup, not a scan.
   const gameRoads: Array<{ pts: Array<{ x: number; y: number; z: number }>; half: number }> = [];
   const roadCells = new Map<string, Array<[number, number]>>();
-  const ROAD_CELL = 100, ROAD_SHOULDER = 30;
+  // The land is flat ROAD_VERGE past the asphalt (config: one near-grid cell diagonal), then slopes over ROAD_SHOULDER; ROAD_REACH
+  // is how far a game road touches the land, and every 'is this beside a game road' test reads it.
+  const ROAD_CELL = 100, ROAD_SHOULDER = 30, ROAD_REACH = ROAD_VERGE + ROAD_SHOULDER;
   function addRoad(points: ReadonlyArray<{ x: number; z: number }>, width = 9): Array<{ x: number; y: number; z: number }> {
     const src = (points || []).filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.z));
     if (src.length < 2 || !finiteEdit('addRoad (width)', [width])) return [];
@@ -833,7 +845,7 @@ export function createAthreeWorld(options: AthreeWorldOptions = {}): AthreeWorld
     // can take (0.8 m in 10 m). A road over land has the same 1.5 m floor it always had.
     // The sea is read under the road and beside it, past its asphalt and shoulder: a road on a strip of land along deep water
     // has that water's waves beside it.
-    const beside = Math.max(2, width / 2) + ROAD_SHOULDER + 10;
+    const beside = Math.max(2, width / 2) + ROAD_REACH + 10;
     const lowest = line.map((p, i) => {
       const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
       const nx = -(b.z - a.z) / l, nz = (b.x - a.x) / l;
@@ -868,14 +880,14 @@ export function createAthreeWorld(options: AthreeWorldOptions = {}): AthreeWorld
       for (let i = N - 1; i >= (pin0 ? 1 : 0); i--) y[i] = Math.min(Math.max(y[i], y[i + 1] - 0.8), y[i + 1] + 0.8);
     }
     const pts = line.map((p, i) => ({ x: p.x, y: y[i], z: p.z }));
-    const reachOut = Math.max(2, width / 2) + ROAD_SHOULDER;
+    const reachOut = Math.max(2, width / 2) + ROAD_REACH;
     let ex0 = Infinity, ez0 = Infinity, ex1 = -Infinity, ez1 = -Infinity;
     for (const q of pts) { ex0 = Math.min(ex0, q.x); ez0 = Math.min(ez0, q.z); ex1 = Math.max(ex1, q.x); ez1 = Math.max(ez1, q.z); }
     noteEdit(ex0 - reachOut, ez0 - reachOut, ex1 + reachOut, ez1 + reachOut);
     const id = gameRoads.length;
     gameRoads.push({ pts, half: Math.max(2, width / 2) });
     for (let i = 0; i < pts.length - 1; i++) {
-      const r = Math.max(2, width / 2) + ROAD_SHOULDER;
+      const r = Math.max(2, width / 2) + ROAD_REACH;
       const x0 = Math.floor((Math.min(pts[i].x, pts[i + 1].x) - r) / ROAD_CELL), x1 = Math.floor((Math.max(pts[i].x, pts[i + 1].x) + r) / ROAD_CELL);
       const z0 = Math.floor((Math.min(pts[i].z, pts[i + 1].z) - r) / ROAD_CELL), z1 = Math.floor((Math.max(pts[i].z, pts[i + 1].z) + r) / ROAD_CELL);
       for (let cx = x0; cx <= x1; cx++) for (let cz = z0; cz <= z1; cz++) { const key = cx + ',' + cz; const list = roadCells.get(key) || []; list.push([id, i]); roadCells.set(key, list); }
@@ -995,7 +1007,7 @@ export function createAthreeWorld(options: AthreeWorldOptions = {}): AthreeWorld
       if (!apart) return true;
     }
     if (gameRoads.length) {
-      for (const c of probe) { const r = gameRoadNear(c.x, c.z); if (r && r.d < r.half + ROAD_SHOULDER + COLONY_PAD_MARGIN) return true; }
+      for (const c of probe) { const r = gameRoadNear(c.x, c.z); if (r && r.d < r.half + ROAD_REACH + COLONY_PAD_MARGIN) return true; }
     }
     return false;
   }
@@ -1206,7 +1218,7 @@ export function createAthreeWorld(options: AthreeWorldOptions = {}): AthreeWorld
     footpaths = { key, paths: footpathPaths(roads.blocks(), ok) };
     return footpaths.paths;
   }
-  function gameRoadAt(x: number, z: number): boolean { const r = gameRoads.length ? gameRoadNear(x, z) : null; return !!r && r.d <= r.half + ROAD_SHOULDER; }
+  function gameRoadAt(x: number, z: number): boolean { const r = gameRoads.length ? gameRoadNear(x, z) : null; return !!r && r.d <= r.half + ROAD_REACH; }
   function hasColonies(): boolean {
     if (!withColonies || roadsOf().style() === null) return false;
     return colonyPlan ? colonyPlan.plots.length > 0 : true;
@@ -1222,7 +1234,7 @@ export function createAthreeWorld(options: AthreeWorldOptions = {}): AthreeWorld
     const gameAt = (x: number, z: number): boolean => {
       for (const d of pads) if (Math.abs(x - d.x) <= d.hx + d.margin && Math.abs(z - d.z) <= d.hz + d.margin) return true;
       const r = gameRoads.length ? gameRoadNear(x, z) : null;
-      return !!r && r.d < r.half + ROAD_SHOULDER;
+      return !!r && r.d < r.half + ROAD_REACH;
     };
     const trees = plan.trees.filter((t) => !gameAt(t.x, t.z) && !(t.park && !colonyAt(t.x, t.z))).map((t) => ({ ...t, y: heightAt(t.x, t.z) }));
     const out: ColonyPlan = {
@@ -1262,7 +1274,7 @@ export function createAthreeWorld(options: AthreeWorldOptions = {}): AthreeWorld
     }
     if (gameRoads.length) {
       const r = gameRoadNear(x, z);
-      if (r && r.d < r.half + ROAD_SHOULDER) { const w = r.d <= r.half ? 1 : 1 - smoothstep(r.half, r.half + ROAD_SHOULDER, r.d); t += (r.y - t) * w; }
+      if (r && r.d < r.half + ROAD_REACH) { const w = r.d <= r.half + ROAD_VERGE ? 1 : 1 - smoothstep(r.half + ROAD_VERGE, r.half + ROAD_REACH, r.d); t += (r.y - t) * w; }
     }
     return t;
   }

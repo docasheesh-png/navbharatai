@@ -209,7 +209,8 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "6133b571edcc166ea87e828213ee16820fbf8bc6f4d40a356123d3a2a18cdffd",
     "448f63c7180ce4d2fce898b35e846395a4749387035921dd654c7cfb964b5c43",
     "eded5333a9622f4ffcd26ace665f79b44de257f4c3aea896e59ef73b5d497f89",
-    "3638489000a5677cbbecba4660c651cca5b109ea2c9230cb03df8dbc7d2a6975"
+    "3638489000a5677cbbecba4660c651cca5b109ea2c9230cb03df8dbc7d2a6975",
+    "cdc08985e4a8e17df1a61116385db14fc0ac58c79c32931cdd2d937105ad35b7"
   ],
   "src/game/athree/dunes.ts": [
     "e874d9a83f2cc996bacaedf0969d91231a4dde4543304a401fa708eabd5f33be"
@@ -334,7 +335,8 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "555b26af29542f9701a5a487562ffba98f4cc8ab92ed037deb9437f5ea1a5288",
     "19b654bcdeddce0c0922d118402b68e99507feb9570a9411af32cdb9f5f04ed3",
     "38cb7fd78a03773a97c4ef0c700bd0ff9008c9a2b60fcec1d3a6e17059e69bf9",
-    "cffab865fa287e6ea85733005b1f19ab916bac0c22f66a2825e76421e0283eb2"
+    "cffab865fa287e6ea85733005b1f19ab916bac0c22f66a2825e76421e0283eb2",
+    "7adce35fc4ea87fc73ea6504b12e10ba52b74afc1fd50c94ba766a94d79f4030"
   ],
   "src/game/board/business.ts": [
     "6e18312645538ed41be8bbdefdabbf229679b60d0b3cf40bc08ac28cf915f017",

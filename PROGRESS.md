@@ -7140,3 +7140,7 @@ The admin's map order is frame → natural boundary → water → ground → roa
 ## 2026-12-03 — Q-3761..Q-3764 closed: #4630 merged (2026-11-28 09:58 UTC)
 
 The admin merged #4630 (colony walls, colony people and traffic, sliced town planning, and the edge-keyed river and road caches). `main` CI is green after it (latest CI run on `a4495b49`). The four rows leave the open queue and their IDs go to `docs/claude/BUILD_REPORT_QUEUE_CLOSED.txt`. The ledger stays in the 2026-11-28 entry above. Honest limits still stand from that entry: houses are solid shells you cannot enter, colony people do not cross roads, junctions have no traffic lights, a game that is not open-world and reads heights in its own setup still plans in one go, and a slice can run one step past its budget.
+
+## 2026-12-03 — Q-3765 closed (resolved by #4631, merged 2026-11-28)
+
+#4631 merged with the ponds-in-towns placement and the measured layer verdicts. It also merged in #4630's colony work. Re-checked on main a4495b49: `tests/pondsArePlacedInTownsAndSaidHonestly.test.ts` plus the map plan, layer-edit and robot-check suites pass, 94 of 94. The row was deleted from the open queue and its ID added to `docs/claude/BUILD_REPORT_QUEUE_CLOSED.txt`. Known limits, not defects: only the first robot seed is measured, and places the open-world kit adds at runtime are not measured.

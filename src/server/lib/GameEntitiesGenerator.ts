@@ -224,7 +224,8 @@ function publishHook(): void {
   w.__nbEntities = () => {
     let spawned = 0, failed = 0;
     let player: number[] | null = null;
-    const list: Array<[string, number, number, number, number, number, number]> = [];
+    // [kind, hostile, alive, x, y, z, visible, health, maxHealth] — health added for the genre playtest's state hook (P2).
+    const list: Array<[string, number, number, number, number, number, number, number, number]> = [];
     for (const group of LIVE) {
       spawned += group.report.spawned; failed += group.report.failed;
       const pp = group.playerPosition();
@@ -232,7 +233,7 @@ function publishHook(): void {
       for (const e of group.all) {
         if (list.length >= 64) break;
         const p = e.object.position;
-        list.push([e.kind.slice(0, 24), e.hostile ? 1 : 0, e.alive ? 1 : 0, p.x, p.y, p.z, hasVisibleMesh(e.model) ? 1 : 0]);
+        list.push([e.kind.slice(0, 24), e.hostile ? 1 : 0, e.alive ? 1 : 0, p.x, p.y, p.z, hasVisibleMesh(e.model) ? 1 : 0, e.health.current, e.health.max]);
       }
     }
     return { spawned, failed, player, list };

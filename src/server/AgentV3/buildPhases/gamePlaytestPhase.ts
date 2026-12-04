@@ -16,6 +16,8 @@ import {
 } from '../gamePlaytest';
 import { asksForEnemies, asksForHeldItem, scopeMatch, type GameScopeContract } from '../gameIntent';
 import { gameGotWorse, gameMeasureFromIssues, gameUndoMessage, versionBeforeTurn } from '../gameRegression';
+import { GAME_GEOMETRY_CODE, gameGeometryProbeEnabled, geometryFindings, geometryFindingsMessage } from '../gameGeometryProbe';
+import { GENRE_BOT_CODE, genreBotMessage } from '../gamePlaytest';
 import { GAME_GEOMETRY_CODE, WORLD_GLITCH_DEFECT, gameGeometryProbeEnabled, gameWorldGlitchDefectEnabled, geometryFindings, geometryFindingsMessage, worldGlitches } from '../gameGeometryProbe';
 import { GAME_PLACEHOLDER_CODE, PLACEHOLDERS_CLEARED_MESSAGE, combinePlaceholderFindings, gamePlaceholderProbeEnabled, missingModelFindings, pagePlaceholderFindings, placeholderFindingsMessage, type PlaceholderFinding } from '../gamePlaceholderProbe';
 import {
@@ -148,6 +150,11 @@ async function playIt(p: GamePlaytestPorts): Promise<GamePlaytestResult> {
         const glitches = gameWorldGlitchDefectEnabled() ? worldGlitches(playRun.geometry) : [];
         if (glitches.length) out.played.defects.push({ code: WORLD_GLITCH_DEFECT, evidence: glitches.join('; ') });
       }
+      // 🤖 The genre playtest bot (P2): an info line saying whether the genre's bot found the genre working. Advisory.
+      try {
+        const botMsg = genreBotMessage(playRun.genreBot);
+        if (botMsg) p.record({ phase: 'preview', severity: 'info', code: GENRE_BOT_CODE, message: botMsg, autoResolved: true });
+      } catch { /* advisory only */ }
       // 🧸 The placeholder look (gamePlaceholderProbe.ts): a stand-in where the real thing should be — a model that is not
       // there, a texture that failed, a frozen character, a player under water, a blank map, controls nobody can see. One
       // info line for the admin; the next game turn hands it to the builder to repair, and that turn's playtest looks again.

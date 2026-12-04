@@ -24943,7 +24943,7 @@ async function noteBuildOutcome(
           },
           files: playtestFiles,
           contract: gameContract ?? null, request: gameTurnRequest(prompt, milestoneRequest),
-          play: () => withTimeout(actuator.runCommand!(workspaceId, gamePlaytestScript(lastPreviewUrl!, { storageState: signedInState(), startLabels, rules: (gameContract?.rules ?? []).map((r) => r.id) })), PLAYTEST_BUDGET_MS + 20_000, 'game-playtest'),
+          play: () => withTimeout(actuator.runCommand!(workspaceId, gamePlaytestScript(lastPreviewUrl!, { storageState: signedInState(), startLabels, rules: (gameContract?.rules ?? []).map((r) => r.id), request: gameTurnRequest(prompt, milestoneRequest) })), PLAYTEST_BUDGET_MS + 20_000, 'game-playtest'),
           readFile: (p) => actuator.readFile(workspaceId, p),
           listFiles: () => actuator.listFiles(workspaceId),
           record: (issue) => buildDiag.record(issue),

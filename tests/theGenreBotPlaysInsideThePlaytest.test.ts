@@ -44,7 +44,7 @@ describe('which bot the playtest carries', () => {
 
 // ── The browser-side bot, driven with a fake Playwright page ─────────────────────────────────────
 type Snap = Record<string, unknown>;
-function fakePage(opts: { snaps: Array<Snap | null>; search?: string; framesPerPoll?: number; hasHook?: boolean }) {
+function fakePage(opts: { snaps: Array<Snap | null>; search?: string; framesPerPoll?: number; hasHook?: boolean; restartLabel?: string | null }) {
   const log: string[] = [];
   let frames = 0;
   let reads = 0;
@@ -52,6 +52,7 @@ function fakePage(opts: { snaps: Array<Snap | null>; search?: string; framesPerP
     evaluate: async (fn: (...a: unknown[]) => unknown) => {
       const src = fn.toString();
       if (src.includes("typeof window.__nbGame.state === 'function'")) return opts.hasHook !== false;
+      if (src.includes('querySelectorAll')) { if (opts.restartLabel) log.push('press ' + opts.restartLabel); return opts.restartLabel ?? null; }
       if (src.includes('window.__nbGame.state()')) { const s = opts.snaps[Math.min(reads, opts.snaps.length - 1)]; reads++; return s; }
       if (src.includes('window.__nb.frames')) { frames += opts.framesPerPoll ?? 1; return frames; }
       if (src.includes('nbPlaytest=1')) return /nbPlaytest=1/.test(opts.search ?? '');
@@ -89,6 +90,23 @@ describe('the browser-side bot', () => {
     expect(r.ran).toBe(false);
     expect(String(r.why)).toMatch(/not in play/);
     expect(log).toEqual([]);
+  });
+
+  it('P2f: a round already over → the bot presses Play again once, then plays and says so', async () => {
+    const { page, log } = fakePage({ snaps: [{ status: 'gameover' }, { status: 'playing', enemies: 3 }, { status: 'playing', enemies: 2 }], restartLabel: 'Play again' });
+    const r = await loadBot({ budgetMs: 90000 })(page, BOT);
+    expect(r).toMatchObject({ ran: true, restarted: 'Play again' });
+    expect(log[0]).toBe('press Play again');
+    expect(r.before).toMatchObject({ status: 'playing', enemies: 3 });
+    expect(genreBotMessage(r as never)).toMatch(/pressed "Play again" to start a round/);
+  });
+
+  it('P2f: pressing Play again did not start a round → not run, said, no movement key pressed', async () => {
+    const { page, log } = fakePage({ snaps: [{ status: 'gameover' }, { status: 'gameover' }], restartLabel: 'Restart' });
+    const r = await loadBot({ budgetMs: 90000 })(page, BOT);
+    expect(r.ran).toBe(false);
+    expect(String(r.why)).toMatch(/even after pressing "Restart"/);
+    expect(log).toEqual(['press Restart']);
   });
 
   it('no state hook (older kit) → not run', async () => {

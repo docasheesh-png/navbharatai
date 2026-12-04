@@ -1584,6 +1584,8 @@ export interface GenreBotRun {
   stepsRun?: number;
   clock?: 'playtest' | 'real';
   ms?: number;
+  /** P2f: the Play again / start control the bot pressed to get a round in play, if any. */
+  restarted?: string | null;
 }
 
 export const GENRE_BOT_CODE = 'GAME_GENRE_BOT';
@@ -1599,7 +1601,7 @@ export function genreBotMessage(run: GenreBotRun | null | undefined): string {
   const judged = judgeGenreBot(family as GenreFamily, (run.before ?? null) as GameStateSnapshot | null, (run.after ?? null) as GameStateSnapshot | null);
   const words: Record<string, string> = { held: 'works', 'not-held': 'does NOT work', 'not-verified': 'could not be checked' };
   const checks = judged.checks.map((c) => `${c.id} — ${words[c.verdict] ?? c.verdict} (${c.why})`).join('; ');
-  const clock = run.clock === 'playtest' ? 'playtest clock' : 'real clock';
+  const clock = (run.clock === 'playtest' ? 'playtest clock' : 'real clock') + (run.restarted ? ', pressed "' + String(run.restarted).slice(0, 40) + '" to start a round' : '');
   return `Genre playtest bot (${family}${run.adapter ? ', adapter ' + run.adapter : ''}, ${clock}, advisory): ${words[judged.verdict] ?? judged.verdict}${checks ? ' — ' + checks : ''}.`.slice(0, 1200);
 }
 

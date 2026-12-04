@@ -10,8 +10,8 @@
  * rendered frame, so the bot waits for rendered frames (window.__nb.frames, counted by the playtest's frame counter);
  * on the real clock a step is 1/60 s of real time. Either way a step never waits longer than its cap.
  *
- * Budget: the bot runs only while at least GENRE_BOT_RESERVE_MS of the playtest budget is left for the later stages
- * (score, sound, play again, rules, phone); otherwise it is skipped and says so.
+ * Budget: the bot runs only while at least GENRE_BOT_RESERVE_MS of the playtest budget is left for the later stage
+ * (the phone stage); otherwise it is skipped and says so.
  *
  * Plain JavaScript inside a template string (no backticks, no ${...}).
  */
@@ -33,9 +33,33 @@ async function genreBot(page, bot) {
   const read = () => page.evaluate(() => { try { return window.__nbGame.state(); } catch (e) { return null; } }).catch(() => null);
   const frames = () => page.evaluate(() => (window.__nb && typeof window.__nb.frames === 'number' ? window.__nb.frames : null)).catch(() => null);
   const clock = await page.evaluate(() => /[?&]nbPlaytest=1(&|$)/.test(location.search)).catch(() => false);
-  const before = await read();
+  let before = await read();
   if (!before) return { ran: false, family: bot && bot.family, why: 'the state hook could not be read' };
-  if (before.status !== 'playing') return { ran: false, family: bot && bot.family, why: 'the round was not in play (status ' + before.status + ')', before };
+  // P2f: the bot runs after the Play again check, which may have ended the round. If the round is over, the bot presses
+  // the visible Play again / Restart control (or a start control) once, as a player would, and looks again.
+  let restarted = null;
+  if (before.status !== 'playing') {
+    restarted = await page.evaluate((pats) => {
+      const restart = new RegExp(pats.restart, 'i');
+      const start = new RegExp(pats.start, pats.startFlags);
+      const never = new RegExp(pats.never, pats.neverFlags);
+      const visible = [];
+      for (const el of document.querySelectorAll('button, [role=button]')) {
+        const b = el.getBoundingClientRect();
+        const st = getComputedStyle(el);
+        if (b.width < 8 || b.height < 8 || st.display === 'none' || st.visibility === 'hidden') continue;
+        const text = ((el.textContent || '') + ' ' + (el.getAttribute('aria-label') || '')).trim();
+        if (!text || never.test(text)) continue;
+        visible.push({ el, text });
+      }
+      const pick = visible.find((v) => restart.test(v.text)) || visible.find((v) => start.test(v.text));
+      if (!pick) return null;
+      pick.el.click();
+      return pick.text.slice(0, 40);
+    }, { restart: cfg.restartPattern || 'play\\s*again|restart|retry', start: (cfg.start && cfg.start.any) || '(?!)', startFlags: (cfg.start && cfg.start.flags) || 'iu', never: (cfg.start && cfg.start.never) || '(?!)', neverFlags: (cfg.start && cfg.start.neverFlags) || 'i' }).catch(() => null);
+    if (restarted) { await page.waitForTimeout(800); before = await read(); }
+    if (!before || before.status !== 'playing') return { ran: false, family: bot && bot.family, restarted, why: 'the round was not in play (status ' + (before && before.status) + ')' + (restarted ? ' even after pressing "' + restarted + '"' : ' and no Play again / start control was found'), before };
+  }
   const cap = Number(cfg.genreBotStepCapMs) || 4000;
   const held = [];
   let stepsRun = 0;
@@ -66,6 +90,6 @@ async function genreBot(page, bot) {
     for (const k of held) await page.keyboard.up(k).catch(() => {});
   }
   const after = await read();
-  return { ran: true, family: bot.family, adapter: bot.adapter, before, after, stepsRun, clock: clock ? 'playtest' : 'real', ms: Date.now() - t0 };
+  return { ran: true, family: bot.family, adapter: bot.adapter, before, after, restarted, stepsRun, clock: clock ? 'playtest' : 'real', ms: Date.now() - t0 };
 }
 `;

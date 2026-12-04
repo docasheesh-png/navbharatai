@@ -66,6 +66,8 @@ export interface Junction {
   roads: number[];
   /** Water is within the pad's shoulder: the carve leaves the water alone. */
   nearWater?: boolean;
+  /** Metres of flat verge past the pad (Q-3768), set by the region builder in roads.ts; absent near water. */
+  verge?: number;
 }
 
 /** A piece of land enclosed by roads on every side: where the colony step builds. Pure data. */

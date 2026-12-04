@@ -10,8 +10,8 @@
  * rendered frame, so the bot waits for rendered frames (window.__nb.frames, counted by the playtest's frame counter);
  * on the real clock a step is 1/60 s of real time. Either way a step never waits longer than its cap.
  *
- * Budget: the bot runs only while at least GENRE_BOT_RESERVE_MS of the playtest budget is left for the later stages
- * (score, sound, play again, rules, phone); otherwise it is skipped and says so.
+ * Budget: the bot runs only while at least GENRE_BOT_RESERVE_MS of the playtest budget is left for the later stage
+ * (the phone stage); otherwise it is skipped and says so.
  *
  * Plain JavaScript inside a template string (no backticks, no ${...}).
  */

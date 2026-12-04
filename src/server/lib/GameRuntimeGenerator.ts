@@ -59,6 +59,27 @@ export interface GameLoopOptions {
   hz?: number;
   /** Never simulate more than this much real time in one frame (seconds). */
   maxFrameTime?: number;
+  /**
+   * ⏱️ PLAYTEST VIRTUAL CLOCK (game-maker plan P2). true: every rendered frame is exactly one logic step (1/60 s), or stepsPerFrame when set,
+   * whatever the real time between frames; false: the real clock. Left out: on only when the page address carries
+   * ?nbPlaytest=1 (NavBharatAI's playtest opens the game's preview address itself; players open the plain address).
+   */
+  playtestClock?: boolean;
+  /** Logic steps per rendered frame on the playtest clock (1–4, default 1). */
+  stepsPerFrame?: number;
+}
+
+/**
+ * Is this page NavBharatAI's playtest? Its address carries ?nbPlaytest=1. NavBharatAI's playtest opens the game's preview
+ * address itself. Never throws (a sandboxed page can refuse to read its address).
+ */
+export function playtestClockRequested(): boolean {
+  try {
+    if (typeof location === 'undefined' || typeof URLSearchParams === 'undefined') return false;
+    return new URLSearchParams(location.search).get('nbPlaytest') === '1';
+  } catch {
+    return false;
+  }
 }
 
 export class GameLoop {
@@ -69,6 +90,9 @@ export class GameLoop {
   private rafId: number | null = null;
   private running = false;
   private paused = false;
+  private readonly playtestClock: boolean;
+  private readonly stepsPerFrame: number;
+  private ticks = 0;
 
   constructor(
     private readonly update: UpdateFn,
@@ -79,6 +103,9 @@ export class GameLoop {
     this.step = 1 / hz;
     // 0.25s = 15 dropped frames at 60Hz. Beyond that we are catching up on time nobody watched.
     this.maxFrameTime = options.maxFrameTime ?? 0.25;
+    this.playtestClock = options.playtestClock ?? playtestClockRequested();
+    const spf = Math.floor(Number(options.stepsPerFrame ?? 1));
+    this.stepsPerFrame = Number.isFinite(spf) ? Math.min(4, Math.max(1, spf)) : 1;
   }
 
   start(): void {
@@ -91,12 +118,25 @@ export class GameLoop {
       this.rafId = requestAnimationFrame(frame);
       let frameTime = (now - this.last) / 1000;
       this.last = now;
+      // ⏱️ PLAYTEST VIRTUAL CLOCK: the rendered frame is the clock. A software-rendered playtest draws 1–4 frames a
+      // second, so the real clock's 0.25 s clamp made the game crawl; here every rendered frame runs the same number of
+      // logic steps, so the same inputs give the same game, however slow the browser draws.
+      if (this.playtestClock) {
+        if (!this.paused) {
+          for (let i = 0; i < this.stepsPerFrame; i++) { this.update(this.step); this.ticks++; }
+        }
+        // The REAL seconds this frame took go to render, not the virtual step: the shell measures the device's pace from
+        // it (auto quality) and reports fps, and the playtest must see how slow the software renderer really is.
+        this.render(1, frameTime > 0 && Number.isFinite(frameTime) ? frameTime : 0);
+        return;
+      }
       if (frameTime > this.maxFrameTime) frameTime = this.maxFrameTime; // drop the missed time
       if (!this.paused) {
         this.accumulator += frameTime;
         while (this.accumulator >= this.step) {
           this.update(this.step);
           this.accumulator -= this.step;
+          this.ticks++;
         }
       }
       // alpha = how far we are between the last logic state and the next one.
@@ -114,6 +154,10 @@ export class GameLoop {
   setPaused(paused: boolean): void { this.paused = paused; }
   get isPaused(): boolean { return this.paused; }
   get isRunning(): boolean { return this.running; }
+  /** True while the playtest virtual clock drives this loop. */
+  get isPlaytestClock(): boolean { return this.playtestClock; }
+  /** Logic steps run since the loop was created (the playtest counts game time in steps: ticks / 60 seconds). */
+  get tick(): number { return this.ticks; }
 }
 `;
 

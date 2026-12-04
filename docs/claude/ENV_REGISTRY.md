@@ -428,6 +428,7 @@ the code (it is actually read somewhere) on 2026-07-11.
 - **Game Engine Ultra kill switches (code-only, NOT set in Cloud Run; default ON, `=off` disables) — 2026-10-30:**
   `AGENTV3_GAME_SCOPE_CONTRACT` (Phase 1, PR #4036 — game scope contract in the kit handoff + GAME_SCOPE_OK/GAP evidence),
   `AGENTV3_GAME_PLAYTEST_SEED` (Phase 2 — the playtest seeds `Math.random` with a fixed seed so runs are repeatable).
+  `AGENTV3_GAME_PLAYTEST_CLOCK` (game-maker plan P2a, PR #4662 — the playtest opens the game's preview with `?nbPlaytest=1`, so the kit's loop runs one 1/60 s logic step per rendered frame instead of real time; `=off` opens the plain address).
   Existing siblings: `AGENTV3_GAME_PLAYTEST`, `AGENTV3_GAME_KIT_SEED`.
   **Phase 3 — automatic repair suspended; completion gate unchanged:**
   `AGENTV3_GAME_AUTO_REPAIR` is currently ignored. No value enables automatic mutation or rollback,

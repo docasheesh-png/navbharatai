@@ -62,7 +62,12 @@ export interface PlayerChoice {
 }
 
 export interface PlayerModelHandle { root: THREE.Object3D; source?: string; update(dt: number): void; dispose?(): void; play?(role: string, fade?: number): boolean }
-export type PlayerAssetModule = { loadRequestedAsset?: (subject: string, fallback: () => PlayerModelHandle) => Promise<PlayerModelHandle> };
+export type PlayerAssetModule = { loadRequestedAsset?: (subject: string, fallback: () => PlayerModelHandle) => Promise<PlayerModelHandle>; availableAssetSubjects?: () => string[] };
+/** Saved but not loaded is a different fact from not saved (admin report 2026-12-04). */
+function notLoadedReason(mod: PlayerAssetModule | null, subject: string): string {
+  const saved = !!mod && typeof mod.availableAssetSubjects === 'function' && mod.availableAssetSubjects().indexOf(subject) >= 0;
+  return saved ? 'it is saved in this game, but its model file could not be loaded' : 'it is not one of this game\'s saved models';
+}
 /** What three's GLTFLoader hands over for the user's own file. */
 export interface PlayerGltf { scene: THREE.Object3D; animations: THREE.AnimationClip[] }
 /** How a model is fetched. A game uses the defaults; tests pass their own. */
@@ -377,9 +382,10 @@ function holdChosen(choice: PlayerChoice | null | undefined, put: (item: THREE.O
     const wanted = typeof choice?.holds?.[side] === 'string' ? String(choice?.holds?.[side]).trim() : '';
     if (!wanted) continue;
     const none = (): PlayerModelHandle => ({ root: new THREE.Group(), source: 'procedural', update() { /* nothing to move */ } });
-    void (loaders.library ?? assetModule)().then((mod) => (mod?.loadRequestedAsset ? mod.loadRequestedAsset(wanted, none) : null)).then((item) => {
+    let holdMod: PlayerAssetModule | null = null;
+    void (loaders.library ?? assetModule)().then((mod) => { holdMod = mod; return mod?.loadRequestedAsset ? mod.loadRequestedAsset(wanted, none) : null; }).then((item) => {
       if (undone) { item?.dispose?.(); return; }
-      if (!item || item.source !== 'model') { item?.dispose?.(); say('player-hold-missing-' + side, 'The ' + wanted + ' to hold is not one of this game\'s saved models, so nothing is in the hand.'); return; }
+      if (!item || item.source !== 'model') { item?.dispose?.(); say('player-hold-missing-' + side, 'The ' + wanted + ' to hold could not be used (' + notLoadedReason(holdMod, wanted) + '), so nothing is in the hand.'); return; }
       item.root.userData.nbSubject = wanted;   // what it is decides how it is held (gripFor)
       if (!put(item.root, side)) { item.dispose?.(); say('player-hold-missing-' + side, 'The ' + wanted + ' could not be put in the hand, so nothing is in the hand.'); return; }
       placed.push({ side, item: item.root, dispose: item.dispose });
@@ -531,8 +537,9 @@ export function createPlayerCharacter(holder: THREE.Object3D, choice: PlayerChoi
     else void (loaders.file ?? gltfFile)(at).then((gltf) => mount(fromFile(gltf, choice ?? {}))).catch((error) => failed(String(error)));
   } else if (subject) {
     const empty = (): PlayerModelHandle => ({ root: new THREE.Group(), source: 'procedural', update() { /* nothing to move */ } });
-    void (loaders.library ?? assetModule)().then((mod) => (mod?.loadRequestedAsset ? mod.loadRequestedAsset(subject, empty) : null)).then((handle) => {
-      if (!handle || handle.source !== 'model') { handle?.dispose?.(); failed('it is not one of this game\'s saved models'); return; }
+    let bodyMod: PlayerAssetModule | null = null;
+    void (loaders.library ?? assetModule)().then((mod) => { bodyMod = mod; return mod?.loadRequestedAsset ? mod.loadRequestedAsset(subject, empty) : null; }).then((handle) => {
+      if (!handle || handle.source !== 'model') { handle?.dispose?.(); failed(notLoadedReason(bodyMod, subject)); return; }
       mount(fromHandle(handle));
     }).catch((error) => failed(String(error)));
   }

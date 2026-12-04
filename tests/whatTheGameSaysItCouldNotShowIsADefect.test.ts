@@ -14,7 +14,8 @@ import { HARD_DEFECTS, gameRepairPrompt, gameIncompleteReason } from '../src/ser
 
 /** The exact sentences the kit writes (GamePlayerBodyGenerator / GameRaceCustomGenerator). */
 const SAID = {
-  holdMissing: "[player] The rifle to hold is not one of this game's saved models, so nothing is in the hand.",
+  holdMissing: "[player] The rifle to hold could not be used (it is not one of this game's saved models), so nothing is in the hand.",
+  holdNotLoaded: "[player] The rifle to hold could not be used (it is saved in this game, but its model file could not be loaded), so nothing is in the hand.",
   holdFailed: '[player] The rifle to hold could not be loaded, so nothing is in the hand.',
   characterMissing: '[player] the character "sports coach" could not be used (it is not one of this game\'s saved models); the default person is shown.',
   raceCar: '[race car] Your car "monster truck" could not be used: not found. The standard car is shown instead.',
@@ -30,7 +31,7 @@ describe('the kit sentence for "not on screen" is recognised', () => {
   });
   it('the kit still writes those sentences (if the wording changes, this pattern must follow)', () => {
     const player = readFileSync('src/server/lib/GamePlayerBodyGenerator.ts', 'utf8');
-    expect(player).toContain("to hold is not one of this game\\'s saved models, so nothing is in the hand.");
+    expect(player).toContain("' to hold could not be used (' + notLoadedReason(holdMod, wanted) + '), so nothing is in the hand.'");
     expect(player).toContain("console.error('[player] the character \"' + name + '\" could not be used (");
     expect(readFileSync('src/server/lib/GameRaceCustomGenerator.ts', 'utf8')).toContain("console.error('[race car] ' + error);");
   });

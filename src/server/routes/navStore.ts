@@ -23,6 +23,13 @@ import type { Express, Request, Response } from 'express';
 import { verifyFirebaseIdentity } from '../lib/authMiddleware';
 import { canAccessNavData, withNavDataAccess, NAVDATA_TOKEN_HEADER } from '../lib/navDataAccess';
 import { storeApiOrigin, withApiOrigin } from '../lib/storeApiOrigin';
+import { LIBRARY_MODEL_FILE, storePublicAccess, storePublicCacheControl, storePublicMime, storePublicPath, withPublicFiles } from '../lib/storePublicFiles';
+import { readWorkspaceAssetBytes } from '../AgentV3/WorkspaceAssetStore';
+import { createDurableAssetCache } from '../AgentV3/gameAssets/assetCache';
+import { gameAssetObjectStore } from '../AgentV3/gameAssets/objectStore';
+import { REVIEWED_GAME_ASSETS } from '../AgentV3/gameAssets/providers';
+import { IMPORT_LIMITS } from '../../lib/importRules';
+import { createHash } from 'node:crypto';
 import { SharedReadCache } from '../lib/boundedCache';
 import { inspectApk, MAX_APK_BYTES, publishableApkLimitBytes } from '../lib/apkInspect';
 import axios from 'axios';
@@ -83,7 +90,7 @@ import { recordTakedown, hashContent } from '../lib/takedownLedger';
 import { hostingPlansEnabled, hostingPlanPriceInr, probeHostingPlan } from '../lib/hostingPlan';
 import { isAgentV3FreeUser, identityGrantEmail } from '../AgentV3/featureFlag';
 import { remixGate, remixRefusal } from '../lib/remixPlanGate';
-import { routeParam, routeParams } from '../lib/expressCompat';
+import { routeParam, routeParams, splatPath } from '../lib/expressCompat';
 import { forYouEnabled, parseSortMode, cleanSeed, cleanEvents, rankForYou, pageOf } from '../../lib/appMartForYou';
 import { recordEvents, readSignals, readAffinity, type AppMeta } from '../lib/appMartSignals';
 import {
@@ -1109,7 +1116,8 @@ export function registerNavStoreRoutes(app: Express): void {
       // The API origin this request reached, so a store app's online socket dials the API and not the phone's own
       // shell (storeApiOrigin.ts). Per response, like the access capability — never in the shared cache.
       const apiOrigin = storeApiOrigin(req.headers as Record<string, string | string[] | undefined>, req.protocol);
-      res.json({ html: withApiOrigin(withNavDataAccess(compiled.html, found), apiOrigin), name: found.name });
+      // The page's public/ folder (its 3D models and sounds) — storePublicFiles.ts. Reads the two globals above, so it goes last.
+      res.json({ html: withPublicFiles(withApiOrigin(withNavDataAccess(compiled.html, found), apiOrigin)), name: found.name });
     } catch (e) {
       logStoreError('web/open', e);
       res.status(502).json({ error: 'Could not open that app.' });
@@ -1557,6 +1565,58 @@ export function registerNavStoreRoutes(app: Express): void {
     } catch (e) {
       logStoreError('web/data read', e);
       res.status(502).json({ error: 'Could not load the rows.' });
+    }
+  });
+
+  // ═══ THE APP'S OWN public/ FILES — its 3D models and sounds (storePublicFiles.ts) ═══
+  //
+  // A store app's snapshot is text only; its .glb models and recorded sounds stay in the creator's workspace asset
+  // store. Without this route a published game could not load a single one of them (admin report 2026-12-04: the car
+  // picked from the library showed in the preview and was gone once published). Anonymous and CORS-open for the same
+  // reason as the shared data above: the caller is the app in the player's opaque-origin iframe.
+  const publicCors = (res: Response) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', NAVDATA_TOKEN_HEADER);
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  };
+  let libraryModels: ReturnType<typeof createDurableAssetCache> | null = null;
+  const libraryModelBytes = async (sha: string): Promise<Uint8Array | null> => {
+    try {
+      libraryModels ??= createDurableAssetCache(gameAssetObjectStore(), REVIEWED_GAME_ASSETS);
+      return await libraryModels.read(sha);
+    } catch { return null; }
+  };
+  const publicFileLimiter = rateLimiter({ name: 'store-public-file', authed: 3_000, anon: 1_500, noun: 'file loads', durable: false });
+  app.options('/api/nav-store/web/app/:id/public/*splat', (_req: Request, res: Response) => {
+    publicCors(res);
+    res.status(204).end();
+  });
+  app.get('/api/nav-store/web/app/:id/public/*splat', publicFileLimiter, async (req: Request, res: Response) => {
+    publicCors(res);
+    const path = storePublicPath(splatPath(req.params));
+    if (!path) return res.status(404).json({ error: 'Not a file this app can load.' });
+    try {
+      const found = await getWebApp(String(routeParam(req.params.id) || ''));
+      if (!found || found.status === 'removed') return res.status(404).json({ error: 'This app is not on the store.' });
+      const access = storePublicAccess(path, found, canAccessNavData(found, req.get(NAVDATA_TOKEN_HEADER)));
+      if (access === 'refused') return res.status(404).json({ error: 'This file loads only for people who opened the app with its password.' });
+      let bytes: Uint8Array | null = await readWorkspaceAssetBytes(found.workspaceId, `public/${path}`, IMPORT_LIMITS.maxEmbeddedMediaBytes);
+      const sha = LIBRARY_MODEL_FILE.exec(path)?.[1];
+      if (sha) {
+        // A library model is exactly the bytes its name pins — never anything else, whoever's store held them.
+        if (bytes && createHash('sha256').update(bytes).digest('hex') !== sha) bytes = null;
+        bytes ??= await libraryModelBytes(sha);
+      }
+      if (!bytes) return res.status(404).json({ error: 'This file is not in the published app.' });
+      res.setHeader('Content-Type', storePublicMime(path));
+      res.setHeader('Content-Length', String(bytes.byteLength));
+      // A private app's own file is never kept by a shared cache.
+      res.setHeader('Cache-Control', access === 'own' && found.visibility === 'private' ? 'private, no-store' : storePublicCacheControl(path));
+      res.status(200).end(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+    } catch (e) {
+      logStoreError('web/public file', e);
+      res.status(502).json({ error: 'Could not load that file.' });
     }
   });
 

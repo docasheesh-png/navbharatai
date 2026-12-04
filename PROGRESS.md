@@ -7160,3 +7160,14 @@ Closed (merged): the game-maker list rows of #4567, #4576, #4578–#4584 and #45
 
 ### 2026-12-03 — Q-3518 closed (#4650 merged)
 "<thing> daalo" is an edit order in the keyword pass. Q-3539 ("<noun> karo") is 🟡 BLOCKED on an admin decision, measured. CI note: #4650 and #4653 hit the 60-minute build-and-test cap on slow runners while every test passed; #4653 makes the slowest file (aNewAppMayStartStrict) ~4x faster in CI (468 s -> 119 s). Sharding the suite is proposed to the admin.
+
+### 2026-12-04 — A published game loads its own 3D models, sounds and textures (admin report, "Indian car racing")
+The admin picked a car from the game library. It showed in the preview, but once the game was published the store page drove the standard car and said "Your car "convertible" could not be used: … not one of this game's saved models".
+- **Root.** A store app runs in a sandboxed srcdoc iframe (location.href `about:srcdoc`, origin `null`). Its snapshot is text only. Its binary files (library `.glb`, uploads, recorded sounds, textures) stay in the workspace asset store, and nothing served them. The kit's loader runs `new URL(BASE_URL + 'game-assets/<sha>.glb', location.href)`, which throws "Invalid URL" there. It fell back to the code-built object. Every library model of every published game was hit, not only cars. Confirmed in real Chromium.
+- **Class.** A published app's own binary files had no way to reach it.
+- **Fix.**
+  - `src/server/lib/storePublicFiles.ts` adds a public/ folder to the store page, injected per response. A root-relative public file resolved against about:srcdoc becomes an opaque `blob:null/…` address, so the kit's own same-origin check holds. fetch() and image.src send it to the new route `GET /api/nav-store/web/app/:id/public/*`. That route serves from the workspace asset store. A library model is checked against its sha256, with the reviewed library as fallback.
+  - A private app's own files need the existing NavData token, sent in a header and never in the URL. Held apps' own files stay refused.
+  - The race car and the player body now say "saved, but its file could not be loaded" instead of "not saved".
+- **Proof.** `tests/aPublishedGameLoadsItsOwnModels.test.ts` runs the kit's exact resolve-and-fetch in that environment. Without the shim it throws Invalid URL; with it, the route is called.
+- **Already-published games** get the fix the next time they are opened, with no republish, because the shim is added when the page is served.

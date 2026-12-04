@@ -83,7 +83,7 @@ export function projectModelUrl(source: string): string {
 }
 
 type AssetHandle = { root: THREE.Object3D; source?: string; dispose?(): void; update?(dt: number): void };
-type AssetModule = { loadRequestedAsset?: (subject: string, fallback: () => AssetHandle) => Promise<AssetHandle> };
+type AssetModule = { loadRequestedAsset?: (subject: string, fallback: () => AssetHandle) => Promise<AssetHandle>; availableAssetSubjects?: () => string[] };
 
 /** The game's saved library models, when it has any. A game without the file simply has none — never a broken build. */
 function assetModule(): Promise<AssetModule | null> {
@@ -114,6 +114,10 @@ export const loadRaceModel: RaceModelLoader = async (source) => {
   const handle = await mod.loadRequestedAsset(name, () => ({ root: new THREE.Group(), source: 'procedural' }));
   if (!handle || handle.source !== 'model') {
     if (handle && handle.dispose) handle.dispose();
+    // Saved but not loaded is a different fact from not saved (admin report 2026-12-04: a saved library car was
+    // reported as "not one of this game's saved models" when only its file could not be fetched).
+    const saved = typeof mod.availableAssetSubjects === 'function' && mod.availableAssetSubjects().indexOf(name) >= 0;
+    if (saved) throw new Error('"' + name + '" is saved in this game, but its model file could not be loaded — check the connection and open the game again');
     throw new Error('"' + name + '" is not one of this game\'s saved models — add it from the game library first, or attach the file');
   }
   return handle.root;

@@ -328,6 +328,9 @@ const EDIT_SIGNALS: readonly string[] = [
   // Hindi/Hinglish modification
   'theek karo', 'thik karo', 'badlo', 'badal do', 'sudharo', 'sahi karo',
   'hatao', 'hata do', 'fix karo', 'update karo',
+  // "<thing> daalo" puts something INTO what exists (Q-3518, 2026-11-26: "game me enemy daalo" and "game me coins daalo" were
+  // answered as chat by this pass). The first-person "daalu / dalun" (a question) is not here — see the question rule below.
+  'daalo', 'dalo', 'daal do', 'dal do', 'daal dijiye', 'daaliye',
 ];
 
 /**

@@ -47,11 +47,11 @@ export const CANONICAL_GAMES: readonly CanonicalGame[] = [
   { id: 'flight-sim', prompt: '3d flight simulator game banao, plane udao aur land karo', genre: 'simulator', coverage: 'kit-only' },
   { id: 'boat-race', prompt: 'boat racing game on a river', genre: 'racing', coverage: 'starter' },
   // Runners
-  { id: 'endless-runner', prompt: 'subway surfers jaisa endless runner game banao', genre: 'runner', coverage: 'starter', note: 'a named runner title (Subway Surfers) is now drawn in 3D, so the LaneRunner starter is laid down (#4561); an unnamed runner still is not (Q-3483)' },
-  { id: 'temple-runner', prompt: 'an endless runner through a jungle temple with coins and jumps', genre: 'runner', coverage: 'kit-only', note: 'same as endless-runner (Q-3483)' },
+  { id: 'endless-runner', prompt: 'subway surfers jaisa endless runner game banao', genre: 'runner', coverage: 'starter', note: 'a named runner title (Subway Surfers) is now drawn in 3D, so the LaneRunner starter is laid down (#4561); an unnamed runner is 3D too since P1a (Q-3483)' },
+  { id: 'temple-runner', prompt: 'an endless runner through a jungle temple with coins and jumps', genre: 'runner', coverage: 'starter', note: 'an unnamed runner is now drawn in 3D too, so the LaneRunner starter is laid down (P1a, Q-3483)' },
   { id: 'dino-runner', prompt: 'chrome dino jaisa runner game, cactus se bacho', genre: 'runner', coverage: 'kit-only' },
   // Open worlds, places
-  { id: 'gta-city', prompt: 'gta jaisa open world game banao jisme gaadi chura sako aur police peeche aaye', genre: 'rpg', places: ['city'], coverage: 'kit-only', note: 'the big map is laid down but no player stands on it: a car in the request switches off the on-foot starter (Q-3484)' },
+  { id: 'gta-city', prompt: 'gta jaisa open world game banao jisme gaadi chura sako aur police peeche aaye', genre: 'rpg', places: ['city'], coverage: 'starter', note: 'a GTA-style world is now on foot even when the request names a car, so the on-foot starter is laid on the big map (P1a, Q-3484)' },
   { id: 'village-life', prompt: 'ek gaon ka open world game banao jisme ghar, kuan aur sadak ho', genre: 'rpg', places: ['village'], coverage: 'starter' },
   { id: 'village-not-city', prompt: 'city nahi, sirf gaon wala open world game banao', genre: 'rpg', places: ['village'], coverage: 'starter' },
   { id: 'desert-jungle', prompt: 'open world game with a desert, a jungle and a snow mountain', genre: 'rpg', places: ['desert', 'jungle', 'snow', 'mountain'], coverage: 'starter' },
@@ -88,7 +88,7 @@ export const CANONICAL_GAMES: readonly CanonicalGame[] = [
   { id: 'breakout', prompt: 'a breakout brick breaker arcade game', genre: 'arcade', coverage: 'kit-only' },
   { id: 'platformer', prompt: 'mario jaisa platformer game banao', genre: 'platformer', coverage: 'kit-only' },
   // Sports beyond the pack
-  { id: 'football-3d', prompt: '3d football game banao, goal karo', genre: 'sports', coverage: 'kit-only' },
+  { id: 'football-3d', prompt: '3d football game banao, goal karo', genre: 'sports', coverage: 'rules', note: 'the 3D branch now lays the India games pack with the football rules (P1a, Q-3493)' },
   { id: 'basketball', prompt: 'basketball shooting game', genre: 'sports', coverage: 'kit-only' },
   // Sandbox, survival, simulation, others
   { id: 'sandbox', prompt: 'minecraft jaisa block building sandbox game banao', genre: 'unknown', coverage: 'starter', starterFits: false, note: 'the open-world map is laid down, but there is no block placing / breaking (voxel) kit (Q-3485)' },
@@ -100,7 +100,7 @@ export const CANONICAL_GAMES: readonly CanonicalGame[] = [
 ];
 
 /** The most canonical games that may be "kit-only" (the builder improvises). It may only ever go DOWN. */
-export const MAX_KIT_ONLY = 27; // endless-runner moved up with #4561
+export const MAX_KIT_ONLY = 24; // endless-runner moved up with #4561; temple-runner, gta-city and football-3d moved up with P1a
 
 export interface CoverageRead {
   id: string;

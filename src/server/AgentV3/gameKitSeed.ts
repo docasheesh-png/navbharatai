@@ -73,7 +73,7 @@ import { kitTypeContract, KIT_CONTRACT_BUDGET, KIT_CONTRACT_FILES } from '../lib
 import { namedNonSmartphone } from './deviceTarget';
 import { analyzeRequirementGaps } from '../lib/RequirementGapAnalyzer';
 import { gameLanguageForRequest, gameLanguageHandoff } from './gameLanguage';
-import { wantsSceneObjects, heroObjectContract } from '../lib/heroObjectSpec';
+import { wantsSceneObjects, heroObjectContract, namesFlatGame } from '../lib/heroObjectSpec';
 import { world2dIntent } from './world2dIntent';
 import { ACTION_VISIBLE_RULE } from './actionVisibility';
 import { PLACES_LINE_PREFIX, placesLine, worldRegionsFor, worldSettingFrom, worldSettingRule } from './worldSetting';
@@ -88,6 +88,18 @@ export type GameKitRecipe = 'generate_game_runtime' | 'generate_game_3d' | 'gene
 /** A match-3 request in its usual words (it reads as genre 'puzzle'). */
 const MATCH3 = /\bmatch[-\s]?(?:3|three)\b|\bcandy\s*crush\b|\bbejewell?ed\b|\b(?:gems?|jewels?|candies|candy|tiles?)\b[^.!?\n]{0,40}\bmatch(?:ing)?\b|\bmatch(?:ing)?\b[^.!?\n]{0,40}\b(?:gems?|jewels?|candies|candy|tiles?)\b/i;
 const CRICKET = /\bcricket\b|क्रिकेट/i;
+const FOOTBALL = /\b(?:football|soccer)\b|फुटबॉल|फ़ुटबॉल/i;
+/**
+ * Does the request want the India games pack's SPORTS rules? Cricket and football are the two sports the pack has rules for
+ * (cricket.ts, football.ts). P1a (2026-12-04): football never got them — the flat branch only knew cricket, and the 3D branch
+ * never laid the pack at all, so "3d football game banao, goal karo" and "3d cricket game banao" had no rules. The Hindi
+ * spellings (क्रिकेट, फुटबॉल) read as genre unknown, so the sport is read from its own words, not from the genre. A quiz
+ * about a sport ("football quiz game") is a quiz and gets no sports rules. PURE.
+ */
+function sportsRulesWanted(text: string): boolean {
+  if (!(CRICKET.test(text) || FOOTBALL.test(text))) return false;
+  try { return buildGameContract(text).genre !== 'quiz'; } catch { return true; }
+}
 
 /** `AGENTV3_GAME_KIT_SEED=off` restores the pre-2026-10-11 behaviour exactly (the model decides). */
 export function gameKitSeedEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
@@ -154,7 +166,10 @@ export function gameKitPlan(prompt: string | null | undefined, framework?: strin
     // combat layer whether or not the request said "enemy" or "police" (wantsCombatKit only read those words, and a GTA title
     // implies none), unless the user asked for a peaceful game. openWorldHasAFight decides; streetDanger.ts is what it lays down.
     const fight = combatKit(text).length || (onFoot.length && openWorldHasAFight(text)) ? ['generate_game_systems' as GameKitRecipe] : [];
-    return ['generate_game_runtime', 'generate_game_3d', ...map, ...fight, ...genreKit(text), 'generate_game_vfx', 'generate_melody', 'generate_game_shell', ...onFoot];
+    // ⚽ A 3D SPORT HAS ITS RULES TOO (P1a, 2026-12-04): the India games pack holds the football and cricket rules, but only the
+    // flat branch laid it down — a 3D football or cricket game got the 3D layer and no rules.
+    const sports: GameKitRecipe[] = sportsRulesWanted(text) ? ['generate_board_games'] : [];
+    return ['generate_game_runtime', 'generate_game_3d', ...map, ...fight, ...genreKit(text), ...sports, 'generate_game_vfx', 'generate_melody', 'generate_game_shell', ...onFoot];
   }
   // 🗺️ A 2D game whose user wants a big world (the wish, not one word: world2dIntent → largeWorldIntent, admin 2026-11-19)
   // gets the 2D world laid down by the platform too — the same reason the kit is seeded at all: a capability the
@@ -169,7 +184,7 @@ export function gameKitPlan(prompt: string | null | undefined, framework?: strin
   try { genre = buildGameContract(text).genre; } catch { /* no genre: the shared kit only */ }
   if (MOVING_2D_GENRES.has(genre)) flat.push('generate_game_2d');
   // A match-3 is a 'puzzle' to the genre reader, and its rules engine lives in the same pack (2026-11-20).
-  if (genre === 'board' || genre === 'card' || (genre === 'sports' && CRICKET.test(text)) || (genre === 'puzzle' && MATCH3.test(text))) flat.push('generate_board_games');
+  if (genre === 'board' || genre === 'card' || sportsRulesWanted(text) || (genre === 'puzzle' && MATCH3.test(text))) flat.push('generate_board_games');
   return flat;
 }
 
@@ -184,7 +199,16 @@ export function openWorldOnFoot(prompt: string | null | undefined): boolean {
   if (hasLine(prompt, ON_FOOT_LINE)) return true;
   let profile: string | null = null;
   try { profile = mapProfileFor(String(prompt ?? '')); } catch { return false; }
-  return profile === 'open-world' || profile === 'battle-royale' || profile === 'explore';
+  if (profile === 'open-world' || profile === 'battle-royale' || profile === 'explore') return true;
+  // 🧍 A GTA-STYLE WORLD IS PLAYED ON FOOT, EVEN WHEN IT HAS CARS (Q-3484): "gta jaisa open world game banao jisme gaadi chura
+  // sako" reads as a RACING map, because गाड़ी / car is a racing word to the map reader, and the on-foot starter was skipped —
+  // the big map came with nobody standing on it. A GTA reference is an on-foot city; the cars are what the player steals and
+  // drives. Only a GTA request that is itself a RACE ("gta jaisa racing game", "gta style bike race": genre racing) keeps the
+  // race. The map profile itself is unchanged, so the map chosen is the same as before.
+  if (profile === 'racing' && namesGtaTitle(String(prompt ?? ''))) {
+    try { return buildGameContract(String(prompt ?? '')).genre !== 'racing'; } catch { return false; }
+  }
+  return false;
 }
 
 /** A game the user wants calm: no fighting, for small children, farming, a quiet walk. PURE. */
@@ -279,11 +303,47 @@ export function bigWorldIsDrawnIn3D(prompt: string | null | undefined): boolean 
  * `wantsSceneObjects` alone is not that sign: it calls every game NOT on the flat list a scene, so
  * "rock paper scissors", "guess the number", "hangman" and "flappy bird" all read as 3D there.
  */
+/** A shooter played from the first- or third-person view (the view itself, not the contract's camera, which a vehicle sets). */
+const SHOOTER_3D_VIEW = /\b(?:first|third)[\s-]?person\b|\bfps\b|\btps\b/i;
+/** "fps" as FRAMES PER SECOND — a counter, a meter, a display: a measurement, not a first-person shooter. */
+const FPS_IS_A_FRAME_RATE = /\bfps\s*(?:counter|meter|overlay|display|monitor|widget|graph|limit|cap)\b|\b(?:counter|meter|overlay|display|show|limit)\b[^.!?\n]{0,12}\bfps\b|frames?\s*per\s*second/i;
+/** A runner that is flat by nature: it SAYS 2D (caught by the flat list), side-scrolling, or the dino runner. */
+const FLAT_RUNNER = /\bside[\s-]?scroll\w*\b|\bdino(?:saur)?\b|\bt[\s-]?rex\b|डायनासोर|डाइनो|डिनो/i;
+
+/**
+ * Is this a shooter played from a 3D view — first person or third person — that does not say 2D? A game with no "game" word
+ * ("a first person shooter with enemies") never reached the 3D signs below (P1a). PURE.
+ */
+function shooterPlayedFromA3DView(text: string): boolean {
+  if (!SHOOTER_3D_VIEW.test(text)) return false;
+  // The frame-rate sense of "fps" is no 3D sign, unless the request also names the view or a shooter.
+  if (FPS_IS_A_FRAME_RATE.test(text) && !/\b(?:first|third)[\s-]?person\b|\bshoot(?:er|ing)\b/i.test(text)) return false;
+  try { return buildGameContract(text).genre === 'shooter'; } catch { return false; }
+}
+
+/**
+ * Is this an endless runner drawn in 3D? An unnamed runner is a 3D lane runner (Temple Run, Subway Surfers; the owner's plan
+ * 2026-12-04, Q-3483) unless it says 2D / side-scrolling or names the flat dino runner. PURE.
+ */
+function runnerDrawnIn3D(text: string): boolean {
+  if (FLAT_RUNNER.test(text)) return false;
+  try { return buildGameContract(text).genre === 'runner'; } catch { return false; }
+}
+
 export function gameKitWants3D(prompt: string | null | undefined): boolean {
   const text = String(prompt ?? '');
-  if (!wantsSceneObjects(text)) return false;
   // A keypad phone the user named (Q-846) has no WebGL: never three.js under its game, whatever else it says.
   if (namedNonSmartphone(text)) return false;
+  // 🎯 A VIEW THE GAME IS PLAYED FROM IS A 3D SIGN (P1a, game-maker plan 2026-12-04): "a first person shooter with enemies,
+  // health and a restart button" names no "game", no "3d" and no title, so the scene gate below said "not a scene" and the
+  // 2D kit was laid under a first-person shooter. A shooter played from the first- or third-person view is 3D unless the
+  // request says 2D. A flat game that borrows the words ("first person shooter puzzle game") stays flat: the gate still wins.
+  if (shooterPlayedFromA3DView(text)) return !namesFlatGame(text);
+  // 🏃 AN ENDLESS RUNNER IS A 3D LANE RUNNER (P1a, Q-3483): Temple Run and Subway Surfers are 3D third-person lane runners and
+  // the 3D shell carries the LaneRunner starter. An unnamed runner ("an endless runner through a jungle temple") got the 2D
+  // kit. It is 3D now, unless the request says 2D / side-scrolling, or names the flat dino runner.
+  if (runnerDrawnIn3D(text)) return !namesFlatGame(text);
+  if (!wantsSceneObjects(text)) return false;
   // A royale is drawn in 3D — the ONE royale reader (failedbr #2475: the private list here had no "bgmi").
   if (SAYS_3D.test(text) || DRAWN_IN_3D.test(text) || asksForBattleRoyale(text)) return true;
   // A named title read by the shared tolerant matcher (failedbr #2497): GTA, Minecraft, and every title the CONTRACT draws in
@@ -786,7 +846,7 @@ export function gameKitHandoffBlock(results: readonly GameKitSeedResult[], opts:
       : '',
     has('generate_board_games')
       ? '🎲 THE INDIA GAMES PACK IS ALREADY IN src/game/board/: the rules come from it — Ludo, Snakes & Ladders, chess,'
-        + ' carrom, cricket, match-3 and cards (Teen Patti, rummy) — never re-implement them. Draw the board, let the player tap a legal'
+        + ' carrom, cricket, football (football.ts: the pitch, the ball, goals, teams, the clock), match-3 and cards (Teen Patti, rummy) — never re-implement them. Draw the board, let the player tap a legal'
         + ' move, and announce what happened. Card games are points or pretend chips only, never real money.'
       : '',
     // 🌐 Online play with friends (admin 2026-11-26 #10) runs on the user's own Supabase, never a fake lobby (GameRoomsGenerator.ts).

@@ -47,12 +47,22 @@ describe('🏃 a runner title gets the 3D kit and the lane-runner starter', () =
     expect(gameKitPlan(p, 'vite-react')).toContain('generate_game_2d');
   });
 
-  it('an endless runner that names no title is unchanged (the decision was about the titles): 2D kit, view unspecified', () => {
+  // The 2026-11-26 decision covered the TITLES only. The owner's game-maker plan (approved 2026-12-04, Q-3483) goes one step
+  // further: an unnamed endless runner is the same 3D lane runner, unless the request says 2D / side-scrolling or names the
+  // flat dino runner.
+  it('an endless runner that names no title is now a 3D lane runner too (owner plan 2026-12-04, Q-3483)', () => {
     const p = 'endless runner game banao';
     expect(buildGameContract(p).dimension).toBe('unspecified');
-    expect(gameKitWants3D(p)).toBe(false);
-    expect(gameKitPlan(p, 'vite-react')).toContain('generate_game_2d');
+    expect(gameKitWants3D(p)).toBe(true);
+    expect(gameKitPlan(p, 'vite-react')).toContain('generate_game_shell');
+    expect(gameKitPlan(p, 'vite-react')).not.toContain('generate_game_2d');
   });
+
+  it.each(['2d endless runner game banao', 'a side-scrolling endless runner', 'chrome dino jaisa runner game, cactus se bacho', 'endless runner on nokia 3310'])(
+    'a flat runner keeps the 2D kit: %s', (p) => {
+      expect(gameKitWants3D(p)).toBe(false);
+      expect(gameKitPlan(p, 'vite-react')).not.toContain('generate_game_3d');
+    });
 
   it('a title that is also an everyday word (halo, doom) is never on its own a 3D request to the kit', () => {
     expect(namesTitleDrawnIn3D('halo jaisa game')).toBe(false);

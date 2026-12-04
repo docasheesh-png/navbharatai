@@ -92,6 +92,15 @@ const SAYS_3D = /\b(?:3\s*-?\s*d|three\s*-?\s*dimensional)\b/i;
 // "snake" stays a scene word ("a jungle game with snakes"); only the game is flat.
 const FLAT_GAME = /\b(?:2\s*-?\s*d|two\s*-?\s*dimensional|match\s*-?\s*(?:3|three)|candy\s*crush|snake\s*(?:game|khel)|memory\s*(?:card|match|game)|card\s*(?:game|matching)|matching\s*(?:cards?|pairs?|game)|board\s*game|puzzle|jigsaw|sudoku|crossword|word\s*(?:game|search|puzzle)|wordle|quiz|trivia|tic\s*-?\s*tac\s*-?\s*toe|chess|ludo|carrom|snakes?\s*(?:and|&|n)\s*ladders?|2048|tetris|solitaire|minesweeper|flash\s*cards?|\d+\s*[x×]\s*\d+\s*(?:grid|board))\b/i;
 
+/**
+ * Does the request name a FLAT game (2D, a puzzle, a board, a quiz, a card game…)? The ONE flat list (FLAT_GAME above), read
+ * on its own: unlike `wantsSceneObjects` it does not also need the word "game" or a known title, so a 3D sign that skips
+ * that word ("a first person shooter") can still be stopped by "puzzle" or "2d" (P1a, 2026-12-04). PURE.
+ */
+export function namesFlatGame(prompt: string | null | undefined): boolean {
+  return FLAT_GAME.test(String(prompt ?? ''));
+}
+
 export function wantsSceneObjects(prompt: string | null | undefined): boolean {
   const text = String(prompt ?? '');
   // A named game ("make a bgmi for me") is a game even without the word — the same reader the domain classifier uses.

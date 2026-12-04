@@ -24,6 +24,7 @@ import {
 } from './gameIntent';
 import { gameKitPlan, gameKitWants3D, openWorldOnFoot, turnIsGame, type GameKitRecipe } from './gameKitSeed';
 import { mapProfileFor } from '../lib/athreeMap/athreeMapIntent';
+import { namesGameTitleOfKind } from '../lib/wellKnownGameTitles';
 import type { MapProfile } from '../lib/athreeMap/athreeMapLibrary';
 import { withoutDeclinedSentences } from '../lib/RequirementGapAnalyzer';
 
@@ -102,7 +103,8 @@ const UNKNOWN_FAMILIES: ReadonlyArray<[GenreFamily, RegExp]> = [
   ['rhythm', /\brhythm\b|\bmusic\s+game\b|\btap\s+to\s+the\s+beat\b|\bpiano\s+tiles\b|रिदम|संगीत\s*(?:वाला\s*)?(?:गेम|खेल)/i],
   ['idle', /\bidle\b|\btycoon\b|\bclicker\b|\bincremental\s+game\b|आइडल|टाइकून/i],
   ['horror', /\bhorror\b|\bscary\b|\bhaunted\b|हॉरर|डरावना|भूतिया|भूत\s*(?:वाला\s*)?(?:गेम|खेल)/i],
-  ['voxel', /\bvoxel\b|\bminecraft\b|\bblock\s*(?:building|placing|world)\b/i],
+  // A Minecraft-style request is read by the ONE title catalogue (namesGameTitleOfKind 'sandbox'), never a private spelling.
+  ['voxel', /\bvoxel\b|\bblock\s*(?:building|placing|world)\b/i],
   ['archery', /\barchery\b|\bbow\s*(?:and|&)\s*arrow\b|तीरंदाजी|तीरंदाज़ी/i],
   ['hide-seek', /\bhide\s*(?:and|&|n)\s*seek\b|लुका[\s-]*छिपी|छुपन[\s-]*छुपाई/i],
 ];
@@ -145,6 +147,7 @@ export function genreFamilyFor(prompt: string, contract: Pick<GameScopeContract,
   // a horror or idle GAME (review finding, P1b).
   if (g === 'unknown' && turnIsGame(text)) {
     for (const [family, re] of UNKNOWN_FAMILIES) if (re.test(text)) return family;
+    if (namesGameTitleOfKind(text, 'sandbox')) return 'voxel';
   }
   return g;
 }

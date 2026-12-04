@@ -60,6 +60,20 @@ export function sanitizeServiceName(name: string | undefined | null): string {
 }
 
 /**
+ * The npm every shipped Node image runs with (2026-12-04). The nightly image scan went red on 2026-12-03: the npm that
+ * `node:22` bundles (10.9.x) carries cross-spawn 7.0.6 (CRITICAL) and brace-expansion 2.0.2 (HIGH) — CVEs the base
+ * tag keeps until Docker Hub republishes it, the same class as the Debian packages of Q-750. npm 11 bundles no
+ * cross-spawn at all and a fixed brace-expansion. Our own Dockerfile pins this exact version (a test checks the two
+ * agree). npm 11 needs Node ^20.17 or >= 22.9, so only those images take it.
+ */
+export const SHIPPED_NPM_VERSION = '11.21.3';
+
+/** Can a `node:<major>-slim` image run SHIPPED_NPM_VERSION? Node 20 (current 20.x) and 22+ can; 18 and 21 cannot. PURE. */
+export function nodeTakesShippedNpm(major: number): boolean {
+  return major === 20 || major >= 22;
+}
+
+/**
  * Build the deploy config for one host. Pure. The generated files are REAL and correct for that host;
  * they never assume NavBharatAI infra and always deploy to the user's own account with their own token.
  */
@@ -79,6 +93,10 @@ export function backendDeployConfig(host: BackendHost, app: BackendAppInfo = {})
       `FROM node:${node}-slim`,
       '# Debian security fixes on every build: the base image can lag behind them (Q-750).',
       'RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get clean && rm -rf /var/lib/apt/lists/*',
+      ...(nodeTakesShippedNpm(node) ? [
+        '# The npm the base image bundles carries fixed CVEs (cross-spawn, brace-expansion); this one does not.',
+        `RUN npm install -g npm@${SHIPPED_NPM_VERSION} && npm cache clean --force`,
+      ] : []),
       'WORKDIR /app',
       'COPY package*.json ./',
       'RUN npm ci --omit=dev || npm install --omit=dev',

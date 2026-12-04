@@ -83,6 +83,15 @@ RUN apt-get update \
  && apt-get clean \
  && rm -rf /var/lib/apt/lists/*
 
+# THE NPM THE BASE IMAGE BUNDLES IS REPLACED TOO (2026-12-04). The nightly scan went red on 2026-12-03 on
+# /usr/local/lib/node_modules/npm: `node:22`'s npm 10.9.x carries cross-spawn 7.0.6 (CRITICAL) and brace-expansion 2.0.2
+# (HIGH). Same class as the Debian packages above: a fixed CVE the base tag keeps. npm 11 bundles no cross-spawn at all.
+# `npm start` (CMD) is the only use of npm at runtime. Pinned; SHIPPED_NPM_VERSION in src/lib/backendDeployConfig.ts
+# is the same version (tests/anImageCarriesDebiansSecurityFixes.test.ts checks they agree).
+RUN npm install -g npm@11.21.3 \
+ && npm cache clean --force \
+ && rm -rf /root/.npm
+
 WORKDIR /app
 
 ENV NODE_ENV=production

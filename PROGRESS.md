@@ -7171,3 +7171,18 @@ The admin picked a car from the game library. It showed in the preview, but once
   - The race car and the player body now say "saved, but its file could not be loaded" instead of "not saved".
 - **Proof.** `tests/aPublishedGameLoadsItsOwnModels.test.ts` runs the kit's exact resolve-and-fetch in that environment. Without the shim it throws Invalid URL; with it, the route is called.
 - **Already-published games** get the fix the next time they are opened, with no republish, because the shim is added when the page is served.
+## 2026-12-04 — the image scan's CRITICAL: the npm the base image bundles is replaced
+
+- **Report:** the nightly Trivy scan (`image-scan.yml`) was red on `main` (2026-12-03, `a4495b4`): `cross-spawn 7.0.6`
+  CRITICAL (fixed in 7.1.0), plus `brace-expansion 2.0.2` HIGH. Both sit in `/usr/local/lib/node_modules/npm`, the npm
+  that `node:22.23.4-slim` bundles (10.9.x). The app's own `node_modules` had 0 findings.
+- **Class:** a shipped image keeps a fixed CVE because the base tag still carries it. This is the same class as the
+  Debian packages of Q-750, now for the bundled npm.
+- **Fix:** the runtime stage installs `npm@11.21.3`. npm 11 bundles no cross-spawn and has brace-expansion 5.0.12.
+  `npm start` is npm's only use at runtime.
+  - **Sibling:** the Dockerfile NavBharatAI generates for a user's Cloud Run backend (`backendDeployConfig`) has the same
+    gap. It now does the same on Node 20 and 22+, the versions npm 11 runs on. Node 18 and 21 are left alone.
+  - One constant, `SHIPPED_NPM_VERSION`, holds the version for both.
+- **Tests:** `tests/anImageCarriesDebiansSecurityFixes.test.ts` (2 new). Each half was reverted and failed.
+- **Not verified here:** no Docker daemon in this session, so the image was not built. Proof is the npm 11.21.3 package
+  itself (0 copies of cross-spawn). The next nightly scan, or a manual run of "Container Image Scan (Trivy)", confirms it.

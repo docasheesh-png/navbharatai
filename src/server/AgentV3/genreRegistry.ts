@@ -181,7 +181,7 @@ export function buildGenreSpec(prompt: string | null | undefined, framework: str
     family,
     contractDimension: contract.dimension,
     drawnIn3D: gameKitWants3D(text),
-    camera: contract.camera,
+    camera: contract.camera ?? 'unspecified',
     mapProfile,
     onFoot: openWorldOnFoot(text),
     plan: gameKitPlan(text, framework),

@@ -51,9 +51,16 @@ describe('a platformer request gets the platformer starter', () => {
       expect(rows.join('')).toContain('P');
       expect(rows.join('')).toContain('G');
       // The goal and the start sit on the row just above the ground (the last two rows are ground).
-      const rowOf = (ch: string) => rows.findIndex((r) => r.includes(ch));
-      expect(rows.length - 1 - rowOf('G')).toBeLessThanOrEqual(3);
-      expect(rows.length - 1 - rowOf('P')).toBeLessThanOrEqual(3);
+      // The start and the goal stand on solid ground: the tile under them (searching down) is solid, within a short fall.
+      for (const ch of ['P', 'G']) {
+        const r = rows.findIndex((x) => x.includes(ch));
+        const c = rows[r].indexOf(ch);
+        let below = r + 1;
+        while (below < rows.length && rows[below][c] === '.') below++;
+        expect(below, ch + ' has ground under it').toBeLessThan(rows.length);
+        expect(rows[below][c]).toBe('#');
+        expect(below - r).toBeLessThanOrEqual(3);
+      }
     }
   });
 

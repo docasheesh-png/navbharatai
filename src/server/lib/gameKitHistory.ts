@@ -16,7 +16,8 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "3f47b5dad2bf3f4718e32d8c8c181ba4209cf182da2fc17622e2366574d04cbe"
   ],
   "src/game/2d/PlatformerGame.ts": [
-    "2775a5b554b714278b640d30df2814387203dc2ede60b618b847b870fac9f8e9"
+    "2775a5b554b714278b640d30df2814387203dc2ede60b618b847b870fac9f8e9",
+    "e64de65fcb6c2d5af0c5c59810e7c83bfcc159d5334eaa7115ed02dc86a81812"
   ],
   "src/game/2d/camera.ts": [
     "942997fec17b1f897c8141236e11817fc7a831f938d5d5d715143e74a7b63036"

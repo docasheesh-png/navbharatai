@@ -12,7 +12,8 @@ describe('🎮 the seed lays the genre\'s kit down', () => {
     expect(gameKitPlan('Mere liye super Mario Bros game banao', 'vite-react')).toEqual([...BASE, 'generate_game_2d']);
   });
   it('other 2D games that move a body get it too: a runner, a 2D shooter, an arcade game', () => {
-    for (const p of ['make an endless runner game', 'space invaders shooting game banao', 'create a flappy bird game']) {
+    // An endless runner is a 3D lane runner since the owner's plan of 2026-12-04 (Q-3483); only one that SAYS 2D is flat.
+    for (const p of ['make a 2d endless runner game', 'space invaders shooting game banao', 'create a flappy bird game']) {
       expect(gameKitPlan(p, 'vite-react'), p).toContain('generate_game_2d');
     }
   });

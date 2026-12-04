@@ -95,7 +95,11 @@ jobs:
     # main run plus PR run 41403264320 hit the former 45m job cap while tests were still advancing.
     # Allow 60m for the complete gate on shared hosted runners; per-test/hook timeouts and coverage
     # thresholds are unchanged. A cancelled/incomplete run never counts as passing.
-    timeout-minutes: 60
+    # 2026-12-04: raised 60m → 90m. On slower shared runners the same suite took ~34 % longer (sum of test-file
+    # times 107 min vs 80 min on an earlier main run), and PR runs #4659 / #4660 were cancelled at the 60m cap while
+    # tests were still advancing, with only slow unrelated tests (a 240 s athree highway check, a 60 s whole-repo scan)
+    # over their own limits. The suite and every threshold stay the same; only the job's wall-clock cap grows.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
 

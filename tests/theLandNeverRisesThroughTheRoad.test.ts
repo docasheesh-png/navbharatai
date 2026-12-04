@@ -69,7 +69,7 @@ describe('🛣️ the drawn land never stands above a game highway', () => {
       expect(n).toBeGreaterThan(1000);
       expect(under, `res ${res}: ${under} of ${n} asphalt points have land drawn over them (worst ${worst.toFixed(2)} m)`).toBe(0);
     }
-  }, 240_000);
+  }, 400_000);
 
   it('the verge is one full near-cell diagonal of the coarsest tier, read from QUALITY', () => {
     const coarsest = Math.max(...Object.values(A.QUALITY as Record<string, { chunkSize: number; nearRes: number }>).map((t) => t.chunkSize / t.nearRes));

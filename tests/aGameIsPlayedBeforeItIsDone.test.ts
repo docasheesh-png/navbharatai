@@ -189,7 +189,8 @@ describe('it plays games only, and a finding is offered as a fix', () => {
   it('the shell command writes the module and runs it with the shared run line; the kill switch works', () => {
     const s = gamePlaytestScript('http://localhost:5173/');
     expect(s).toContain("cat > /tmp/nbai-playtest.mjs <<'NBAI_EOF'");
-    expect(s).toContain('"base":"http://localhost:5173/"');
+    // ⏱️ P2 (2026-12-05): the playtest opens the preview on its virtual clock (?nbPlaytest=1); AGENTV3_GAME_PLAYTEST_CLOCK=off keeps the plain address.
+    expect(s).toContain('"base":"http://localhost:5173/?nbPlaytest=1"');
     expect(gamePlaytestEnabled({ AGENTV3_GAME_PLAYTEST: 'off' } as NodeJS.ProcessEnv)).toBe(false);
     expect(gamePlaytestEnabled({} as NodeJS.ProcessEnv)).toBe(true);
   });

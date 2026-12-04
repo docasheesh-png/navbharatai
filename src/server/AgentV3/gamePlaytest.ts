@@ -303,7 +303,10 @@ export function ruleProbeMessage(probes: readonly RuleProbe[] | null | undefined
 
 export function gamePlaytestConfig(previewUrl: string, storageState: string | null = null, startLabels: readonly string[] = [], env: NodeJS.ProcessEnv = process.env): Record<string, unknown> {
   return {
-    base: String(previewUrl ?? '').trim(),
+    // ⏱️ P2 (game-maker plan, 2026-12-05): the playtest opens the game with ?nbPlaytest=1, so the kit's loop runs on its
+    // virtual clock — exactly one 1/60 s logic step per rendered frame instead of the real time, clamped at 0.25 s, which
+    // made a 1–4 fps software-rendered game crawl. =off keeps the plain address. A game without the kit ignores it.
+    base: playtestVirtualClockEnabled(env) ? withPlaytestClock(String(previewUrl ?? '').trim()) : String(previewUrl ?? '').trim(),
     // Game Engine Ultra Phase 2: a fixed Math.random seed so two playtests of the same game see the same
     // spawns and layouts. null when AGENTV3_GAME_PLAYTEST_SEED=off.
     seed: playtestSeed(env),
@@ -2193,6 +2196,22 @@ export function gameScopeVerdict(contract: GameScopeContract, files: Record<stri
 
 /** The fixed seed the playtest gives Math.random. `AGENTV3_GAME_PLAYTEST_SEED=off` → null (the game's own randomness). */
 export const PLAYTEST_SEED = 20261030;
+/** The playtest virtual clock (P2): on unless AGENTV3_GAME_PLAYTEST_CLOCK=off. */
+export function playtestVirtualClockEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return String(env.AGENTV3_GAME_PLAYTEST_CLOCK ?? '').trim().toLowerCase() !== 'off';
+}
+
+/** The preview address with ?nbPlaytest=1 added (kept if already there; a #fragment stays at the end). '' stays ''. PURE. */
+export function withPlaytestClock(url: string): string {
+  const u = String(url ?? '').trim();
+  if (!u) return u;
+  const hashAt = u.indexOf('#');
+  const head = hashAt >= 0 ? u.slice(0, hashAt) : u;
+  const hash = hashAt >= 0 ? u.slice(hashAt) : '';
+  if (/[?&]nbPlaytest=/.test(head)) return u;
+  return head + (head.includes('?') ? '&' : '?') + 'nbPlaytest=1' + hash;
+}
+
 export function playtestSeed(env: NodeJS.ProcessEnv = process.env): number | null {
   return String(env.AGENTV3_GAME_PLAYTEST_SEED ?? '').trim().toLowerCase() === 'off' ? null : PLAYTEST_SEED;
 }

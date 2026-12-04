@@ -458,7 +458,8 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "9e498d169587a3d0e92080e2ad0d8445b69e01a2f6aac5ae71f82d4bc74f0c85"
   ],
   "src/game/core/loop.ts": [
-    "1e560fe9eed32f2e1a010d27356ba7ff43b130e90efdeb954a9c3bbb5f167898"
+    "1e560fe9eed32f2e1a010d27356ba7ff43b130e90efdeb954a9c3bbb5f167898",
+    "b4179a1691841b3dd4026bad3559d14ea7e8ccecd6be6d3fd5993776a8ac0b7b"
   ],
   "src/game/core/loot.ts": [
     "7a35df2a856a61d0cf29bdcde17526747d3e747a7684c4ba0b8e48bd849af97b"

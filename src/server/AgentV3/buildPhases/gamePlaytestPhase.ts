@@ -16,7 +16,6 @@ import {
 } from '../gamePlaytest';
 import { asksForEnemies, asksForHeldItem, scopeMatch, type GameScopeContract } from '../gameIntent';
 import { gameGotWorse, gameMeasureFromIssues, gameUndoMessage, versionBeforeTurn } from '../gameRegression';
-import { GAME_GEOMETRY_CODE, gameGeometryProbeEnabled, geometryFindings, geometryFindingsMessage } from '../gameGeometryProbe';
 import { GENRE_BOT_CODE, genreBotMessage } from '../gamePlaytest';
 import { GAME_GEOMETRY_CODE, WORLD_GLITCH_DEFECT, gameGeometryProbeEnabled, gameWorldGlitchDefectEnabled, geometryFindings, geometryFindingsMessage, worldGlitches } from '../gameGeometryProbe';
 import { GAME_PLACEHOLDER_CODE, PLACEHOLDERS_CLEARED_MESSAGE, combinePlaceholderFindings, gamePlaceholderProbeEnabled, missingModelFindings, pagePlaceholderFindings, placeholderFindingsMessage, type PlaceholderFinding } from '../gamePlaceholderProbe';

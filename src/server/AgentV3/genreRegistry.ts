@@ -79,7 +79,7 @@ export const GENRE_REGISTRY: readonly GenreRegistryRow[] = [
   row({ family: 'quiz', starter: null, rulesKit: null, playtestAdapter: 'dom', defaultControls: ['tap'], assetSubjects: [], missing: '' }),
   row({ family: 'snake', starter: null, rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['direction'], assetSubjects: ['snake'], missing: 'a snake starter' }),
   row({ family: 'arcade', starter: null, rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['action'], assetSubjects: [], missing: 'flappy / breakout starters' }),
-  row({ family: 'platformer', starter: 'platformer-2d', rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['direction', 'jump'], assetSubjects: ['hero', 'platform'], missing: 'levels, patrol enemies, checkpoints, goal' }),
+  row({ family: 'platformer', starter: 'platformer-2d', rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['direction', 'jump'], assetSubjects: ['hero', 'platform'], missing: '' }),
   row({ family: 'simulator', starter: null, rulesKit: null, playtestAdapter: 'three-3d', defaultControls: ['accelerator', 'brake'], assetSubjects: ['bus', 'train', 'plane'], missing: 'driving / train / flight simulators; models (Q-3488)' }),
   row({ family: 'rhythm', starter: null, rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['lanes'], assetSubjects: ['note'], missing: 'audio-clock timing and charts (library beat-steps / drum-row exist, not wired)' }),
   row({ family: 'idle', starter: null, rulesKit: null, playtestAdapter: 'dom', defaultControls: ['tap', 'upgrade'], assetSubjects: ['shop'], missing: 'economy, offline progress, upgrade curve' }),

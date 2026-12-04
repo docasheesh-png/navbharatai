@@ -73,7 +73,6 @@ import { kitTypeContract, KIT_CONTRACT_BUDGET, KIT_CONTRACT_FILES } from '../lib
 import { namedNonSmartphone } from './deviceTarget';
 import { analyzeRequirementGaps } from '../lib/RequirementGapAnalyzer';
 import { gameLanguageForRequest, gameLanguageHandoff } from './gameLanguage';
-import { buildGenreSpec } from './genreRegistry';
 import { wantsSceneObjects, heroObjectContract, namesFlatGame } from '../lib/heroObjectSpec';
 import { world2dIntent } from './world2dIntent';
 import { ACTION_VISIBLE_RULE } from './actionVisibility';
@@ -384,8 +383,8 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
   // 2D kit. Only when the request's genre family is platformer and it is drawn flat.
   if (recipe === 'generate_game_2d' && typeof request === 'string' && request.trim()) {
     try {
-      const spec = buildGenreSpec(request);
-      if (spec.isGame && spec.family === 'platformer' && !spec.drawnIn3D) return { platformerStarter: true };
+      // buildGameContract (not genreRegistry's buildGenreSpec): genreRegistry imports this file, so importing it back would be a cycle.
+      if (turnIsGame(request) && buildGameContract(request).genre === 'platformer' && !gameKitWants3D(request)) return { platformerStarter: true };
     } catch { /* no reading: the 2D kit as before */ }
   }
   // 🎮 THE USER'S RULES, AS DATA (game factory, admin 2026-11-24): the runtime writes them to src/game/gameRules.ts and its

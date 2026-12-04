@@ -1416,10 +1416,12 @@ export function cricketLayout(o: { centre?: { x: number; z: number }; heading?: 
   const side = { x: along.z, z: -along.x };
   const at = (a: number, s: number) => ({ x: c.x + along.x * a + side.x * s, z: c.z + along.z * a + side.z * s });
   const half = PITCH_LENGTH / 2;
-  // −0.45 × side puts the default batter on his RIGHT of the stumps line. With the kit person (whose 'right' hand is on +X,
-  // i.e. his anatomical left when he faces +Z) that reads as a consistent LEFT-hander — an OPEN item (PROGRESS.md 2026-11-27):
-  // a true right-hander needs the kit person's handedness corrected first, which changes every game's held items.
-  const legSide = o.leftHanded ? 0.45 : -0.45;
+  // A right-hander's leg side is his LEFT as he faces the bowler (+0.45 × side): the bat hangs in front of him, on the stumps
+  // line, and his feet are behind it. The kit person holds the bat in his true right hand (humanoid.ts PERSON_RIGHT_X, since
+  // 2026-12-03), so this is a right-hander. It was −0.45 while that hand was on his anatomical left — a consistent
+  // left-hander — and the non-striker, placed opposite the batter, stood in the bowler's path; he now takes the far side
+  // from the bowler for either hand.
+  const legSide = o.leftHanded ? -0.45 : 0.45;
   const spot = (p: { x: number; z: number }, look: { x: number; z: number }): FieldSpot => ({ ...p, yaw: yawTo(p, look) });
   const strikerStumps = at(-half, 0), bowlerStumps = at(half, 0);
   const release = at(half - POPPING_CREASE + 0.2, 0.3);
@@ -1433,7 +1435,8 @@ export function cricketLayout(o: { centre?: { x: number; z: number }; heading?: 
     strikerStumps: spot(strikerStumps, bowlerStumps),
     bowlerStumps: spot(bowlerStumps, strikerStumps),
     batter: spot(batterAt, release),
-    nonStriker: spot(at(half - POPPING_CREASE + 0.3, -legSide * 2.2), strikerStumps),
+    // On the far side of the pitch from the bowler's delivery (release +0.3, run-up +0.6), whichever hand the striker uses.
+    nonStriker: spot(at(half - POPPING_CREASE + 0.3, -0.99), strikerStumps),
     bowler: { runUp: spot(at(half + 16, 0.6), strikerStumps), release: spot(release, strikerStumps) },
     keeper: spot(at(-half - 2.5, 0.2), bowlerStumps),
     umpire: spot(at(half + 1.6, -0.6), strikerStumps),

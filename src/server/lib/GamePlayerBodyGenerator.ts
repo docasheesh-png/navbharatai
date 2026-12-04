@@ -31,7 +31,7 @@ export const GAME_PLAYER_BODY = String.raw`// WHO THE PLAYER IS — and how it i
 import * as THREE from 'three';
 import type { GameContext } from '../Game';
 import type { HumanoidAction, HumanoidOptions } from '../three/humanoid';
-import { gripFor, gripFrame, holdPose, reachWith } from '../three/humanoid';
+import { gripFor, gripFrame, holdPose, reachWith, PERSON_RIGHT_X } from '../three/humanoid';
 import { events } from '../core/events';
 
 export type PlayerMove = 'idle' | 'walk' | 'run' | 'jump' | 'land' | 'swim' | 'dive' | 'punch' | 'kick' | 'block' | 'hit' | 'die' | 'fire' | 'swing' | 'throw' | 'use' | 'slide';
@@ -284,8 +284,8 @@ export function findBonesByShape(root: THREE.Object3D, frame: THREE.Object3D = r
       const ch = chainFrom(b);
       const end = at(ch[ch.length - 1]);
       const side = end.x - base.x, drop = base.y - end.y;
-      if (Math.abs(side) > 0.12 * tall && ch.length >= 3 && Math.abs(side) > drop * 0.25) offer(side < 0 ? 'rightArm' : 'leftArm', skipShort(ch), Math.abs(side));
-      else if (drop > 0.3 * tall && ch.length >= 2 && Math.abs(side) < drop) offer(Math.sign(end.x - base.x) < 0 || (end.x === base.x && at(b).x < base.x) ? 'rightLeg' : 'leftLeg', skipShort(ch), drop);
+      if (Math.abs(side) > 0.12 * tall && ch.length >= 3 && Math.abs(side) > drop * 0.25) offer(Math.sign(side) === PERSON_RIGHT_X ? 'rightArm' : 'leftArm', skipShort(ch), Math.abs(side));
+      else if (drop > 0.3 * tall && ch.length >= 2 && Math.abs(side) < drop) offer(Math.sign(end.x - base.x) === PERSON_RIGHT_X || (end.x === base.x && Math.sign(at(b).x - base.x) === PERSON_RIGHT_X) ? 'rightLeg' : 'leftLeg', skipShort(ch), drop);
     }
   }
   const out: Partial<Record<BoneRole, THREE.Object3D>> = {};
@@ -610,7 +610,7 @@ export function createPlayerCharacter(holder: THREE.Object3D, choice: PlayerChoi
         if (side === 'right') heldRight = frame;
         return true;
       }
-      frame.position.set((side === 'left' ? 1 : -1) * 0.22 * tallness, 0.5 * tallness, 0.2 * tallness);
+      frame.position.set((side === 'left' ? -PERSON_RIGHT_X : PERSON_RIGHT_X) * 0.22 * tallness, 0.5 * tallness, 0.2 * tallness);
       wrapper.add(frame);
       if (!told.has('hold-' + side)) { told.add('hold-' + side); say('player-hold-' + side, 'Your character has no ' + side + ' hand bone, so the item is held at its side.'); }
       return true;
@@ -654,7 +654,7 @@ export function createPlayerCharacter(holder: THREE.Object3D, choice: PlayerChoi
             };
             swing('rightUpLeg', g.legs * s, 0); swing('leftUpLeg', -g.legs * s, 0);
             swing('rightLeg', g.legs * s - Math.max(0, -s) * g.legs * 0.8, 0); swing('leftLeg', -g.legs * s - Math.max(0, s) * g.legs * 0.8, 0);
-            swing('rightUpperArm', -g.arms * s, -0.15); swing('leftUpperArm', g.arms * s, 0.15);
+            swing('rightUpperArm', -g.arms * s, PERSON_RIGHT_X * 0.15); swing('leftUpperArm', g.arms * s, -PERSON_RIGHT_X * 0.15);   // a little out from the body
           } else if (body) {
             // No legs to swing: the body bobs with each step and rocks a little, side to side.
             body.pivot.position.y += Math.abs(s) * 0.035 * tallness;
@@ -808,7 +808,7 @@ export function holdInHand(
   }
   // No hand bone: at the character's side, in its own frame, and false says so.
   frame.scale.setScalar(1 / k);
-  frame.position.set((side === 'left' ? 1 : -1) * 0.22 * tall, 0.5 * tall, 0.2 * tall).divideScalar(k);
+  frame.position.set((side === 'left' ? -PERSON_RIGHT_X : PERSON_RIGHT_X) * 0.22 * tall, 0.5 * tall, 0.2 * tall).divideScalar(k);
   character.add(frame);
   return false;
 }

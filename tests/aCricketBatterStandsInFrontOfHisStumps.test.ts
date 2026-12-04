@@ -40,11 +40,28 @@ describe('🏏 cricketLayout — the field a fan recognises', () => {
   }
   it('a right-hander stands on his leg side (his left as he faces the bowler), a left-hander on the other', () => {
     const r = K.cricketLayout({}), l = K.cricketLayout({ leftHanded: true });
-    // heading 0: the bowler is towards +Z. In three.js (Y up) someone facing +Z has his RIGHT on −X (right = forward × up).
-    // These two lines pin today's placement (x < 0 for the default batter = his right of the stumps), which with the kit
-    // person's mirrored hands reads as a left-hander — an OPEN item, see the cricketLayout comment.
-    expect(r.batter.x).toBeLessThan(0);
-    expect(l.batter.x).toBeGreaterThan(0);
+    // heading 0: the bowler is towards +Z. In three.js (Y up) someone facing +Z has his RIGHT on −X (right = forward × up),
+    // so his LEFT — a right-hander's leg side — is +X. (Until 2026-12-03 this pinned x < 0: the kit person's bat hand was on
+    // his anatomical left, so the default batter was a consistent left-hander.)
+    expect(r.batter.x).toBeGreaterThan(0);
+    expect(l.batter.x).toBeLessThan(0);
+    // The non-striker waits on the other side of the pitch from the bowler's delivery, never in his path.
+    for (const f of [r, l]) expect(Math.sign(f.nonStriker.x - f.bowlerStumps.x)).not.toBe(Math.sign(f.bowler.release.x - f.bowlerStumps.x));
+  });
+  it('🔴 the REAL kit batter, at the layout\'s spot facing the bowler, holds the bat in his right hand — on the stumps line side of his body', () => {
+    for (const heading of [0, Math.PI / 2, -2.1]) {
+      const f = K.cricketLayout({ heading });
+      const h = H.createHumanoid({ height: 1.75 });
+      const bat = new THREE.Group(); bat.add(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.86, 0.04)));
+      h.hold(bat, 'cricket bat');
+      h.root.position.set(f.batter.x, 0, f.batter.z); h.root.rotation.y = f.batter.yaw;
+      h.update(1 / 60, 0, true); h.root.updateMatrixWorld(true);
+      const hand = h.joints.rightHand.getWorldPosition(new THREE.Vector3());
+      // Across the pitch, measured along the layout's TRUE right: the stumps line is at 0, a right-hander's body on his left.
+      const across = (p: { x: number; z: number }) => (p.x - f.strikerStumps.x) * f.right.x + (p.z - f.strikerStumps.z) * f.right.z;
+      expect(across(f.batter), `heading ${heading}: the batter on his leg side`).toBeLessThan(0);
+      expect(across(hand), `heading ${heading}: the bat hand toward the stumps line`).toBeGreaterThan(across(f.batter) + 0.1);
+    }
   });
 });
 
@@ -83,14 +100,16 @@ describe('🏏 the batter plays the shot', () => {
     h.update(1 / 60, 0, true); twin.update(1 / 60, 0, true);
     h.act('bat');
     let minChest = 0, maxChest = 0, maxArmForward = 0;
+    // How far the RIGHT shoulder is ahead of the twin's (the body faces +Z): back in the lift, through in the drive.
+    const ahead = () => { h.root.updateMatrixWorld(true); twin.root.updateMatrixWorld(true); return h.joints.rightShoulder.getWorldPosition(new THREE.Vector3()).z - twin.joints.rightShoulder.getWorldPosition(new THREE.Vector3()).z; };
     for (let i = 0; i < Math.ceil(H.ACTION_SECONDS.bat * 60); i++) {
       h.update(1 / 60, 0, true); twin.update(1 / 60, 0, true);
-      const dc = h.joints.chest.rotation.y - twin.joints.chest.rotation.y;
+      const dc = ahead();
       minChest = Math.min(minChest, dc); maxChest = Math.max(maxChest, dc);
       maxArmForward = Math.max(maxArmForward, -(h.joints.rightShoulder?.rotation.x ?? h.joints.shoulderR?.rotation.x ?? 0));
     }
-    expect(maxChest, 'the back-lift turns the shoulders away').toBeGreaterThan(0.2);
-    expect(minChest, 'the drive turns them through the shot').toBeLessThan(-0.2);
+    expect(minChest, 'the back-lift takes the right shoulder back').toBeLessThan(-0.03);
+    expect(maxChest, 'the drive brings it through the shot').toBeGreaterThan(0.03);
     expect(maxArmForward, 'the arms lift and drive the bat through').toBeGreaterThan(0.5);
     expect(h.acting()).toBeNull();
   });

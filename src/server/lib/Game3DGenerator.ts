@@ -2514,6 +2514,16 @@ export interface Humanoid {
   dispose: () => void;
 }
 
+/**
+ * 🫱 THE PERSON'S RIGHT, ONE NUMBER (2026-12-03). A kit body faces +Z with +Y up, so its RIGHT is −X: right = forward × up,
+ * and a camera behind it sees −X on the screen's right. The kit person used to build its 'right' arm on +X — its anatomical
+ * LEFT — so every batsman, gunner and swordsman read as left-handed. Every lateral number in createHumanoid (which arm and
+ * leg sit where, the twist of a punch, the rifle's carry, the fall) is written as PERSON_RIGHT_X × the amount toward the
+ * right; a body or pose that picks a side reads it from here, never from a bare ±1. The move library (GameActionsGenerator,
+ * "-X its right") and a model character's bones (playerBody.ts) use the same frame.
+ */
+export const PERSON_RIGHT_X = -1;
+
 /** The one-shot action poses a humanoid can play (see Humanoid.act). */
 export type HumanoidAction = 'punch' | 'swing' | 'fire' | 'kick' | 'throw' | 'jump' | 'land' | 'hit' | 'use' | 'bat' | 'dive' | 'dive-left';
 
@@ -2977,8 +2987,10 @@ export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
     return { hip, knee };
   };
 
-  const left = arm(-1), right = arm(1);
-  const leftLeg = leg(-1), rightLeg = leg(1);
+  // The person's right arm and leg on the person's right (PERSON_RIGHT_X: −X for a body facing +Z), never on a bare +1.
+  const RIGHT = PERSON_RIGHT_X;
+  const left = arm(-RIGHT), right = arm(RIGHT);
+  const leftLeg = leg(-RIGHT), rightLeg = leg(RIGHT);
 
   let phase = 0;
   let aiming = false;
@@ -3015,15 +3027,15 @@ export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
       case 'punch':
         mix(RS, 'x', -1.5, strike); mix(RE, 'x', -0.05, strike);
         mix(LS, 'x', -0.7, strike); mix(LE, 'x', -1.7, strike);
-        chest.rotation.y += -0.45 * strike; spine.rotation.x += 0.08 * strike;
+        chest.rotation.y += RIGHT * -0.45 * strike; spine.rotation.x += 0.08 * strike;   // the punching shoulder comes forward
         break;
       case 'swing': {
         // Wind up overhead for the first 35%, then sweep down and across the body.
         const wind = u < 0.35 ? u / 0.35 : 0;
         const sweep = u < 0.35 ? 0 : 1 - (u - 0.35) / 0.65;
         mix(RS, 'x', -2.7, wind * k); mix(RE, 'x', -1.0, wind * k);
-        mix(RS, 'x', -0.9, sweep * k); mix(RS, 'z', 0.65, sweep * k); mix(RE, 'x', -0.15, sweep * k);
-        chest.rotation.y += (0.4 * wind - 0.55 * sweep) * k;
+        mix(RS, 'x', -0.9, sweep * k); mix(RS, 'z', RIGHT * 0.65, sweep * k); mix(RE, 'x', -0.15, sweep * k);
+        chest.rotation.y += RIGHT * (0.4 * wind - 0.55 * sweep) * k;
         break;
       }
       case 'bat': {
@@ -3032,11 +3044,12 @@ export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
         // the body, not the sword's overhead chop — and the shoulders turn into the follow-through.
         const lift = u < 0.35 ? u / 0.35 : 0;
         const drive = u < 0.35 ? 0 : 1 - (u - 0.35) / 0.65;
-        mix(RS, 'x', -1.75, lift * k); mix(RE, 'x', -1.25, lift * k); mix(RS, 'z', 0.35, lift * k);
-        mix(LS, 'x', -1.45, lift * k); mix(LE, 'x', -1.35, lift * k); mix(LS, 'z', 0.55, lift * k);
-        mix(RS, 'x', -1.2, drive * k); mix(RE, 'x', -0.2, drive * k); mix(RS, 'z', -0.25, drive * k);
-        mix(LS, 'x', -1.35, drive * k); mix(LE, 'x', -0.15, drive * k); mix(LS, 'z', 0.15, drive * k);
-        chest.rotation.y += (0.55 * lift - 0.85 * drive) * k; spine.rotation.x += (0.06 * lift + 0.16 * drive) * k;
+        mix(RS, 'x', -1.75, lift * k); mix(RE, 'x', -1.25, lift * k); mix(RS, 'z', RIGHT * 0.35, lift * k);
+        mix(LS, 'x', -1.45, lift * k); mix(LE, 'x', -1.35, lift * k); mix(LS, 'z', RIGHT * 0.55, lift * k);
+        mix(RS, 'x', -1.2, drive * k); mix(RE, 'x', -0.2, drive * k); mix(RS, 'z', RIGHT * -0.25, drive * k);
+        mix(LS, 'x', -1.35, drive * k); mix(LE, 'x', -0.15, drive * k); mix(LS, 'z', RIGHT * 0.15, drive * k);
+        // The back-lift takes the right shoulder back, the drive brings it through.
+        chest.rotation.y += RIGHT * (0.55 * lift - 0.85 * drive) * k; spine.rotation.x += (0.06 * lift + 0.16 * drive) * k;
         break;
       }
       case 'fire': {
@@ -3049,7 +3062,7 @@ export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
       }
       case 'kick':
         mix(rightLeg.hip.rotation, 'x', -1.45, strike); mix(rightLeg.knee.rotation, 'x', 0.15, strike);
-        mix(leftLeg.knee.rotation, 'x', 0.25, strike); mix(LS, 'z', -0.6, strike); mix(RS, 'z', 0.4, strike);
+        mix(leftLeg.knee.rotation, 'x', 0.25, strike); mix(LS, 'z', RIGHT * -0.6, strike); mix(RS, 'z', RIGHT * 0.4, strike);
         spine.rotation.x += -0.16 * strike;
         break;
       case 'throw': {
@@ -3057,7 +3070,7 @@ export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
         const forward = u < 0.4 ? 0 : 1 - (u - 0.4) / 0.6;
         mix(RS, 'x', 1.0, back * k); mix(RE, 'x', -1.4, back * k);
         mix(RS, 'x', -1.9, forward * k); mix(RE, 'x', -0.1, forward * k);
-        chest.rotation.y += (0.35 * back - 0.45 * forward) * k; spine.rotation.x += 0.12 * forward * k;
+        chest.rotation.y += RIGHT * (0.35 * back - 0.45 * forward) * k; spine.rotation.x += 0.12 * forward * k;
         break;
       }
       case 'jump':
@@ -3074,14 +3087,14 @@ export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
         break;
       case 'hit':
         spine.rotation.x += -0.35 * pulse; neck.rotation.x = -0.3 * pulse;
-        mix(LS, 'z', -0.55, pulse); mix(RS, 'z', 0.55, pulse); mix(LS, 'x', -0.4, pulse); mix(RS, 'x', -0.4, pulse);
+        mix(LS, 'z', RIGHT * -0.55, pulse); mix(RS, 'z', RIGHT * 0.55, pulse); mix(LS, 'x', -0.4, pulse); mix(RS, 'x', -0.4, pulse);
         break;
       case 'dive':
       case 'dive-left': {
         // A keeper's dive: the body lays out sideways toward the ball, both arms reach past the head, then he gets up.
-        const side = action.name === 'dive' ? 1 : -1;            // rotation.z > 0 tips a +Z-facing body to its right (−X)
+        const side = action.name === 'dive' ? 1 : -1;            // 'dive' is to his own right, 'dive-left' to his left
         const out = (u < 0.3 ? u / 0.3 : u < 0.7 ? 1 : 1 - (u - 0.7) / 0.3) * k;
-        hips.rotation.z = side * 1.2 * out;
+        hips.rotation.z = -RIGHT * side * 1.2 * out;               // rotation.z > 0 tips the body toward −X
         hips.position.y -= 0.35 * H * out;
         mix(RS, 'x', -2.9, out); mix(LS, 'x', -2.9, out); mix(RE, 'x', -0.05, out); mix(LE, 'x', -0.05, out);
         mix(leftLeg.knee.rotation, 'x', 0.2, out); mix(rightLeg.knee.rotation, 'x', 0.2, out);
@@ -3106,7 +3119,7 @@ export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
       hips.position.y = legH - (legH - 0.12 * H) * e;     // down to the ground
       leftLeg.knee.rotation.x = 0.9 * e; rightLeg.knee.rotation.x = 0.6 * e;
       leftLeg.hip.rotation.x = 0.3 * e; rightLeg.hip.rotation.x = 0.1 * e;
-      left.shoulder.rotation.z = -1.2 * e; right.shoulder.rotation.z = 1.2 * e;
+      left.shoulder.rotation.z = RIGHT * -1.2 * e; right.shoulder.rotation.z = RIGHT * 1.2 * e;   // flung out to each side
       left.shoulder.rotation.x = 0; right.shoulder.rotation.x = 0;
       neck.rotation.x = -down.dir * 0.3 * e;
       action = null;
@@ -3146,7 +3159,7 @@ export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
         // Gun arm straight out in front, the other hand supporting it; the torso stops twisting.
         right.shoulder.rotation.x = -Math.PI / 2; right.elbow.rotation.x = 0;
         left.shoulder.rotation.x = -Math.PI / 2 + 0.15; left.elbow.rotation.x = -0.35;
-        left.shoulder.rotation.z = -0.45;
+        left.shoulder.rotation.z = RIGHT * -0.45;
       } else {
         left.shoulder.rotation.z = 0;
       }
@@ -3156,16 +3169,16 @@ export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
       if (heldStyle === 'rifle') {
         // The gun hand close to the body (at the hip at the low ready, at the chest when aiming); the wrist, not the arm,
         // points the rifle (below), so the support hand can reach its fore-grip.
-        if (aiming) { right.shoulder.rotation.set(-1.0, -0.35, 0.35); right.elbow.rotation.set(-1.55, 0, 0); }
-        else { right.shoulder.rotation.set(-0.3 + s * swing * 0.05, 0, 0.12); right.elbow.rotation.set(-1.2, 0, 0); }
-        left.shoulder.rotation.set(-0.6, 0, -0.2); left.elbow.rotation.set(-1.2, 0, 0);
+        if (aiming) { right.shoulder.rotation.set(-1.0, RIGHT * -0.35, RIGHT * 0.35); right.elbow.rotation.set(-1.55, 0, 0); }
+        else { right.shoulder.rotation.set(-0.3 + s * swing * 0.05, 0, RIGHT * 0.12); right.elbow.rotation.set(-1.2, 0, 0); }
+        left.shoulder.rotation.set(-0.6, 0, RIGHT * -0.2); left.elbow.rotation.set(-1.2, 0, 0);
       } else if (!aiming && heldStyle === 'pistol') {
         right.shoulder.rotation.x = s * swing * 0.3; right.elbow.rotation.x = -0.45;
       } else if (!aiming && (heldStyle === 'twoHand' || heldStyle === 'handle')) {
         right.shoulder.rotation.x = s * swing * 0.4; right.elbow.rotation.x = -0.3;
       }
-      chest.rotation.y = aiming ? 0 : -s * swing * 0.18;
-      hips.rotation.y = s * swing * 0.1;
+      chest.rotation.y = aiming ? 0 : RIGHT * -s * swing * 0.18;
+      hips.rotation.y = RIGHT * s * swing * 0.1;
       hips.position.y = legH + (moving ? Math.abs(Math.sin(phase * 2)) * 0.02 * (1 + speed * 0.1) : Math.sin(phase) * 0.006);
       spine.rotation.x = moving ? Math.min(0.02 + speed * 0.012, 0.16) : 0.01;
     }
@@ -3181,9 +3194,9 @@ export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
       // The gun hand where people keep it (at the right hip at the low ready, at the chest under the cheek when aiming), and
       // the wrist points the rifle: straight ahead when aiming, across the body and a little down at the low ready.
       root.updateWorldMatrix(true, true);
-      const hand = aiming ? new THREE.Vector3(0.085 * H, 0.83 * H, 0.17 * H) : new THREE.Vector3(0.1 * H, 0.56 * H, 0.17 * H);
-      reachWith(right.shoulder, right.elbow, right.grip, root.localToWorld(hand), root.localToWorld(new THREE.Vector3(0.3, 0.6 * H, -0.3)));
-      const F = aiming ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(-0.55, -0.12, 0.83).normalize();
+      const hand = aiming ? new THREE.Vector3(RIGHT * 0.085 * H, 0.83 * H, 0.17 * H) : new THREE.Vector3(RIGHT * 0.1 * H, 0.56 * H, 0.17 * H);
+      reachWith(right.shoulder, right.elbow, right.grip, root.localToWorld(hand), root.localToWorld(new THREE.Vector3(RIGHT * 0.3, 0.6 * H, -0.3)));
+      const F = aiming ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(RIGHT * -0.55, -0.12, 0.83).normalize();   // across the body, toward the left
       const U = new THREE.Vector3(0, 1, 0).sub(F.clone().multiplyScalar(F.y)).normalize();
       const want = root.getWorldQuaternion(new THREE.Quaternion()).multiply(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(U, F), U, F)));
       held.quaternion.copy(right.grip.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(want));
@@ -3191,7 +3204,7 @@ export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
     }
     if (sup && !action && !down && (heldStyle === 'rifle' || aiming)) {
       root.updateWorldMatrix(true, true);
-      reachWith(left.shoulder, left.elbow, left.grip, sup.getWorldPosition(new THREE.Vector3()), root.localToWorld(new THREE.Vector3(-0.3, 0.6, -0.4)));
+      reachWith(left.shoulder, left.elbow, left.grip, sup.getWorldPosition(new THREE.Vector3()), root.localToWorld(new THREE.Vector3(RIGHT * -0.3, 0.6, -0.4)));
     }
   };
 

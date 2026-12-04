@@ -7227,3 +7227,7 @@ The admin picked a car from the game library. It showed in the preview, but once
   `unavailable_<reason>`, `reservation_failed`, `route_review_expired`, `request_exceeds_reviewed_context`, `aborted`, … ; anything not
   ours is `unknown` and left out. A census test fails when the production adapter gains a guard without a cause.
 - Open until the next report: why glm-5.3's dispatch failed twice. The cause code on the next report names that fix.
+
+### 2026-12-04 — Q-3756 closed: #4652 merged
+- The game-highway verge (`ROAD_VERGE`, `tests/theLandNeverRisesThroughTheRoad.test.ts`) is on `main`. Watch the next phone build for any
+  land sliver over a highway near the player. Its sibling in the map's own road network stays open as Q-3768.

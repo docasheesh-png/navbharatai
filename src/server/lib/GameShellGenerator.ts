@@ -643,6 +643,59 @@ export class Game {
         if (w.__nbKit === hook) delete w.__nbKit;
       });
     }
+    // 🎮 READ-ONLY GAME STATE FOR THE GENRE PLAYTEST (game-maker plan P2, E3 item 4). window.__nbGame.state() is a plain
+    // snapshot of COPIES of numbers, so a genre bot can tell whether the player moved, an enemy lost health or died, a lap
+    // was counted. Nothing here changes the game. Characters (kind, hostile, alive, position, health) come from
+    // systems/entities.ts's own read-only list, window.__nbEntities. What the shell cannot know (a racing lap, a
+    // tower-defence wave, a ball the game's own code moves) is null until a starter reports it through
+    // window.__nbGame.report({ lap, wave, ball }).
+    type NbVec = { x: number; y: number; z: number };
+    const extra: { lap: number | null; wave: number | null; ball: NbVec | null } = { lap: null, wave: null, ball: null };
+    const xyz = (q: { x?: unknown; y?: unknown; z?: unknown } | null | undefined): NbVec | null =>
+      q && typeof q.x === 'number' && typeof q.y === 'number' && typeof q.z === 'number' && Number.isFinite(q.x) && Number.isFinite(q.y) && Number.isFinite(q.z)
+        ? { x: q.x, y: q.y, z: q.z } : null;
+    const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+    const gameHook = {
+      state: () => {
+        const actors: Array<{ kind: string; hostile: boolean; alive: boolean; position: NbVec | null; health: number | null; maxHealth: number | null }> = [];
+        try {
+          const read = (window as unknown as { __nbEntities?: () => { list?: unknown[] } }).__nbEntities;
+          const list = typeof read === 'function' ? read()?.list : null;
+          if (Array.isArray(list)) {
+            for (const row of list.slice(0, 200)) {
+              if (!Array.isArray(row)) continue;
+              actors.push({
+                kind: typeof row[0] === 'string' ? row[0] : 'unknown', hostile: row[1] === 1, alive: row[2] === 1,
+                position: xyz({ x: row[3], y: row[4], z: row[5] }), health: num(row[7]), maxHealth: num(row[8]),
+              });
+            }
+          }
+        } catch { /* no characters listed: an older entities.ts or a game without characters */ }
+        const seated = this.seated;
+        return {
+          status: state.status, score: state.score, level: state.level, health: state.health, lives: state.lives,
+          player: xyz(this.player?.object?.position),
+          vehicle: seated ? xyz(seated.position) : null,
+          actors,
+          enemies: actors.filter((a) => a.hostile && a.alive).length,
+          lap: extra.lap, wave: extra.wave, ball: extra.ball ? { ...extra.ball } : null,
+        };
+      },
+      /** A starter reports what only it knows (lap, wave, ball position {x,y,z}). Copies finite numbers; ignores the rest. */
+      report: (r: { lap?: unknown; wave?: unknown; ball?: unknown } | null | undefined) => {
+        if (!r || typeof r !== 'object') return;
+        if ('lap' in r) extra.lap = num(r.lap);
+        if ('wave' in r) extra.wave = num(r.wave);
+        if ('ball' in r) extra.ball = xyz(r.ball as NbVec | null);
+      },
+    };
+    if (typeof window !== 'undefined') {
+      (window as unknown as { __nbGame?: typeof gameHook }).__nbGame = gameHook;
+      this.disposers.push(() => {
+        const w = window as unknown as { __nbGame?: typeof gameHook };
+        if (w.__nbGame === gameHook) delete w.__nbGame;
+      });
+    }
     // ⚙️ THE PLAYER'S SETTINGS, APPLIED — now and on every change from the pause menu.
     this.applySettings(settings.get());
     this.disposers.push(settings.subscribe((s) => this.applySettings(s)));

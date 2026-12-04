@@ -52,6 +52,7 @@ const FIX_HINT: Readonly<Record<GameDefectCode, string>> = {
   GAME_DEFECT_RESTART_BROKEN: 'After the round ends there is no working Play again — keep the kit\'s game-over screen (its Play again calls game.restart()), or give your own end screen a real <button> that resets the round and sets status back to playing.',
   GAME_DEFECT_TOUCH_SCROLLS: 'A touch handler calls preventDefault on a passive listener, so the browser ignores it and the page can scroll or zoom under the player\'s thumb — register it with addEventListener(type, fn, { passive: false }) (React\'s onTouch* props are passive), or give the game area the CSS touch-action: none.',
   GAME_DEFECT_TOO_HEAVY: 'A frame asks more of the GPU than a budget phone draws smoothly — merge static scenery into fewer meshes, use InstancedMesh for repeated objects (trees, crates, coins), use detail: \'lite\' kit objects for anything far away, keep lights to the kit\'s rig, and reuse geometries and materials instead of creating them per object. Keep how the game looks and plays.',
+  GAME_DEFECT_WORLD_GLITCH: 'The drawn world has a measured glitch (its words are in "measured"): ground missing or off the game\'s heightAt, a step where two places join, a sports ground off its land, or the player spawned under the ground. Make ground changes (levelGround, setLand, addRoad) before the world\'s first update, join places with joinTo in WORLD.regions, make a sports ground a venue region, and spawn on map.world.heightAt(x, z). Never remove the kit\'s own ground, places or highways.',
   GAME_DEFECT_SILENT: 'The game\'s code plays sound but a whole playthrough played none — play effects from real events (bindGameFeedback / audio.play on a jump, a hit, a pickup) after the first tap, and check the player\'s settings are not muting them.',
 };
 
@@ -162,5 +163,9 @@ export function gameIncompleteReason(defects: readonly GameDefect[], scopeMissin
   // Kadam 2: what THIS request asked for, proved by playing — enemies alive near the hero, an item really in the hand.
   const unmet = defects.filter((d) => d.code === 'GAME_DEFECT_ASK_NOT_MET').map((d) => d.evidence).filter(Boolean);
   if (unmet.length) parts.push(`what you asked for is not in the game yet — ${unmet.join(' · ').slice(0, 300)}`);
+  // Game-maker plan P2 item 6: a measured world glitch. The game plays, so it is kept OUT of HARD_DEFECTS (that set means
+  // unplayable and feeds the "Go back" offer), but the world does not look real, so the build is not reported finished.
+  const glitch = defects.filter((d) => d.code === 'GAME_DEFECT_WORLD_GLITCH').map((d) => d.evidence).filter(Boolean);
+  if (glitch.length) parts.push(`the game's world has a visible glitch — ${glitch.join(' · ').slice(0, 300)}`);
   return parts.length ? parts.join('; ') : null;
 }

@@ -16,7 +16,7 @@ import {
 } from '../gamePlaytest';
 import { asksForEnemies, asksForHeldItem, scopeMatch, type GameScopeContract } from '../gameIntent';
 import { gameGotWorse, gameMeasureFromIssues, gameUndoMessage, versionBeforeTurn } from '../gameRegression';
-import { GAME_GEOMETRY_CODE, gameGeometryProbeEnabled, geometryFindings, geometryFindingsMessage } from '../gameGeometryProbe';
+import { GAME_GEOMETRY_CODE, WORLD_GLITCH_DEFECT, gameGeometryProbeEnabled, gameWorldGlitchDefectEnabled, geometryFindings, geometryFindingsMessage, worldGlitches } from '../gameGeometryProbe';
 import { GAME_PLACEHOLDER_CODE, PLACEHOLDERS_CLEARED_MESSAGE, combinePlaceholderFindings, gamePlaceholderProbeEnabled, missingModelFindings, pagePlaceholderFindings, placeholderFindingsMessage, type PlaceholderFinding } from '../gamePlaceholderProbe';
 import {
   PLACEHOLDER_REPAIR_TOKEN_CAP, placeholderRepairEligible, placeholderRepairEnabled, placeholderRepairMs, placeholderRepairRecord, runPlaceholderRepair,
@@ -144,6 +144,9 @@ async function playIt(p: GamePlaytestPorts): Promise<GamePlaytestResult> {
       if (gameGeometryProbeEnabled()) {
         const geometryMsg = geometryFindingsMessage(geometryFindings(playRun.geometry, playRun.models, playRun.heap));
         if (geometryMsg) p.record({ phase: 'preview', severity: 'info', code: GAME_GEOMETRY_CODE, message: geometryMsg, autoResolved: true });
+        // 🧱 P2 item 6: the glitches with a measured threshold become a defect the completion gate reads (worldGlitches).
+        const glitches = gameWorldGlitchDefectEnabled() ? worldGlitches(playRun.geometry) : [];
+        if (glitches.length) out.played.defects.push({ code: WORLD_GLITCH_DEFECT, evidence: glitches.join('; ') });
       }
       // 🧸 The placeholder look (gamePlaceholderProbe.ts): a stand-in where the real thing should be — a model that is not
       // there, a texture that failed, a frozen character, a player under water, a blank map, controls nobody can see. One

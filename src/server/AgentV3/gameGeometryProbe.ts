@@ -6,9 +6,10 @@
  * (window.__nbWorld.geometry in openWorld.ts) and the kit's Game what models are still loading (window.__nbKit.models).
  *
  * This file turns that answer into findings and a repair note FOR THE BUILDER ONLY. It is advisory: it never changes the
- * score, never gates a release, never starts a repair or a paid call, and never reaches the user (its diag code is on the
+ * score, never gates a release by itself, never starts a repair or a paid call, and never reaches the user (its diag code is on the
  * never-suggest list). Every number from the page is clamped and every name stripped to letters, digits and a few marks,
  * because the page runs the game's code. Kill switch: AGENTV3_GAME_GEOMETRY_PROBE=off. PURE except the env read.
+ * The one exception (game-maker plan P2 item 6): worldGlitches below, in plain words, becomes a defect the completion gate reads.
  */
 
 export const GAME_GEOMETRY_CODE = 'GAME_GEOMETRY_FINDINGS';
@@ -103,6 +104,41 @@ export function geometryFindings(geometry: GeometryRead | null | undefined, mode
   }
   if (stuck > 0) out.push(`${stuck} model${stuck === 1 ? '' : 's'} never got past 0% loading after a round of play. Check the model's path exists under public/models and that it is loaded once, through the kit's loader.`);
   return out.slice(0, 6);
+}
+
+/**
+ * 🧱 GAME-MAKER PLAN P2 ITEM 6: THE WORLD GLITCHES WITH A MEASURED THRESHOLD ARE A DEFECT, NOT ONLY A NOTE.
+ * Only what is measured on the drawn world and cannot be on purpose: the ground not a number, the drawn ground off the
+ * game's own heightAt, a step where two joined places meet, a venue pad off its land, the player started under the
+ * ground. NOT here (they stay advisory): a kit container that moved (the kit's fault — the game cannot fix it), flat slabs
+ * and down-facing roads (water or a ceiling can be on purpose), a player above the ground (a plane, a jump), ground waiting
+ * to be redrawn, memory and models. Nothing read = nothing said, so "could not look" is never "broken".
+ * Kill switch: AGENTV3_GAME_WORLD_GLITCH_DEFECT=off (the findings then stay an advisory line only). PURE except the env read.
+ */
+export const WORLD_GLITCH_DEFECT = 'GAME_DEFECT_WORLD_GLITCH' as const;
+
+export function gameWorldGlitchDefectEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return String(env.AGENTV3_GAME_WORLD_GLITCH_DEFECT ?? '').trim().toLowerCase() !== 'off';
+}
+
+/** The measured world glitches in plain words for the user (empty when none, or nothing was read). At most 4. PURE. */
+export function worldGlitches(geometry: GeometryRead | null | undefined): string[] {
+  const g = geometry && typeof geometry === 'object' ? geometry : null;
+  if (!g) return [];
+  const out: string[] = [];
+  const notNumber = num(g.terrain?.notNumber, 0, 1e6) ?? 0;
+  if (notNumber > 0) out.push(`the ground is missing at ${notNumber} measured point${notNumber === 1 ? '' : 's'} of the map`);
+  const moved = num(g.moved?.worst, 0, 1e5) ?? 0;
+  const off = num(g.terrain?.off, 0, 1e6) ?? 0, worst = num(g.terrain?.worst, 0, 1e5) ?? 0;
+  // Same rule as the finding: a moved kit part explains the offset, so it is not counted against the game.
+  if (!(moved > 0.5) && off > 0 && worst > 0.5) out.push(`the drawn ground is up to ${worst.toFixed(1)} m off where the game stands things`);
+  const seamSamples = num(g.seams?.samples, 0, 1e6) ?? 0, seamWorst = num(g.seams?.worst, 0, 1e5) ?? 0;
+  if (seamSamples > 0 && seamWorst > SEAM_STEP_M) out.push(`two joined places meet with a ${seamWorst.toFixed(1)} m step in the ground`);
+  const venue = (Array.isArray(g.venues) ? g.venues : []).map((v) => ({ n: name(v?.name), off: num(v?.off, 0, 1e5) ?? 0 })).find((v) => v.off > SEAM_STEP_M);
+  if (venue) out.push(`the ground "${venue.n}" stands ${venue.off.toFixed(1)} m off the land under it`);
+  const p = num(g.player, -1e5, 1e5);
+  if (p !== null && p < PLAYER_SUNK_M) out.push(`the player started ${Math.abs(p).toFixed(1)} m under the ground`);
+  return out.slice(0, 4);
 }
 
 /** The admin line recorded as GAME_GEOMETRY_FINDINGS ('' when there is nothing to say). PURE. */

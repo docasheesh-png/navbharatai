@@ -55,7 +55,7 @@ export interface GenreRegistryRow {
 
 const row = (r: GenreRegistryRow): GenreRegistryRow => r;
 
-/** ONE table. A family not listed here falls back to its contract genre's row, then to `unknown`. */
+/** ONE table: every family has its own row (a test locks it); the lookup's last-resort fallback is the `unknown` row. */
 export const GENRE_REGISTRY: readonly GenreRegistryRow[] = [
   row({ family: 'racing', starter: 'racing-road', rulesKit: null, playtestAdapter: 'racing', defaultControls: ['steering', 'accelerator', 'brake'], assetSubjects: ['car', 'road'], missing: '' }),
   row({ family: 'runner', starter: 'lane-runner', rulesKit: null, playtestAdapter: 'three-3d', defaultControls: ['lane-change', 'jump', 'slide'], assetSubjects: ['runner', 'obstacle', 'coin'], missing: 'the lane runner is laid only when the kit draws the runner in 3D; a 2D runner starter for the flat dino runner' }),
@@ -74,7 +74,7 @@ export const GENRE_REGISTRY: readonly GenreRegistryRow[] = [
   row({ family: 'sports-cricket', starter: null, rulesKit: 'india-games-pack', playtestAdapter: 'canvas-2d', defaultControls: ['direction', 'shot-timing'], assetSubjects: ['bat', 'ball', 'stumps'], missing: 'a drawn cricket starter' }),
   row({ family: 'sports-football', starter: null, rulesKit: 'india-games-pack', playtestAdapter: 'canvas-2d', defaultControls: ['joystick', 'pass', 'shoot'], assetSubjects: ['football', 'goal', 'player'], missing: 'a drawn football starter (pitch, keeper AI)' }),
   row({ family: 'sports-basketball', starter: null, rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['direction', 'shoot'], assetSubjects: ['basketball', 'hoop'], missing: 'shot arc, hoop trigger' }),
-  row({ family: 'puzzle', starter: null, rulesKit: null, playtestAdapter: 'puzzle', defaultControls: ['tap', 'swipe'], assetSubjects: [], missing: 'a puzzle pack (sudoku, 2048, tetris)' }),
+  row({ family: 'puzzle', starter: null, rulesKit: null, playtestAdapter: 'puzzle', defaultControls: ['tap', 'swipe'], assetSubjects: [], missing: 'a puzzle pack (sudoku, 2048, tetris); match-3 already gets the India games pack' }),
   row({ family: 'quiz', starter: null, rulesKit: null, playtestAdapter: 'dom', defaultControls: ['tap'], assetSubjects: [], missing: '' }),
   row({ family: 'snake', starter: null, rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['direction'], assetSubjects: ['snake'], missing: 'a snake starter' }),
   row({ family: 'arcade', starter: null, rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['action'], assetSubjects: [], missing: 'flappy / breakout starters' }),

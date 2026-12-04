@@ -12,7 +12,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import yaml from 'js-yaml';
-import { backendDeployConfig } from '../src/lib/backendDeployConfig';
+import { backendDeployConfig, SHIPPED_NPM_VERSION, nodeTakesShippedNpm } from '../src/lib/backendDeployConfig';
 
 /** The lines of a Dockerfile's FINAL stage — the one that ships. */
 function finalStage(dockerfile: string): string[] {
@@ -50,6 +50,31 @@ describe('every shipped image takes the OS security fixes', () => {
     expect(upgrade).toBeLessThan(stage.indexOf('USER node'));
     expect(upgrade).toBeLessThan(stage.findIndex((l) => /^COPY --from=builder/.test(l)));
     expect(stage[upgrade]).toMatch(/rm -rf \/var\/lib\/apt\/lists/); // the package index is not shipped
+  });
+});
+
+describe('every shipped image replaces the npm its base tag bundles (2026-12-04 scan: cross-spawn CRITICAL)', () => {
+  // npm 10.9.x (what node:22 bundles) carries cross-spawn 7.0.6; npm >= 11 bundles no cross-spawn at all.
+  const npmUpgrade = (stage: string[]): string | null => stage.map((l) => /^RUN\b.*npm install -g npm@(\S+)/.exec(l)?.[1]).find(Boolean) ?? null;
+
+  it('🔒 our runtime stage installs SHIPPED_NPM_VERSION (major >= 11), as root, before the app and USER node', () => {
+    const stage = finalStage(readFileSync('Dockerfile', 'utf8'));
+    expect(npmUpgrade(stage)).toBe(SHIPPED_NPM_VERSION);
+    expect(Number(SHIPPED_NPM_VERSION.split('.')[0])).toBeGreaterThanOrEqual(11);
+    const at = stage.findIndex((l) => /npm install -g npm@/.test(l));
+    expect(at).toBeLessThan(stage.indexOf('USER node'));
+    expect(at).toBeLessThan(stage.findIndex((l) => /^COPY --from=builder/.test(l)));
+  });
+
+  it('🔒 the Dockerfile NavBharatAI generates does the same wherever that npm can run — and not on a Node it cannot', () => {
+    for (const nodeMajor of [20, 22, 24]) {
+      expect(npmUpgrade(finalStage(backendDeployConfig('cloud-run', { nodeMajor }).files['Dockerfile'])), `node ${nodeMajor}`).toBe(SHIPPED_NPM_VERSION);
+    }
+    expect(npmUpgrade(finalStage(backendDeployConfig('cloud-run', {}).files['Dockerfile']))).toBe(SHIPPED_NPM_VERSION); // default node 20
+    for (const nodeMajor of [18, 21]) {
+      expect(nodeTakesShippedNpm(nodeMajor)).toBe(false);
+      expect(npmUpgrade(finalStage(backendDeployConfig('cloud-run', { nodeMajor }).files['Dockerfile'])), `node ${nodeMajor}`).toBeNull();
+    }
   });
 });
 

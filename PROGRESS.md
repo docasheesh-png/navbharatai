@@ -7179,3 +7179,19 @@ Closed (merged): the game-maker list rows of #4567, #4576, #4578–#4584 and #45
 
 ### 2026-12-03 — Q-3518 closed (#4650 merged)
 "<thing> daalo" is an edit order in the keyword pass. Q-3539 ("<noun> karo") is 🟡 BLOCKED on an admin decision, measured. CI note: #4650 and #4653 hit the 60-minute build-and-test cap on slow runners while every test passed; #4653 makes the slowest file (aNewAppMayStartStrict) ~4x faster in CI (468 s -> 119 s). Sharding the suite is proposed to the admin.
+
+## 2026-12-04 — the image scan's CRITICAL: the npm the base image bundles is replaced
+
+- **Report:** the nightly Trivy scan (`image-scan.yml`) was red on `main` (2026-12-03, `a4495b4`): `cross-spawn 7.0.6`
+  CRITICAL (fixed in 7.1.0), plus `brace-expansion 2.0.2` HIGH. Both sit in `/usr/local/lib/node_modules/npm`, the npm
+  that `node:22.23.4-slim` bundles (10.9.x). The app's own `node_modules` had 0 findings.
+- **Class:** a shipped image keeps a fixed CVE because the base tag still carries it. This is the same class as the
+  Debian packages of Q-750, now for the bundled npm.
+- **Fix:** the runtime stage installs `npm@11.21.3`. npm 11 bundles no cross-spawn and has brace-expansion 5.0.12.
+  `npm start` is npm's only use at runtime.
+  - **Sibling:** the Dockerfile NavBharatAI generates for a user's Cloud Run backend (`backendDeployConfig`) has the same
+    gap. It now does the same on Node 20 and 22+, the versions npm 11 runs on. Node 18 and 21 are left alone.
+  - One constant, `SHIPPED_NPM_VERSION`, holds the version for both.
+- **Tests:** `tests/anImageCarriesDebiansSecurityFixes.test.ts` (2 new). Each half was reverted and failed.
+- **Not verified here:** no Docker daemon in this session, so the image was not built. Proof is the npm 11.21.3 package
+  itself (0 copies of cross-spawn). The next nightly scan, or a manual run of "Container Image Scan (Trivy)", confirms it.

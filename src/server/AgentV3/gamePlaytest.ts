@@ -46,6 +46,9 @@ import { locatedErrorText } from './runtimeErrorSite';
 import { gameGeometryProbeEnabled, type GeometryRead, type ModelsRead, type HeapRead } from './gameGeometryProbe';
 import { gamePlaceholderProbeEnabled, PLACEHOLDER_PAGE_HOOK, type ControlsRead, type PlaceholderPageRead } from './gamePlaceholderProbe';
 import { withoutComments } from '../lib/codeOnly';
+import { buildGenreSpec, type GenreFamily } from './genreRegistry';
+import { genreBotFor, judgeGenreBot, type GenreBot, type GameStateSnapshot } from './genrePlaytestBot';
+import { GENRE_BOT_SCRIPT, GENRE_BOT_RESERVE_MS, GENRE_BOT_STEP_CAP_MS } from './genreBotScript';
 
 export const PLAYTEST_RESULT_MARKER = 'NBAI_PLAYTEST:';
 // S4 (admin 2026-11-24, "aapke suggestion ke anusar"): 60 s → 90 s, so a round can be played for up to 45 s to see the game
@@ -270,8 +273,13 @@ export interface GameCodeFacts {
 }
 
 /** The in-sandbox shell command. PURE. */
-export function gamePlaytestScript(previewUrl: string, opts: { storageState?: string | null; startLabels?: readonly string[]; rules?: readonly string[] } = {}): string {
-  const cfg = { ...gamePlaytestConfig(previewUrl, opts.storageState ?? null, opts.startLabels ?? []), rules: probedRules(opts.rules), ruleEvents: RULE_EVENTS };
+export function gamePlaytestScript(previewUrl: string, opts: { storageState?: string | null; startLabels?: readonly string[]; rules?: readonly string[]; request?: string | null } = {}): string {
+  const cfg = {
+    ...gamePlaytestConfig(previewUrl, opts.storageState ?? null, opts.startLabels ?? []),
+    rules: probedRules(opts.rules), ruleEvents: RULE_EVENTS,
+    // 🤖 P2: the genre's scripted bot for this request (null = no bot for this family, or the bot is switched off).
+    genreBot: genreBotForRequest(opts.request),
+  };
   return `cat > /tmp/nbai-playtest.mjs <<'NBAI_EOF'
 ${gamePlaytestModule(cfg)}
 NBAI_EOF
@@ -301,11 +309,28 @@ export function ruleProbeMessage(probes: readonly RuleProbe[] | null | undefined
   return 'Rules checked while playing: ' + list.map((p) => `${words[p.id] ?? p.id} — ${p.verdict === 'held' ? 'works' : p.verdict === 'not-held' ? 'does NOT work' : 'could not be checked'} (${p.why})`).join('; ') + '.';
 }
 
+/**
+ * 🤖 The genre bot for a request (P2): the registry family (P1b buildGenreSpec) → its scripted bot (P2d). null when the
+ * request is not a game, the family has no bot, there is no request, or AGENTV3_GAME_GENRE_BOT=off. PURE except env.
+ */
+export function genreBotForRequest(request: string | null | undefined, env: NodeJS.ProcessEnv = process.env): GenreBot | null {
+  if (String(env.AGENTV3_GAME_GENRE_BOT ?? '').trim().toLowerCase() === 'off') return null;
+  const text = String(request ?? '').trim();
+  if (!text) return null;
+  try {
+    const spec = buildGenreSpec(text);
+    if (!spec.isGame) return null;
+    return genreBotFor(spec.family);
+  } catch { return null; }
+}
+
 export function gamePlaytestConfig(previewUrl: string, storageState: string | null = null, startLabels: readonly string[] = [], env: NodeJS.ProcessEnv = process.env): Record<string, unknown> {
   return {
     // ⏱️ P2 (game-maker plan, 2026-12-05): the playtest opens the game with ?nbPlaytest=1, so the kit's loop runs on its
     // virtual clock — exactly one 1/60 s logic step per rendered frame instead of the real time, clamped at 0.25 s, which
     // made a 1–4 fps software-rendered game crawl. =off keeps the plain address. A game without the kit ignores it.
+    genreBotReserveMs: GENRE_BOT_RESERVE_MS,
+    genreBotStepCapMs: GENRE_BOT_STEP_CAP_MS,
     base: playtestVirtualClockEnabled(env) ? withPlaytestClock(String(previewUrl ?? '').trim()) : String(previewUrl ?? '').trim(),
     // Game Engine Ultra Phase 2: a fixed Math.random seed so two playtests of the same game see the same
     // spawns and layouts. null when AGENTV3_GAME_PLAYTEST_SEED=off.
@@ -1002,6 +1027,7 @@ const watchdog = setTimeout(async () => {
     timings: out.timings, error: 'the playtest ran out of time while ' + out.stage + (fps != null ? ' (the page drew ' + fps + ' frames per second)' : '') + ' — time spent: ' + spent() });
   process.exit(0);
 }, Math.max(10000, Number(cfg.budgetMs) || 60000));
+${GENRE_BOT_SCRIPT}
 try {
   // ── DESKTOP: keyboard + mouse ─────────────────────────────────────────────────────────────────────
   const ctx = await browser.newContext({ ...cfg.pageOpts, viewport: { width: 1280, height: 720 } });
@@ -1342,6 +1368,7 @@ try {
       }
     }
   } catch (e) { out.restartCheck = { error: String(e && e.message || e).slice(0, 120) }; }
+  if (cfg.genreBot) out.genreBot = await genreBot(page, cfg.genreBot).catch((e) => ({ ran: false, family: cfg.genreBot.family, why: 'the bot failed: ' + String(e && e.message || e).slice(0, 100) }));
   await ctx.close();
 
   // ── PHONE: touch only ─────────────────────────────────────────────────────────────────────────────
@@ -1546,7 +1573,39 @@ export function probeStarvedNote(r: SceneRead | null | undefined, min = PROBE_MI
 /** One GAME_PROOF picture kept in the sandbox (PROOF_PICTURES): its view, size, content id, path and how it looks. */
 export interface ProofShot { view: string; id: string; w: number; h: number; bytes: number; path: string; colors?: number | null; edges?: number | null }
 
+/** What the browser-side genre bot reports (genreBotScript.ts). */
+export interface GenreBotRun {
+  ran: boolean;
+  why?: string;
+  family?: string;
+  adapter?: string;
+  before?: Record<string, unknown> | null;
+  after?: Record<string, unknown> | null;
+  stepsRun?: number;
+  clock?: 'playtest' | 'real';
+  ms?: number;
+}
+
+export const GENRE_BOT_CODE = 'GAME_GENRE_BOT';
+
+/**
+ * 🤖 The admin line for the genre bot (P2), advisory: never scored, never a gate, never shown to the user. A bot that did
+ * not run, or a check that could not be read, is "not verified" — never "failed". '' when no bot was in the script. PURE.
+ */
+export function genreBotMessage(run: GenreBotRun | null | undefined): string {
+  if (!run || typeof run !== 'object') return '';
+  const family = String(run.family ?? '') || 'unknown';
+  if (run.ran !== true) return `Genre playtest bot (${family}, advisory): not verified — ${String(run.why ?? 'it did not run')}.`;
+  const judged = judgeGenreBot(family as GenreFamily, (run.before ?? null) as GameStateSnapshot | null, (run.after ?? null) as GameStateSnapshot | null);
+  const words: Record<string, string> = { held: 'works', 'not-held': 'does NOT work', 'not-verified': 'could not be checked' };
+  const checks = judged.checks.map((c) => `${c.id} — ${words[c.verdict] ?? c.verdict} (${c.why})`).join('; ');
+  const clock = run.clock === 'playtest' ? 'playtest clock' : 'real clock';
+  return `Genre playtest bot (${family}${run.adapter ? ', adapter ' + run.adapter : ''}, ${clock}, advisory): ${words[judged.verdict] ?? judged.verdict}${checks ? ' — ' + checks : ''}.`.slice(0, 1200);
+}
+
 export interface PlaytestRun {
+  /** 🤖 P2: the genre bot's run — snapshots before/after from window.__nbGame.state(), or why it did not run. Advisory. */
+  genreBot?: GenreBotRun | null;
   /** S4: the idle picture at 96×54 — distinct colours (4 bits a channel) and the fraction of it that is an edge. */
   looks?: { colors: number; edges: number } | null;
   /** S4: ms from pressing RIGHT to the first still scene object moving; -1 none within 600 ms; null no scene to read. */

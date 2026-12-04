@@ -73,6 +73,7 @@ import { kitTypeContract, KIT_CONTRACT_BUDGET, KIT_CONTRACT_FILES } from '../lib
 import { namedNonSmartphone } from './deviceTarget';
 import { analyzeRequirementGaps } from '../lib/RequirementGapAnalyzer';
 import { gameLanguageForRequest, gameLanguageHandoff } from './gameLanguage';
+import { buildGenreSpec } from './genreRegistry';
 import { wantsSceneObjects, heroObjectContract, namesFlatGame } from '../lib/heroObjectSpec';
 import { world2dIntent } from './world2dIntent';
 import { ACTION_VISIBLE_RULE } from './actionVisibility';
@@ -379,6 +380,14 @@ export function wantsSceneDetail(prompt: string | null | undefined): boolean {
  */
 export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKitRecipe[], request?: string | null): Record<string, unknown> | undefined {
   if (recipe === 'generate_game_vfx' && !plan.includes('generate_game_3d')) return { include: ['audio'] };
+  // 🍄 THE 2D PLATFORMER STARTER (game-maker plan P3): a platformer request gets the ready, playable platformer with the
+  // 2D kit. Only when the request's genre family is platformer and it is drawn flat.
+  if (recipe === 'generate_game_2d' && typeof request === 'string' && request.trim()) {
+    try {
+      const spec = buildGenreSpec(request);
+      if (spec.isGame && spec.family === 'platformer' && !spec.drawnIn3D) return { platformerStarter: true };
+    } catch { /* no reading: the 2D kit as before */ }
+  }
   // 🎮 THE USER'S RULES, AS DATA (game factory, admin 2026-11-24): the runtime writes them to src/game/gameRules.ts and its
   // rules engine applies them, so "kill an enemy and the score goes up" is kept by the kit, not by the builder's memory.
   if (recipe === 'generate_game_runtime') {

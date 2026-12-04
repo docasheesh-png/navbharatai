@@ -7137,6 +7137,18 @@ The admin's map order is frame → natural boundary → water → ground → roa
   with another edge (the map preview, a prepared world) took the first one's rivers and roads. Both keys now name them; the new colony and
   pond keys were written with every input from the start. `tests/aRoadNetworkIsNotSharedAcrossEdges.test.ts` (reverted keys → fails).
 
+### 2026-12-03 — Q-3756: the land never rises through a game highway (failedbr #2558–#2561)
+- **Root, measured on the real drawn chunk mesh:** a game road's land was flat only to the asphalt's edge and sloped at once, but a
+  phone near chunk is drawn on an 8 m grid (11.3 m diagonal), so a triangle touching the edge reached the slope and drew itself
+  over the asphalt — the "green sheet" over the road and the stair-steps at its edges.
+- **Fix:** `ROAD_VERGE` in the emitted `config.ts` (one near-cell diagonal of the coarsest tier, read from `QUALITY` = 12 m). `heightAt`
+  keeps a game road's land flat to `half + ROAD_VERGE` before its 30 m shoulder; every "beside a game road" reach reads `ROAD_REACH`.
+  The collider follows `heightAt`, so physics and drawing still agree.
+- **Measured:** three-town open world, player walked along every highway: phone 259 → 0 ribbon samples under the land. Synthetic 9 m
+  highway over hills, every tier: 146 → 0. `tests/theLandNeverRisesThroughTheRoad.test.ts` (reverted → fails).
+- **Honest limits:** phone chunks two rings out (16 m cells, ≥256 m away) can still cross the verge. The map's own planned road network
+  has the same shape — Q-3768, OPEN: the same verge there filled river beds under bridges and water beside older roads, so it was taken
+  out of this change and needs a water-aware verge first.
 ## 2026-12-03 — The kit person is right-handed (branch `claude/kit-person-right-handed`)
 
 - **Root cause.** `createHumanoid` (Game3DGenerator.ts → `src/game/three/humanoid.ts`) faces +Z with +Y up, so the person's right

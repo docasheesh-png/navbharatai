@@ -135,5 +135,5 @@ describe('🔒 every test file in the repo', () => {
     // one added), which takes ~6 s alone and passed the 20 s default in CI — and exceeded it in the full
     // coverage run on a loaded machine (2026-10-11), failing on time with no leak found. Same convention as
     // the other census tests here.
-  }, 60_000);
+  }, 120_000);
 });

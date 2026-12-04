@@ -7149,6 +7149,25 @@ The admin's map order is frame → natural boundary → water → ground → roa
 - **Honest limits:** phone chunks two rings out (16 m cells, ≥256 m away) can still cross the verge. The map's own planned road network
   has the same shape — Q-3768, OPEN: the same verge there filled river beds under bridges and water beside older roads, so it was taken
   out of this change and needs a water-aware verge first.
+## 2026-12-03 — The kit person is right-handed (branch `claude/kit-person-right-handed`)
+
+- **Root cause.** `createHumanoid` (Game3DGenerator.ts → `src/game/three/humanoid.ts`) faces +Z with +Y up, so the person's right
+  is −X (right = forward × up; a camera behind sees −X on the screen's right). It built `right = arm(1)` on +X — the anatomical
+  LEFT — so every held bat, gun and sword sat in the left hand as the player saw it. The rest of the kit already used "−X its
+  right" (the move library, a model character's bones, the dive), so moves aimed at the kit person drove the wrong arm.
+- **Fix, at the class.** One source of truth, `PERSON_RIGHT_X = -1` (humanoid.ts). Arms and legs are built on it, and every
+  sideways pose number (punch/swing/bat/throw twist, kick and hit arm spread, rifle carry and IK targets from #4608, the aim
+  support arm, the fall, the walk counter-twist) is `RIGHT ×` its amount. The #4608 grip (gripFrame/holdPose) is side-free and
+  unchanged. Siblings: playerBody.ts's shape-read bones, the no-hand-bone hold position and the made gait read
+  PERSON_RIGHT_X; `cricketLayout` now puts the default right-hander on his leg side (his left, +0.45 × side), and the
+  non-striker always takes the far side from the bowler (he stood in the bowler's path before). Vehicles ("+X the driver's
+  left") and the over-the-shoulder camera (view space) were already right.
+- **Locked.** `tests/theKitPersonIsRightHanded.test.ts`: the real kit, a real camera behind the person, the held item on the
+  screen's right for the player (pistol/rifle/sword, walking, four headings), the rifle aimed and at the low ready, a kit-person
+  enemy (holdInHand right + left), a model with no hand bone, joints vs shape-read bones; census of every kit file for a side
+  picked from a bare ±1, and of createHumanoid for a sideways pose number not through RIGHT. Reverted → fails.
+  `tests/aCricketBatterStandsInFrontOfHisStumps.test.ts` now checks the real kit batter's bat hand is toward the stumps line.
+- **Watch on the next real build:** a held gun/bat should show on the screen's right of a camera behind the player.
 ## 2026-12-03 — Q-3518: "<thing> daalo" is an edit order, not chat
 
 daalo / dalo / daal do / dal do / daal dijiye / daaliye joined EDIT_SIGNALS in IntentClassifier.ts. First-person questions stay

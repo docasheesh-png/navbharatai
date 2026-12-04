@@ -356,7 +356,8 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "c5f00e480e8bc981fcd5c8e2a062a07303a93551681657c77b8c09710db6e65f",
     "b1e99575986d55fb75ab7c1e1287ba2890ce7babc7464f58e13ba00c775343c9",
     "e68fc85885d9e5e2a93491582ae25d29444ac6a83c77eda18ffe05b9d2672646",
-    "eb45707df34d283a2424ee625f2b58d7828b83afb7ed702250efcd8735ac91a7"
+    "eb45707df34d283a2424ee625f2b58d7828b83afb7ed702250efcd8735ac91a7",
+    "6bba2a0b14adb52f6f78d3e04f5a05d98f13a7f7cb5a70889752961b69e6118a"
   ],
   "src/game/board/dice.ts": [
     "ab07024bd0487471a0a2c903e1cdb1bafbb10650ae89494080819345970278bf"
@@ -697,7 +698,8 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "197166541c981ebc1460cf2fbbbab64a67fd530c5963267c81e1bff6f9c3c3ac",
     "4c9b2f46be62ebadc8495e8de62830db33f43163d5c748b945afbf23fecf94bd",
     "c699feb1cdc0e912ad274270e08ccc7db20463efdf3cd2ed07527cb6a0cfc713",
-    "8b781350ff34a439ece8752c93b658815654bf76386859abf0b8b6d19c2a57a9"
+    "8b781350ff34a439ece8752c93b658815654bf76386859abf0b8b6d19c2a57a9",
+    "4a257f23baa23449907d55d8fa53d6f5f6b5258391ada6627ce4012c69423cb2"
   ],
   "src/game/play/raceCustom.ts": [
     "fe09244ddc726a4a327996a103935738fd7f4190b7c012fd62a9f1db6bcdb3d0",
@@ -876,7 +878,8 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "044ae868f88e435ed88f1257f11e9a7f7c2617263be49ccced5b36ecec66ddc3",
     "0eb6aebfb9d10b6dc8aa6cc6f3eefc23312d6d4515015b8324fd1776a64e2b22",
     "ef888dd6c491fba748c93c0b8273dcb81e667a1ffe1a81ab8a8af0bfb85eda34",
-    "fa5e80345154deea298259fdf2faece88acfd3d00cd27837b18e326fa5c32fc1"
+    "fa5e80345154deea298259fdf2faece88acfd3d00cd27837b18e326fa5c32fc1",
+    "6e8f39fbee158b078c1d7a534e2f8beccbd88a10afff79fd6cad913c09250b95"
   ],
   "src/game/three/lighting.ts": [
     "7b1f89bdc9398b48a10fcc2fd1fb77a9577a2925dee1e14120857e5ac3e8be96"

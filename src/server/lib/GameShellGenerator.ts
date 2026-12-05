@@ -30,6 +30,7 @@ import { kitTypeContract } from './kitTypeContract';
 import { GAME_PLAYER_BODY, GAME_PLAYER_BODY_PATH } from './GamePlayerBodyGenerator';
 import { ZOMBIE_WAVES_STARTER, ZOMBIE_WAVES_STARTER_PATH } from './GameZombieWavesStarter';
 import { HORROR_STARTER, HORROR_STARTER_PATH } from './GameHorrorStarter';
+import { TRAIN_SIM_STARTER, TRAIN_SIM_STARTER_PATH } from './GameTrainSimStarter';
 import { PHYSICS_SANDBOX_STARTER, PHYSICS_SANDBOX_STARTER_PATH } from './GamePhysicsSandboxStarter';
 import { FOOTBALL_STARTER, FOOTBALL_STARTER_PATH, BASKETBALL_STARTER, BASKETBALL_STARTER_PATH } from './GameSportsStarters';
 import { GAME_ACTIONS, GAME_ACTIONS_PATH } from './GameActionsGenerator';
@@ -5390,7 +5391,7 @@ describe('the controls do what the keys say', () => {
  * `opts.zombieWavesStarter` / `opts.footballStarter` / `opts.basketballStarter` (game-maker plan P3): also write the ready 3D zombie-wave arena (GameZombieWavesStarter.ts) /
  * football match / basketball shooting game (GameSportsStarters.ts).
  */
-export function generateGameShell(include?: string[], opts: { zombieWavesStarter?: boolean; footballStarter?: boolean; basketballStarter?: boolean; physicsSandboxStarter?: boolean; horrorStarter?: boolean } = {}): GameShellResult {
+export function generateGameShell(include?: string[], opts: { zombieWavesStarter?: boolean; footballStarter?: boolean; basketballStarter?: boolean; physicsSandboxStarter?: boolean; horrorStarter?: boolean; trainSimStarter?: boolean } = {}): GameShellResult {
   const wanted = Array.isArray(include) && include.length
     ? new Set(include.map((s) => String(s || '').trim().toLowerCase()).filter(Boolean))
     : null;
@@ -5439,6 +5440,8 @@ export function generateGameShell(include?: string[], opts: { zombieWavesStarter
   if (opts.physicsSandboxStarter) files[PHYSICS_SANDBOX_STARTER_PATH] = PHYSICS_SANDBOX_STARTER;
   // 🕯️ The horror starter rides with the shell, only when the request is a horror game (not 2D).
   if (opts.horrorStarter) files[HORROR_STARTER_PATH] = HORROR_STARTER;
+  // 🚆 The train simulator starter rides with the shell, only when the request is a train simulator game (not 2D).
+  if (opts.trainSimStarter) files[TRAIN_SIM_STARTER_PATH] = TRAIN_SIM_STARTER;
 
   return {
     files,
@@ -5586,6 +5589,12 @@ export function generateGameShell(include?: string[], opts: { zombieWavesStarter
           + '(F / click / Light), three fuses to find, an exit door that unlocks when they are in, and a stalker that hunts by sight (walls block it) and '
           + 'hears running. Render it once from src/App.tsx: <HorrorGame /> (props: title, subtitle, fuses, stalkerSpeed). '
           + 'Make it the user\'s game by editing it or its props; never write a second horror game beside it.'
+        : '')
+      + (opts.trainSimStarter
+        ? '\n🚆 THE TRAIN SIMULATOR ALREADY PLAYS ON DISK: src/game/TrainSimGame.tsx — a locomotive and two coaches on the kit railway line, with stations '
+          + '(a platform and a signal each): stop at the platform mark and press Use (E / Doors) to open the doors so the waiting passengers get on and the '
+          + 'ones for this station get off; the signal turns green when the station is served. Render it once from src/App.tsx: <TrainSimGame /> (props: title, subtitle, stations). '
+          + 'Make it the user\'s game by editing it or its props; never write a second train game beside it.'
         : '')
   };
 }

@@ -602,7 +602,7 @@ import { firestoreFreeChainStore } from '../AgentV3/freeChainStore';
 import { correctionReserveMs, generationBudgetMs } from '../AgentV3/correctionReserve';
 import { hasHeadroom, headroomMs, playtestReserveMs } from '../AgentV3/buildPhases/buildHeadroom';
 import { type GameFixPorts } from '../AgentV3/buildPhases/gameFixVerdict';
-import { runGamePlaytestPhase, runGamePlaceholderRepairPhase, type GamePlaceholderRepairPorts, type GamePlaytestPorts, type GamePlaytestResult } from '../AgentV3/buildPhases/gamePlaytestPhase';
+import { runGamePlaytestPhase, runGamePlaceholderRepairPhase, runGameDefectRepairPhase, type GamePlaceholderRepairPorts, type GamePlaytestPorts, type GamePlaytestResult } from '../AgentV3/buildPhases/gamePlaytestPhase';
 import { PLACEHOLDER_REPAIR_TOOLS, PLACEHOLDER_REPAIR_MAX_STEPS, PLACEHOLDER_REPAIR_MAX_TOKENS_PER_TURN } from '../AgentV3/gamePlaceholderRepair';
 import { gameProofKeeper } from '../AgentV3/gameProofPictures';
 import { gamePhotoJudgePort } from '../AgentV3/gamePhotoJudge';
@@ -25149,6 +25149,13 @@ async function noteBuildOutcome(
       });
       const repairedPlay = await runGamePlaceholderRepairPhase(gamePlaceholderRepairPorts());
       if (repairedPlay) applyGamePlayed(repairedPlay);
+      if (repairedPlay) gamePlayKeep.play = repairedPlay; // the kept replay is what ships: the defect repair below reads it
+      // 🎮🔧 GAME-MAKER PLAN P4 (E6): ONE bounded in-build repair for measured defects on a short allow-list and genre-bot
+      // failures that did NOT hold — the placeholder repair's own byte-exact backup, file-tools-only pass, replay and
+      // keep-only-if-strictly-better rule (gameDefectRepair.ts). OFF unless AGENTV3_GAME_DEFECT_REPAIR=on (default off until
+      // reviewed). Its own backup id, so it never shares a backup directory with the placeholder repair.
+      const defectRepairedPlay = await runGameDefectRepairPhase({ ...gamePlaceholderRepairPorts(), backupId: 'd-' + gamePlaceholderRepairPorts().backupId, headroomLeft: roomLeftMs });
+      if (defectRepairedPlay) applyGamePlayed(defectRepairedPlay);
       const gamePlayed = gamePlayedRef.cur;
       if (gamePlayed && (gamePlayed.defects.length > 0 || gamePlayed.scopeMissing.length > 0) && !abort.signal.aborted) {
         if (!gameAutoRepairEnabled()) {

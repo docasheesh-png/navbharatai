@@ -16,13 +16,14 @@ import {
 } from '../gamePlaytest';
 import { asksForEnemies, asksForHeldItem, scopeMatch, type GameScopeContract } from '../gameIntent';
 import { gameGotWorse, gameMeasureFromIssues, gameUndoMessage, versionBeforeTurn } from '../gameRegression';
-import { GENRE_BOT_CODE, genreBotMessage } from '../gamePlaytest';
+import { GENRE_BOT_CODE, genreBotMessage, type GenreBotRun } from '../gamePlaytest';
 import { GAME_GEOMETRY_CODE, WORLD_GLITCH_DEFECT, gameGeometryProbeEnabled, gameWorldGlitchDefectEnabled, geometryFindings, geometryFindingsMessage, worldGlitches } from '../gameGeometryProbe';
 import { GAME_PLACEHOLDER_CODE, PLACEHOLDERS_CLEARED_MESSAGE, combinePlaceholderFindings, gamePlaceholderProbeEnabled, missingModelFindings, pagePlaceholderFindings, placeholderFindingsMessage, type PlaceholderFinding } from '../gamePlaceholderProbe';
 import {
   PLACEHOLDER_REPAIR_TOKEN_CAP, placeholderRepairEligible, placeholderRepairEnabled, placeholderRepairMs, placeholderRepairRecord, runPlaceholderRepair,
   type PlaceholderMeasure, type PlaceholderRepairOutcome,
 } from '../gamePlaceholderRepair';
+import { defectRepairEnabled, defectRepairRecord, defectRepairTargets, runDefectRepair, type DefectMeasure, type DefectRepairOutcome } from '../gameDefectRepair';
 import { gameBackupCleanupCommand, gameBackupCommand, gameRestoreCommand, parseGameBackup, parseGameRestore } from '../gameWorkspaceBackup';
 import { reportGameFixOutcome, reportGameFixUnverified, type GameFixPorts } from './gameFixVerdict';
 import { reportRuleProbes, reportFeaturesOff } from './gameRuleProbes';
@@ -46,7 +47,7 @@ export interface PlaytestFacts {
 }
 
 export type GameOutcome = 'passed' | 'failed' | 'not-run';
-export interface GamePlayedFacts { defects: ReturnType<typeof playtestDefects>; scopeMissing: string[]; played: boolean }
+export interface GamePlayedFacts { defects: ReturnType<typeof playtestDefects>; scopeMissing: string[]; played: boolean; genreBot?: GenreBotRun | null }
 export interface GamePlaytestResult {
   proof: { outcome: GameOutcome; score?: number | null; unplayed?: boolean };
   /** What the release gate reads (gateEvidence.game). */
@@ -149,6 +150,7 @@ async function playIt(p: GamePlaytestPorts): Promise<GamePlaytestResult> {
         const glitches = gameWorldGlitchDefectEnabled() ? worldGlitches(playRun.geometry) : [];
         if (glitches.length) out.played.defects.push({ code: WORLD_GLITCH_DEFECT, evidence: glitches.join('; ') });
       }
+      if (out.played) out.played.genreBot = playRun.genreBot ?? null;
       // 🤖 The genre playtest bot (P2): an info line saying whether the genre's bot found the genre working. Advisory.
       try {
         const botMsg = genreBotMessage(playRun.genreBot);
@@ -349,6 +351,8 @@ export interface GamePlaceholderRepairPorts {
   record: (issue: PlaytestIssue) => void;
   /** A unique id for this build's backup. */
   backupId: string;
+  /** P4: the build time left right now (the route's clock), so the measured-defect pass is judged on the build's time too. */
+  headroomLeft?: () => number;
 }
 
 /**
@@ -443,4 +447,100 @@ async function putCapturedBack(r: GamePlaceholderRepairPorts, play: GamePlaytest
   }
   if (Object.keys(put).length) await r.persist(put).catch(() => undefined);
   if (gone.length) await r.forget(gone).catch(() => undefined);
+}
+
+/** Time taken on the build's own lines since this was made (a clock that cannot be read counts as none). */
+function spentSince(left: () => number): () => number {
+  let start = Number.NaN;
+  try { start = left(); } catch { /* unreadable */ }
+  return () => {
+    try {
+      const now = left();
+      return Number.isFinite(start) && Number.isFinite(now) ? Math.max(0, start - now) : 0;
+    } catch { return 0; }
+  };
+}
+
+export const DEFECT_REPLAY_PREFIX = 'Replay after the kept measured-defect repair: ';
+
+/** What a play measured, for the measured-defect repair's keep-or-undo judgement. PURE. */
+export function defectMeasure(r: GamePlaytestResult): DefectMeasure {
+  const m = playMeasure(r);
+  return {
+    targets: defectRepairTargets(r.played?.defects ?? [], r.played?.genreBot).map((t) => t.kind),
+    defects: m.defects,
+    score: m.score,
+    scopeMissing: m.scopeMissing,
+    played: m.played && r.played?.played !== false,
+    placeholders: m.placeholders.map((p) => p.kind),
+  };
+}
+
+/**
+ * 🎮🔧 P4 (game-maker plan E6): ONE BOUNDED IN-BUILD REPAIR for measured defects on a short allow-list (controls ignored,
+ * a phone's touch does nothing, start shows no game, camera wrong, vehicle stalled, Play again broken) and the genre bot's
+ * checks that did NOT hold — the same backup → one file-tools pass → replay → keep only if strictly better rule as the
+ * placeholder repair (gameDefectRepair.ts). Returns the REPLAY's result when kept, null otherwise. One
+ * GAME_DEFECT_REPAIR line per attempt. Never throws. OFF unless AGENTV3_GAME_DEFECT_REPAIR=on.
+ */
+export async function runGameDefectRepairPhase(r: GamePlaceholderRepairPorts): Promise<GamePlaytestResult | null> {
+  try {
+    const first = r.first;
+    if (!first || !defectRepairEnabled()) return null; // switched off ⇒ not a word in the report
+    const targets = defectRepairTargets(first.result.played?.defects ?? [], first.result.played?.genreBot);
+    if (targets.length === 0) return null;
+    const kinds = [...new Set(targets.map((t) => t.kind))];
+    const say = (o: DefectRepairOutcome<unknown>): void => { try { r.record({ phase: 'preview', ...defectRepairRecord(o) }); } catch { /* best-effort */ } };
+    const skip = (reason: string): null => {
+      say({ attempted: false, kept: false, state: 'skipped', reason, kinds, before: targets.length, after: null, touched: [], timedOut: false, tokenCapped: false, repairMs: 0 });
+      return null;
+    };
+    if (!r.canRun || first.result.proof.outcome === 'not-run') return skip('the game could not be played again in this build');
+    const repairMs = placeholderRepairMs(r.headroomMs);
+    if (repairMs <= 0) return skip('not enough build time left for a repair, its replay and a way back');
+    const allowed = await r.allowed().catch(() => ({ ok: false as const, reason: 'the repair allowance could not be read' }));
+    if (!allowed.ok) return skip(allowed.reason);
+
+    const before = new Map(r.captured);
+    let digest = '';
+    let tokens = 0;
+    let capped = false;
+    let held: PlaytestIssue[] = [];
+    const outcome = await runDefectRepair<GamePlaytestResult>({
+      targets, before: defectMeasure(first.result), userPrompt: r.userPrompt, repairMs, buildSignal: r.buildSignal, tokenCapped: () => capped,
+      headroomSpent: r.headroomLeft ? spentSince(r.headroomLeft) : undefined,
+    }, {
+      backup: async () => {
+        const b = parseGameBackup((await r.runCommand(gameBackupCommand(r.backupId))).stdout);
+        if (b.ok) digest = b.digest;
+        return b;
+      },
+      repair: (prompt, ctl) => r.repair(prompt, {
+        signal: ctl.signal,
+        onTokens: (n) => {
+          tokens += Number.isFinite(n) && n > 0 ? n : 0;
+          if (!capped && tokens >= PLACEHOLDER_REPAIR_TOKEN_CAP) { capped = true; ctl.stop(); }
+        },
+      }),
+      touched: () => [...new Set([...r.captured.keys(), ...before.keys()])].filter((p) => r.captured.get(p) !== before.get(p)),
+      replay: async () => {
+        const again = await replayGamePlaytest(first.ports, r.filesNow());
+        held = again.issues;
+        return { measure: defectMeasure(again.result), result: again.result };
+      },
+      restore: async () => {
+        const restored = parseGameRestore((await r.runCommand(gameRestoreCommand(r.backupId))).stdout, digest);
+        if (restored.ok) await putCapturedBack(r, first.ports, before);
+        return restored;
+      },
+      cleanup: async () => { await r.runCommand(gameBackupCleanupCommand(r.backupId)); },
+    });
+    say(outcome);
+    if (!outcome.kept || !outcome.result) return null;
+    for (const issue of held) {
+      try { r.record({ ...issue, message: `${DEFECT_REPLAY_PREFIX}${issue.message}` }); } catch { /* best-effort */ }
+    }
+    try { await r.persist(Object.fromEntries(r.captured)); } catch { /* the end-of-build save carries them too */ }
+    return outcome.result;
+  } catch { return null; }
 }

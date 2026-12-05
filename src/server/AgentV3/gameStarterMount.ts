@@ -8,7 +8,7 @@ import { isOurStarterFile, starterTemplates } from './starterFragment';
 export type StarterMountId =
   | 'platformer' | 'runner2d' | 'rhythm' | 'idle'
   | 'sudoku' | '2048' | 'tetris' | 'snake' | 'flappy' | 'breakout'
-  | 'zombie' | 'football' | 'basketball' | 'physics' | 'horror';
+  | 'zombie' | 'football' | 'basketball' | 'physics' | 'horror' | 'busdriving';
 
 /** Default ON; only the exact word "off" switches it off. PURE (reads env). */
 export function gameStarterAutoMountEnabled(env: Record<string, string | undefined> = process.env): boolean {
@@ -38,6 +38,7 @@ export const STARTER_MOUNTS: Readonly<Record<StarterMountId, StarterEntry>> = {
   basketball: { kind: 'react', path: 'src/game/BasketballGame.tsx', component: 'BasketballGame', label: '3D basketball' },
   physics: { kind: 'react', path: 'src/game/PhysicsSandboxGame.tsx', component: 'PhysicsSandboxGame', label: 'physics sandbox' },
   horror: { kind: 'react', path: 'src/game/HorrorGame.tsx', component: 'HorrorGame', label: 'horror house' },
+  busdriving: { kind: 'react', path: 'src/game/BusDrivingGame.tsx', component: 'BusDrivingGame', label: 'bus driving simulator' },
 };
 
 /** The starters the seed asked its recipes to write for this request, read from the same recipe inputs the seed dispatches. PURE. */
@@ -58,6 +59,7 @@ export function starterMountsFromRecipeInputs(inputs: ReadonlyArray<Record<strin
     if (input.basketballStarter === true) add('basketball');
     if (input.physicsSandboxStarter === true) add('physics');
     if (input.horrorStarter === true) add('horror');
+    if (input.busDrivingStarter === true) add('busdriving');
   }
   return out;
 }

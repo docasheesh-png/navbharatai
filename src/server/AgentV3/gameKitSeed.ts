@@ -78,6 +78,7 @@ import { gameLanguageForRequest, gameLanguageHandoff } from './gameLanguage';
 import { wantsSceneObjects, heroObjectContract, namesFlatGame } from '../lib/heroObjectSpec';
 import { namesPhysicsSandbox } from './physicsSandboxWords';
 import { namesHorror } from './horrorWords';
+import { namesBusDriving } from './drivingSimWords';
 import { world2dIntent } from './world2dIntent';
 import { ACTION_VISIBLE_RULE } from './actionVisibility';
 import { PLACES_LINE_PREFIX, placesLine, worldRegionsFor, worldSettingFrom, worldSettingRule } from './worldSetting';
@@ -442,6 +443,9 @@ export function gameKitWants3D(prompt: string | null | undefined): boolean {
   // 🕯️ A HORROR GAME IS A DARK 3D HOUSE (game-maker plan P5, E5 #11): first-person corridors, fog and a flashlight
   // need the 3D shell; a horror request got the flat kit and the builder wrote the house by hand. 3D unless it says 2D.
   if (horrorWordAddsHouse(text)) return !namesFlatGame(text);
+  // 🚌 A BUS DRIVING SIMULATOR IS 3D (game-maker plan P5, E5 #8): the ready bus driving starter is a 3D bus on a road with
+  // bus stops, so a bus driving request got the flat kit and no starter. 3D unless the user says 2D.
+  if (busDrivingWanted(text)) return true;
   if (!wantsSceneObjects(text)) return false;
   // A royale is drawn in 3D — the ONE royale reader (failedbr #2475: the private list here had no "bgmi").
   if (SAYS_3D.test(text) || DRAWN_IN_3D.test(text) || asksForBattleRoyale(text)) return true;
@@ -519,6 +523,22 @@ export function horrorStarterWanted(request: string | null | undefined): boolean
   if (!horrorWordAddsHouse(text)) return false;
   try { return turnIsGame(text) && !namesFlatGame(text); } catch { return false; }
 }
+
+/** Does the request get the ready bus driving simulator starter? Only a game the words call a bus driving / bus simulator, never one it says is 2D. PURE. */
+export function busDrivingWanted(request: string | null | undefined): boolean {
+  const text = String(request ?? '');
+  if (!namesBusDriving(text)) return false;
+  // A bus word beside another named kind of game ("bus racing game", "bus runner game") keeps that kind's own build.
+  const own = requestOwnWords(text);
+  if (BUS_OTHER_KIND_WORDS.test(own) || namesPhysicsSandbox(own)) return false;
+  try {
+    const g = buildGameContract(own).genre;
+    if (!(g === 'unknown' || g === 'simulator')) return false;
+  } catch { return false; }
+  try { return turnIsGame(text) && !namesFlatGame(text); } catch { return false; }
+}
+
+const BUS_OTHER_KIND_WORDS = /\b(?:rts|real[\s-]?time\s+strategy|tower\s*defen[cs]e|voxel|archery|rhythm|idle|tycoon|clicker|hide\s*(?:and|&|n)\s*seek|racing|race|runner|running|platformer|platform|puzzles?|horror|scary|haunted|zombie)\b|टॉवर\s*डिफेंस|रेसिंग|दौड़/i;
 
 /** Does the request get the ready idle starter? Only a game the words call idle / tycoon / clicker, never one it says is 3D. PURE. */
 export function idleStarterWanted(request: string | null | undefined): boolean {
@@ -621,6 +641,10 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
     // fuses, a stalker, an exit) with the shell.
     // A horror request that asks for a big / open world keeps the open-world starter only (one starter per game).
     const horror = horrorStarterWanted(request) && !largeWorldIntent(requestOwnWords(request)).wants;
+    // 🚌 THE BUS DRIVING SIMULATOR STARTER (game-maker plan P5, E5 #8): a bus driving request gets the ready bus on a road
+    // with bus stops (stop in the bay, open the doors, passengers get on and off) with the shell.
+    // A bus driving request that asks for a big / open world drives on the big map instead (one world per game).
+    const busDriving = busDrivingWanted(request) && !largeWorldIntent(requestOwnWords(request)).wants;
     // 🧭 ONE STARTER PER GAME (owner t421u): the intent reader may append a canonical genre phrase ("[intent: first person
     // shooter game 3d]") under the user's own words ("फुटबॉल गेम"). When the two name different genres, the shell must not
     // carry two starters: the user's own words win, and the intent line only fills a gap when those words chose no starter.
@@ -649,20 +673,31 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
         const ownInclude = include.filter((m) => { const st = GAME_STARTERS.find((x) => x.module === m); return !st || st.genre === 'unknown'; });
         return { include: ownInclude, horrorStarter: true };
       }
+      // The user's own bus driving words chose the bus simulator: the intent line does not bring in another starter
+      // (game-maker plan P5, E5 #8).
+      if (busDriving && busDrivingWanted(own)) {
+        const ownInclude = include.filter((m) => { const st = GAME_STARTERS.find((x) => x.module === m); return !st || st.genre === 'unknown'; });
+        return { include: ownInclude, busDrivingStarter: true };
+      }
       // The user's own words chose no starter: the intent line fills the gap with ONE starter: a sport,
-      // then the physics sandbox, then the zombie arena, then the horror house.
+      // then the physics sandbox, then the zombie arena, then the horror house, then the bus driving simulator.
       if (sports.footballStarter) return { include, footballStarter: true };
       if (sports.basketballStarter) return { include, basketballStarter: true };
       if (physicsSandbox) return { include, physicsSandboxStarter: true };
       if (horror) return { include, horrorStarter: true };
+      // The user's own words named another kind that has a ready starter module in the shell (the racing road, the lane
+      // runner): the intent line's bus simulator does not ride beside it (one starter per game).
+      if (include.some((m) => { const st = GAME_STARTERS.find((x) => x.module === m); return !!st && st.genre !== 'unknown'; })) return { include };
+      if (busDriving) return { include, busDrivingStarter: true };
     }
     // ⚽🧟 ONE STARTER PER GAME, also for the user's own mixed words ("zombie football game"): a sport starter wins over the
     // zombie arena, so the shell never carries two starters.
     // The physics sandbox starter wins over the zombie arena too, the same order the intent-line rule uses (sport, then the
     // physics sandbox, then the zombie arena).
-    const zombieOnly = zombie && !sports.footballStarter && !sports.basketballStarter && !physicsSandbox && !horror;
+    const zombieOnly = zombie && !sports.footballStarter && !sports.basketballStarter && !physicsSandbox && !horror && !busDriving;
     const horrorOnly = horror && !sports.footballStarter && !sports.basketballStarter && !physicsSandbox;
-    return { include, ...(zombieOnly ? { zombieWavesStarter: true } : {}), ...sports, ...(physicsSandbox ? { physicsSandboxStarter: true } : {}), ...(horrorOnly ? { horrorStarter: true } : {}) };
+    const busOnly = busDriving && !sports.footballStarter && !sports.basketballStarter && !physicsSandbox && !horror;
+    return { include, ...(zombieOnly ? { zombieWavesStarter: true } : {}), ...sports, ...(physicsSandbox ? { physicsSandboxStarter: true } : {}), ...(horrorOnly ? { horrorStarter: true } : {}), ...(busOnly ? { busDrivingStarter: true } : {}) };
   }
   return undefined;
 }

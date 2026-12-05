@@ -274,7 +274,12 @@ function createRts(props: RtsGameProps) {
     canvas.addEventListener('pointermove', onMove);
     canvas.addEventListener('pointerup', onUp);
     canvas.addEventListener('contextmenu', onMenu);
-    offs.push(() => { canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove); canvas.removeEventListener('pointerup', onUp); canvas.removeEventListener('contextmenu', onMenu); });
+    // A finger or mouse button released OUTSIDE the canvas (over the HUD, a button or off the page) must not leave the
+    // press stuck, or the next hover would draw a selection box.
+    const onCancel = (e: PointerEvent) => { if (down && e.pointerId === down.id) { down = null; box = null; drawBox(); } };
+    window.addEventListener('pointerup', onCancel);
+    window.addEventListener('pointercancel', onCancel);
+    offs.push(() => { canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove); canvas.removeEventListener('pointerup', onUp); canvas.removeEventListener('contextmenu', onMenu); window.removeEventListener('pointerup', onCancel); window.removeEventListener('pointercancel', onCancel); });
     return [];
   };
 

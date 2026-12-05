@@ -204,7 +204,8 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "8c33bc3c900416127e391a73d0888e32c3438c8c9005381aee08ddb546fac6cf",
     "6c36ce5a19f09a1fcf118784b0e7a1194895297863337906346c423b647b94d3",
     "a6cd6a1d8c20c6fc2d2baaa27804495faac43b5e81577a81ca352428039c1a0d",
-    "cf99f90cc09c5418116cdc42a57f8b9c1d99e4f2e5b2964dba698e2beba67dae"
+    "cf99f90cc09c5418116cdc42a57f8b9c1d99e4f2e5b2964dba698e2beba67dae",
+    "703f57bc3547f73a6837e2aead0ec250fb5801f051a2c0cf865618d1bc5eae76"
   ],
   "src/game/TrainSimGame.tsx": [
     "6209269afb687b474c99a119e756fb0c220192ebbe98bed00f03be24b743dbdd",

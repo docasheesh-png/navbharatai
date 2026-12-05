@@ -111,7 +111,8 @@ describe('the intent reading picks the starter the user means', () => {
 
   it('"zombie game" read as fps gets the 3D zombie-wave starter', () => {
     const t = 'zombie game';
-    expect(starters(t)).toEqual([]);
+    // Since the keyword-gap fix (t420u b) a plain "zombie game" already gets the zombie-wave starter from its own words.
+    expect(starters(t)).toEqual(['zombieWavesStarter']);
     expect(starters(intentEffectiveRequest(t, read('fps'), kw(t)))).toEqual(['zombieWavesStarter']);
   });
 

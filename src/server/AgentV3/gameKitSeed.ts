@@ -369,6 +369,15 @@ function runnerDrawnIn3D(text: string): boolean {
   try { return buildGameContract(text).genre === 'runner'; } catch { return false; }
 }
 
+/** A football, basketball or zombie GAME (English or Hindi), read from the user's words. PURE. */
+// "Plants vs Zombies" is a tower-defense title, not a zombie shooter.
+const ZOMBIE_WORDS = /(?<!plants\s{0,3}(?:vs\.?|versus)\s{0,3})\bzombies?\b|ज़ॉम्बी|जोम्बी|जॉम्बी|जॉंबी/i;
+export function starterSportOrZombieGame(text: string): boolean {
+  if (!turnIsGame(text)) return false;
+  try { if (buildGameContract(text).genre === 'quiz') return false; } catch { /* no contract */ }
+  return FOOTBALL.test(text) || BASKETBALL.test(text) || ZOMBIE_WORDS.test(text);
+}
+
 export function gameKitWants3D(prompt: string | null | undefined): boolean {
   const text = String(prompt ?? '');
   // A keypad phone the user named (Q-846) has no WebGL: never three.js under its game, whatever else it says.
@@ -382,6 +391,10 @@ export function gameKitWants3D(prompt: string | null | undefined): boolean {
   // the 3D shell carries the LaneRunner starter. An unnamed runner ("an endless runner through a jungle temple") got the 2D
   // kit. It is 3D now, unless the request says 2D / side-scrolling, or names the flat dino runner.
   if (runnerDrawnIn3D(text)) return !namesFlatGame(text);
+  // ⚽🏀🧟 A FOOTBALL, BASKETBALL OR ZOMBIE GAME IS 3D UNLESS THE USER SAYS 2D (owner t420u follow-up b, 2026-12-05): the ready
+  // starters for these (the 3D football match, the 3D basketball shooting game, the zombie-wave arena) are 3D, so a plain
+  // "football game" / "basketball game" / "zombie game" — and Hindi "फुटबॉल गेम" — got the flat kit and no starter.
+  if (starterSportOrZombieGame(text)) return !namesFlatGame(text);
   if (!wantsSceneObjects(text)) return false;
   // A royale is drawn in 3D — the ONE royale reader (failedbr #2475: the private list here had no "bgmi").
   if (SAYS_3D.test(text) || DRAWN_IN_3D.test(text) || asksForBattleRoyale(text)) return true;
@@ -519,7 +532,9 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
     // 🧟 THE ZOMBIE-WAVE ARENA STARTER (game-maker plan P3, E5 #2): a 3D shooter (first- / third-person, FPS / TPS) gets the
     // ready arena with the shell. Not a royale (its own open-world starter and loop), never a game the request says is 2D.
     let zombie = false;
-    try { zombie = genre === 'shooter' && gameKitWants3D(request) && !asksForBattleRoyale(request) && !namesFlatGame(request); } catch { zombie = false; }
+    // A plain "zombie game" (or Hindi "ज़ॉम्बी गेम") names no shooter word, so the contract genre is unknown: the zombie word itself
+    // gets the zombie-wave arena (owner t420u follow-up b).
+    try { zombie = (genre === 'shooter' || ZOMBIE_WORDS.test(request)) && gameKitWants3D(request) && !asksForBattleRoyale(request) && !namesFlatGame(request); } catch { zombie = false; }
     // ⚽🏀 THE 3D SPORTS STARTERS (game-maker plan P3, E5 #3): a football or basketball request drawn in 3D gets the ready
     // match / shooting game with the shell. Cricket has its own rules kit and no starter yet; a game the request says is 2D
     // gets neither.
@@ -553,7 +568,10 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
       if (sports.basketballStarter) return { include, basketballStarter: true };
       if (physicsSandbox) return { include, physicsSandboxStarter: true };
     }
-    return { include, ...(zombie ? { zombieWavesStarter: true } : {}), ...sports, ...(physicsSandbox ? { physicsSandboxStarter: true } : {}) };
+    // ⚽🧟 ONE STARTER PER GAME, also for the user's own mixed words ("zombie football game"): a sport starter wins over the
+    // zombie arena, so the shell never carries two starters.
+    const zombieOnly = zombie && !sports.footballStarter && !sports.basketballStarter;
+    return { include, ...(zombieOnly ? { zombieWavesStarter: true } : {}), ...sports, ...(physicsSandbox ? { physicsSandboxStarter: true } : {}) };
   }
   return undefined;
 }

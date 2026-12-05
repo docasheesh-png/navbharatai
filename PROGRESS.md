@@ -7254,6 +7254,14 @@ The admin picked a car from the game library. It showed in the preview, but once
      counted in NavBharatAI's free-user budget while also being on the user's bill, and is skipped when free users have exhausted the cap.
      Needs a payer flag separate from the model allowance; which builds are "platform-paid" is the admin's call.
   4. `glm-4.6v-flashx` (not on any chain) would match the `glm-4.7-flashx` row; no verified price for it is in the repo.
+### 2026-12-05 — Q-3730: a write that began before account deletion cannot land after it
+- One marker, `accountErasureStartedAt` on `session_revocations/{uid}`, written by DELETE /api/profile before any eraser
+  (`src/server/lib/accountErasure.ts`). New requests from that account are refused centrally (`readSessionCutoff`);
+  in-flight signing-key saves and native build creates re-read it inside their transaction and answer 410.
+- Signing-key events (save, export, delete, sign) now commit in the same transaction as the key row they describe.
+- Lock: `tests/aWriteCannotOutliveItsAccount.test.ts` (race, routes, order, census), proven by reversion.
+- Open limit: other user-scoped stores rely on the central refusal only (a request already past its identity check when
+  deletion starts). Extending the in-transaction check to them is the next step for this class.
 ## 2026-12-05 — A chat answer cut by its length limit no longer says "interrupted, please try again"
 
 User report (AI reply flagged "False or misleading"): a Hindi answer about differentiation formulas stopped after its

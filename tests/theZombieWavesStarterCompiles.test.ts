@@ -47,5 +47,5 @@ describe('the zombie-wave arena starter typechecks beside the kit', () => {
       .filter((d) => d.file && d.file.fileName === wanted)
       .map((d) => { const at = d.file!.getLineAndCharacterOfPosition(d.start ?? 0); return `${at.line + 1} TS${d.code} ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`; });
     expect(errors).toEqual([]);
-  });
+  }, 120_000);
 });

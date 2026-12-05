@@ -8,8 +8,6 @@ export const GAME_STARTERS: ReadonlyArray<{ name: string; module: string; genre:
   { name: 'LaneRunnerGame', module: 'lanerunnergame', genre: 'runner' },
   // Written by generate_open_world (not a shell module): a player on the Athree map, with a city on request.
   { name: 'OpenWorldGame', module: 'openworldgame', genre: 'open-world' },
-  // Written by generate_game_shell only for a 3D shooter / zombie request (not a shell module): a zombie-wave arena.
-  { name: 'ZombieWavesGame', module: 'zombiewavesgame', genre: 'shooter' },
 ];
 
 /** The starter names as a regex alternation, for the readers above. */

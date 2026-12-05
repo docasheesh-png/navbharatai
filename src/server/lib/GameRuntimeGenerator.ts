@@ -33,6 +33,7 @@ export interface GameRuntimeResult {
 }
 
 import { INDIC_GAME_STRINGS, INDIC_GAME_LANGUAGES } from './gameStringsIndic';
+import { RHYTHM_STAGE_PATH, RHYTHM_STAGE, RHYTHM_STARTER_PATH, RHYTHM_STARTER } from './GameRhythmStarter';
 
 /** The nine Indian-language tables, as TypeScript the kit's strings.ts compiles (JSON is valid TS; no backtick inside). */
 const INDIC_TABLES = INDIC_GAME_LANGUAGES.map((l) => '  ' + l + ': ' + JSON.stringify(INDIC_GAME_STRINGS[l]) + ',').join('\n');
@@ -3283,7 +3284,7 @@ export function gameRulesFileText(rules: readonly GameRuleData[], combat: Combat
   ].join('\n');
 }
 
-export function generateGameRuntime(include?: string[], opts: { rules?: unknown; combat?: unknown } = {}): GameRuntimeResult {
+export function generateGameRuntime(include?: string[], opts: { rules?: unknown; combat?: unknown; rhythmStarter?: boolean } = {}): GameRuntimeResult {
   const wanted = Array.isArray(include) && include.length
     ? new Set(include.map((s) => String(s || '').trim().toLowerCase()).filter(Boolean))
     : null;
@@ -3324,6 +3325,10 @@ export function generateGameRuntime(include?: string[], opts: { rules?: unknown;
   const rules = cleanGameRules(opts.rules);
   const combat = cleanCombatData(opts.combat);
   if ((rules.length || Object.keys(combat).length) && files['src/game/core/rules.ts']) files[GAME_RULES_FILE] = gameRulesFileText(rules, combat);
+  // 🥁 THE RHYTHM STARTER (game-maker plan P3, E5 #6): a rhythm request gets the ready four-lane rhythm game with the
+  // runtime (the runtime is the one layer every flat game gets).
+  const rhythm = opts.rhythmStarter === true;
+  if (rhythm) { files[RHYTHM_STAGE_PATH] = RHYTHM_STAGE; files[RHYTHM_STARTER_PATH] = RHYTHM_STARTER; }
 
   return {
     files,
@@ -3369,6 +3374,13 @@ export function generateGameRuntime(include?: string[], opts: { rules?: unknown;
       '- const run = new LaneRunner({ lanes: 3 }); in update: for (const ev of run.update(dt, runnerInput(input))) react to\n' +
       "  'crash' (game over), 'coin', 'jump', 'slide'. Draw the player at (run.x, run.y, run.distance) and each obstacle at\n" +
       '  (run.laneX(o.lane), 0, o.z). Every row leaves a reachable free lane; hits are swept, so no speed tunnels through.\n' +
-      '- A side-scroller (one line, jump and duck) is new LaneRunner({ lanes: 1 }) with z drawn across the screen.',
+      '- A side-scroller (one line, jump and duck) is new LaneRunner({ lanes: 1 }) with z drawn across the screen.' +
+      (rhythm
+        ? '\n🥁 THE RHYTHM GAME ALREADY PLAYS ON DISK: src/game/rhythm/RhythmGame.ts (on src/game/rhythm/canvasStage.ts) — four lanes, '
+          + 'notes timed on the audio clock, perfect / good / miss, combo, accuracy and grade, three songs as step charts, and "Time the beat" '
+          + 'latency calibration. Mount it once from src/App.tsx: import { mountRhythmGame } from \'./game/rhythm/RhythmGame\'; '
+          + 'const game = mountRhythmGame(ref.current) in a useEffect on a full-size <div ref={ref} />, and game.dispose() on unmount. '
+          + 'Make it the user\'s game by editing it or its options (songs, timing windows); never write a second rhythm game beside it.'
+        : ''),
   };
 }

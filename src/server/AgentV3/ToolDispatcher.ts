@@ -11072,7 +11072,7 @@ export class ToolDispatcher {
           ? grRec.include.filter((v): v is string => typeof v === 'string')
           : undefined;
         // The rules the user named (gameRules.ts → gameKitRecipeInput) arrive as data and become src/game/gameRules.ts.
-        const gr = generateGameRuntime(grInclude, { rules: grRec.rules, combat: grRec.combat });
+        const gr = generateGameRuntime(grInclude, { rules: grRec.rules, combat: grRec.combat, rhythmStarter: grRec.rhythmStarter === true });
         const grWritten = await this.writeRecipeFiles(gr.files, agent);
         const grLayers = await this.addMissingRecipeLayers(gr.files, agent);
         this.scheduleCheckpoint('game runtime');

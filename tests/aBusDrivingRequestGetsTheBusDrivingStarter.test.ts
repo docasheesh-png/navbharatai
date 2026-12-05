@@ -23,7 +23,7 @@ describe('a bus driving game gets the ready bus driving starter', () => {
     expect(starters('bus driving game 2d')).toEqual([]);
     expect(starters('bus racing game')).toEqual([]);
     expect(starters('car driving game')).toEqual([]);
-    expect(starters('train simulator game banao')).toEqual([]);
+    expect(starters('train simulator game banao')).toEqual(['trainSimStarter']); // a train simulator has its own starter
   });
 
   it('one starter per game with the intent line', () => {
@@ -39,9 +39,9 @@ describe('a bus driving game gets the ready bus driving starter', () => {
     expect(starters('horror game\n[intent: bus driving simulator 3d]')).toEqual(['horrorStarter']);
     expect(starters('horror bus driving game')).toEqual([]);
     // The user's own words name another simulator (a train or a flight simulator): the intent line's bus simulator is not added.
-    expect(starters('train simulator game\n[intent: bus driving simulator 3d]')).toEqual([]);
+    expect(starters('train simulator game\n[intent: bus driving simulator 3d]')).toEqual(['trainSimStarter']);
     expect(starters('flight simulator game\n[intent: bus driving simulator 3d]')).toEqual([]);
-    expect(starters('ट्रेन सिम्युलेटर गेम\n[intent: bus driving simulator 3d]')).toEqual([]);
+    expect(starters('ट्रेन सिम्युलेटर गेम\n[intent: bus driving simulator 3d]')).toEqual(['trainSimStarter']);
   });
 
   it('a big / open world wish drives on the big map, without the bus starter', () => {

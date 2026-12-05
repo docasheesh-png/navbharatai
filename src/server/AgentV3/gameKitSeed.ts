@@ -78,6 +78,7 @@ import { gameLanguageForRequest, gameLanguageHandoff } from './gameLanguage';
 import { wantsSceneObjects, heroObjectContract, namesFlatGame } from '../lib/heroObjectSpec';
 import { namesPhysicsSandbox } from './physicsSandboxWords';
 import { namesHorror } from './horrorWords';
+import { namesTrainSim } from './trainSimWords';
 import { namesBusDriving } from './drivingSimWords';
 import { world2dIntent } from './world2dIntent';
 import { ACTION_VISIBLE_RULE } from './actionVisibility';
@@ -205,7 +206,10 @@ export function gameKitPlan(prompt: string | null | undefined, framework?: strin
     // on-foot starter beside the house. A horror request that gets the horror starter gets no map and no on-foot starter.
     // A horror request that asks for a big / open world in the user's own words keeps the big map, like the zombie arena.
     const horrorHouse = horrorStarterWanted(text) && !largeWorldIntent(requestOwnWords(text)).wants;
-    const map: GameKitRecipe[] = !horrorHouse && !physicsSandbox && !zombieArena && athreeMapEnabled() && athreeMapIntent({ prompt: text, seedKey: 'seed-plan' }).use ? ['generate_athree_map'] : [];
+    // 🚆 A TRAIN SIMULATOR IS A LINE, NOT AN OPEN WORLD (game-maker plan P5, E5 #8): a train simulator request that gets the
+    // train starter gets no big map, unless the user asked for a big / open world in their own words.
+    const trainLine = trainSimWanted(text) && !largeWorldIntent(requestOwnWords(text)).wants;
+    const map: GameKitRecipe[] = !horrorHouse && !trainLine && !physicsSandbox && !zombieArena && athreeMapEnabled() && athreeMapIntent({ prompt: text, seedKey: 'seed-plan' }).use ? ['generate_athree_map'] : [];
     // 🧍 AND THE PLAYER IS PUT ON IT (failedbr #2485, 2026-11-21 — "map aya hi nahi, bas ek character … hawa me move kar raha
     // hai"). The map and the shell were laid side by side with nothing joining them, and the join was left to the builder.
     // A game played on foot on the big map gets the open-world starter after the shell: a player standing on the map,
@@ -443,6 +447,9 @@ export function gameKitWants3D(prompt: string | null | undefined): boolean {
   // 🕯️ A HORROR GAME IS A DARK 3D HOUSE (game-maker plan P5, E5 #11): first-person corridors, fog and a flashlight
   // need the 3D shell; a horror request got the flat kit and the builder wrote the house by hand. 3D unless it says 2D.
   if (horrorWordAddsHouse(text)) return !namesFlatGame(text);
+  // 🚆 A TRAIN SIMULATOR IS 3D (game-maker plan P5, E5 #8): the ready train simulator starter is a 3D train on a railway
+  // line with stations and signals. 3D unless the user says 2D.
+  if (trainSimWanted(text)) return true;
   // 🚌 A BUS DRIVING SIMULATOR IS 3D (game-maker plan P5, E5 #8): the ready bus driving starter is a 3D bus on a road with
   // bus stops, so a bus driving request got the flat kit and no starter. 3D unless the user says 2D.
   if (busDrivingWanted(text)) return true;
@@ -524,6 +531,26 @@ export function horrorStarterWanted(request: string | null | undefined): boolean
   try { return turnIsGame(text) && !namesFlatGame(text); } catch { return false; }
 }
 
+/**
+ * 🚆 A TRAIN WORD ONLY ADDS THE TRAIN SIMULATOR TO A GAME OF NO OTHER NAMED KIND (game-maker plan P5, E5 #8). A train word
+ * beside another named kind ("train racing game", "horror train game") keeps that kind's own build. Read from the user's
+ * own words: the intent reader's line under them is not the user's words. PURE.
+ */
+const TRAIN_OTHER_KIND_WORDS = /\b(?:rts|real[\s-]?time\s+strategy|tower\s*defen[cs]e|voxel|archery|rhythm|idle|tycoon|clicker|hide\s*(?:and|&|n)\s*seek|racing|race|runner|running|platformer|platform|puzzles?|horror|scary|haunted|zombie|bus|flight|airplane|aeroplane|aircraft|helicopter|football|soccer|basketball|cricket)\b|टॉवर\s*डिफेंस|रेसिंग|दौड़|बस|उड़ान|फ्लाइट|फ़्लाइट/i;
+
+/** Does the request get the ready train simulator starter? Only a game the words call a train / railway simulator, never one it says is 2D. PURE. */
+export function trainSimWanted(request: string | null | undefined): boolean {
+  const text = String(request ?? '');
+  if (!namesTrainSim(text)) return false;
+  const own = requestOwnWords(text);
+  if (TRAIN_OTHER_KIND_WORDS.test(own) || namesPhysicsSandbox(own)) return false;
+  try {
+    const g = buildGameContract(own).genre;
+    if (!(g === 'unknown' || g === 'simulator')) return false;
+  } catch { return false; }
+  try { return turnIsGame(text) && !namesFlatGame(text); } catch { return false; }
+}
+
 /** Does the request get the ready bus driving simulator starter? Only a game the words call a bus driving / bus simulator, never one it says is 2D. PURE. */
 export function busDrivingWanted(request: string | null | undefined): boolean {
   const text = String(request ?? '');
@@ -539,8 +566,8 @@ export function busDrivingWanted(request: string | null | undefined): boolean {
 }
 
 // Another simulator the user's own words name (a train or a flight simulator) keeps its own build too (review of the bus PR, 2026-12-05).
+// Another simulator the user's own words name (a train or a flight simulator) keeps its own build too (review of the bus PR, 2026-12-05).
 const BUS_OTHER_KIND_WORDS = /\b(?:rts|real[\s-]?time\s+strategy|tower\s*defen[cs]e|voxel|archery|rhythm|idle|tycoon|clicker|hide\s*(?:and|&|n)\s*seek|racing|race|runner|running|platformer|platform|puzzles?|horror|scary|haunted|zombie|trains?|railway|rail|flight|airplane|aeroplane|plane|aircraft|jets?|helicopter|football|soccer|basketball|cricket)\b|टॉवर\s*डिफेंस|रेसिंग|दौड़|ट्रेन|रेल|उड़ान|फ्लाइट|फ़्लाइट/i;
-
 /** Does the request get the ready idle starter? Only a game the words call idle / tycoon / clicker, never one it says is 3D. PURE. */
 export function idleStarterWanted(request: string | null | undefined): boolean {
   const text = String(request ?? '');
@@ -642,6 +669,10 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
     // fuses, a stalker, an exit) with the shell.
     // A horror request that asks for a big / open world keeps the open-world starter only (one starter per game).
     const horror = horrorStarterWanted(request) && !largeWorldIntent(requestOwnWords(request)).wants;
+    // 🚆 THE TRAIN SIMULATOR STARTER (game-maker plan P5, E5 #8): a train simulator request gets the ready train on a railway
+    // line with stations and signals (stop at the platform, open the doors) with the shell.
+    // A train simulator request that asks for a big / open world drives on the big map instead (one world per game).
+    const trainSim = trainSimWanted(request) && !largeWorldIntent(requestOwnWords(request)).wants;
     // 🚌 THE BUS DRIVING SIMULATOR STARTER (game-maker plan P5, E5 #8): a bus driving request gets the ready bus on a road
     // with bus stops (stop in the bay, open the doors, passengers get on and off) with the shell.
     // A bus driving request that asks for a big / open world drives on the big map instead (one world per game).
@@ -674,6 +705,11 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
         const ownInclude = include.filter((m) => { const st = GAME_STARTERS.find((x) => x.module === m); return !st || st.genre === 'unknown'; });
         return { include: ownInclude, horrorStarter: true };
       }
+      // The user's own train simulator words chose the train simulator: the intent line does not bring in another starter.
+      if (trainSim && trainSimWanted(own)) {
+        const ownInclude = include.filter((m) => { const st = GAME_STARTERS.find((x) => x.module === m); return !st || st.genre === 'unknown'; });
+        return { include: ownInclude, trainSimStarter: true };
+      }
       // The user's own bus driving words chose the bus simulator: the intent line does not bring in another starter
       // (game-maker plan P5, E5 #8).
       if (busDriving && busDrivingWanted(own)) {
@@ -687,18 +723,20 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
       if (physicsSandbox) return { include, physicsSandboxStarter: true };
       if (horror) return { include, horrorStarter: true };
       // The user's own words named another kind that has a ready starter module in the shell (the racing road, the lane
-      // runner): the intent line's bus simulator does not ride beside it (one starter per game).
+      // runner): the intent line's train or bus simulator does not ride beside it (one starter per game).
       if (include.some((m) => { const st = GAME_STARTERS.find((x) => x.module === m); return !!st && st.genre !== 'unknown'; })) return { include };
+      if (trainSim) return { include, trainSimStarter: true };
       if (busDriving) return { include, busDrivingStarter: true };
     }
     // ⚽🧟 ONE STARTER PER GAME, also for the user's own mixed words ("zombie football game"): a sport starter wins over the
     // zombie arena, so the shell never carries two starters.
     // The physics sandbox starter wins over the zombie arena too, the same order the intent-line rule uses (sport, then the
     // physics sandbox, then the zombie arena).
-    const zombieOnly = zombie && !sports.footballStarter && !sports.basketballStarter && !physicsSandbox && !horror && !busDriving;
+    const zombieOnly = zombie && !sports.footballStarter && !sports.basketballStarter && !physicsSandbox && !horror && !busDriving && !trainSim;
     const horrorOnly = horror && !sports.footballStarter && !sports.basketballStarter && !physicsSandbox;
     const busOnly = busDriving && !sports.footballStarter && !sports.basketballStarter && !physicsSandbox && !horror;
-    return { include, ...(zombieOnly ? { zombieWavesStarter: true } : {}), ...sports, ...(physicsSandbox ? { physicsSandboxStarter: true } : {}), ...(horrorOnly ? { horrorStarter: true } : {}), ...(busOnly ? { busDrivingStarter: true } : {}) };
+    const trainOnly = trainSim && !sports.footballStarter && !sports.basketballStarter && !physicsSandbox && !horror && !busDriving;
+    return { include, ...(zombieOnly ? { zombieWavesStarter: true } : {}), ...sports, ...(physicsSandbox ? { physicsSandboxStarter: true } : {}), ...(horrorOnly ? { horrorStarter: true } : {}), ...(busOnly ? { busDrivingStarter: true } : {}), ...(trainOnly ? { trainSimStarter: true } : {}) };
   }
   return undefined;
 }

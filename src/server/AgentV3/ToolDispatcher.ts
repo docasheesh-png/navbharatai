@@ -10956,7 +10956,7 @@ export class ToolDispatcher {
         const gshInclude = Array.isArray(gshRec.include)
           ? gshRec.include.filter((v): v is string => typeof v === 'string')
           : undefined;
-        const gsh = generateGameShell(gshInclude, { zombieWavesStarter: gshRec.zombieWavesStarter === true, footballStarter: gshRec.footballStarter === true, basketballStarter: gshRec.basketballStarter === true, physicsSandboxStarter: gshRec.physicsSandboxStarter === true, horrorStarter: gshRec.horrorStarter === true, busDrivingStarter: gshRec.busDrivingStarter === true });
+        const gsh = generateGameShell(gshInclude, { zombieWavesStarter: gshRec.zombieWavesStarter === true, footballStarter: gshRec.footballStarter === true, basketballStarter: gshRec.basketballStarter === true, physicsSandboxStarter: gshRec.physicsSandboxStarter === true, horrorStarter: gshRec.horrorStarter === true, busDrivingStarter: gshRec.busDrivingStarter === true, trainSimStarter: gshRec.trainSimStarter === true });
         // 🎲 A race starter (or an action town) this call CREATES gets this project's own seed (src/game/gameSeed.ts); one that
         // already existed keeps the road and the town it had. "Created" is read from the writes themselves (recipeCreated).
         this.recipeCreated.delete(RACE_STARTER_PATH); this.recipeCreated.delete(ACTION_TOWN_PATH);

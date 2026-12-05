@@ -625,7 +625,7 @@ export function voxelWanted(request: string | null | undefined): boolean {
   if (VOXEL_OTHER_KIND_WORDS.test(own) || namesPhysicsSandbox(own)) return false;
   try {
     const g = buildGameContract(own).genre;
-    if (!(g === 'unknown' || g === 'sandbox')) return false;
+    if (!(g === 'unknown' || (g as string) === 'sandbox')) return false;
   } catch { return false; }
   try { return turnIsGame(text) && !namesFlatGame(text); } catch { return false; }
 }

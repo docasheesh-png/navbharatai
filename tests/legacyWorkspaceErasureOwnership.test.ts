@@ -63,6 +63,11 @@ vi.mock('../src/server/lib/serverDb', async (original) => ({
 }));
 // The real attachment backend has separate transactional deletion coverage.
 // This fixture owns workspace erasure; model its new mandatory prerequisite explicitly.
+// Q-3730: the route writes the account-erasure marker first; these tests are about what is erased after it.
+vi.mock('../src/server/lib/accountErasure', async (original) => ({
+  ...(await original<typeof import('../src/server/lib/accountErasure')>()),
+  accountErasureMarker: () => ({ mark: async () => {}, clear: async () => {} }),
+}));
 vi.mock('../src/server/lib/proAttachmentStore', () => ({ proAttachmentStore: { erase: state.eraseOriginals } }));
 vi.mock('firebase-admin', async (original) => ({
   ...await original<typeof import('firebase-admin')>(), apps: [{}], initializeApp: vi.fn(),

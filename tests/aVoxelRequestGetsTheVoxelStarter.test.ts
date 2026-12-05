@@ -28,6 +28,11 @@ describe('a voxel game gets the ready voxel sandbox starter', () => {
     expect(starters('racing game\n[intent: voxel sandbox 3d]')).toEqual([]);
     expect(starters('horror game\n[intent: voxel sandbox 3d]')).toEqual(['horrorStarter']);
     expect(starters('game banao\n[intent: voxel sandbox 3d]')).toEqual(['voxelStarter']);
+    // The user's own words win over the intent line, and the shell carries one starter (bus, train and flight are ready simulators).
+    expect(starters('voxel sandbox game\n[intent: football game 3d]')).toEqual(['voxelStarter']);
+    expect(starters('voxel sandbox game\n[intent: train simulator 3d]')).toEqual(['voxelStarter']);
+    expect(starters('train simulator game\n[intent: voxel sandbox 3d]')).toEqual(['trainSimStarter']);
+    expect(starters('minecraft sandbox game')).toEqual(['voxelStarter']);
   });
 
   it('the shell writes the voxel file only when asked', () => {

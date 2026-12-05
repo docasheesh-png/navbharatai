@@ -14,6 +14,7 @@
 // A build is never reported complete before its validated file is retrievable, and a failed, cancelled or
 // expired build is never charged.
 
+import { ACCOUNT_ERASURE_ANSWER, isAccountErasureError } from '../accountErasure';
 import { loadAppFilesForShip, prepareMobileProject } from './prepareMobileProject';
 import { planFromWorkflow, renderNativeBuildScript } from './workflowScript';
 import { SIGN_DIR, SIGN_SCRIPT, inspectionMismatch, isSafeAlias, parseSignOutput } from './nativeSigning';
@@ -212,7 +213,15 @@ export async function startNativeBuild(input: StartInput, deps: RunnerDeps = def
     artifact: null, billingRef: null, billingExempt: mobileBuildBillingExempt(input.identity),
     logTail: [], leaseUntil: null, outputPath: plan0Path,
   };
-  const { job: stored, created } = await createJobIfAbsent(job);
+  let made: Awaited<ReturnType<typeof createJobIfAbsent>>;
+  try {
+    made = await createJobIfAbsent(job);
+  } catch (e) {
+    // A build started from another tab while the account is being deleted creates no row (Q-3730).
+    if (isAccountErasureError(e)) return { ok: false, status: 410, body: { ...ACCOUNT_ERASURE_ANSWER } };
+    throw e;
+  }
+  const { job: stored, created } = made;
   if (!created) return { ok: true, job: stored, created: false };
 
   try {

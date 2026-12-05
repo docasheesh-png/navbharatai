@@ -407,7 +407,7 @@ describe('test chat provider isolation and admission', () => {
     expect(fake.mitrifyClient).toHaveBeenCalledOnce();
     expect(fake.mitrifyClient.mock.calls[0]?.[0]).toEqual(expect.objectContaining({ MITRIFY_MODEL: 'mitrify/auto-cheap', MITRIFY_API_KEY: 'synthetic-mitrify-key-value' }));
     expect(fake.mitrifyChat).toHaveBeenCalledOnce();
-    expect(fake.mitrifyChat.mock.calls[0]?.[0]).toMatchObject({ max_tokens: 250, stream: true, messages: action.messages });
+    expect(fake.mitrifyChat.mock.calls[0]?.[0]).toMatchObject({ max_tokens: 1024, stream: true, messages: action.messages });
     expect(fetch).toHaveBeenCalledWith('https://mitrify.com/v1/models', expect.objectContaining({
       method: 'GET', headers: expect.objectContaining({ Authorization: 'Bearer synthetic-mitrify-key-value', Accept: 'application/json' }),
     }));
@@ -416,11 +416,13 @@ describe('test chat provider isolation and admission', () => {
     expect(fake.reserve).toHaveBeenCalledOnce();
     expect(process.env.MITRIFY_CHAIN_ENABLED).toBe('0');
   });
-  it('caps a Mitrify admin send at the shared user-chain reply token limit', async () => {
+  // User report 2026-12-05: Mitrify picks its model at run time and may reason first, so main chat and this page both
+  // send it the run-time-picked supplier budget (FreeChain/lengthLimit.ts), never a bare reply cap below it.
+  it.each([[180, 1024], [2000, 1024]])('sends Mitrify the shared supplier budget (reply cap %i -> %i, page ceiling 1024)', async (replyMaxTokens, expected) => {
     vi.stubEnv('MITRIFY_API_KEY', 'synthetic-mitrify-key-value');
-    fake.budgetConfig.mockReturnValue(budget({ features: { monthlyCap: true, monthlyCapNanoUsd: 1000, replyMaxTokens: 180 } }));
+    fake.budgetConfig.mockReturnValue(budget({ features: { monthlyCap: true, monthlyCapNanoUsd: 1000, replyMaxTokens } }));
     await runTestChat({ ...action, provider: 'mitrify' }, 'actor', new AbortController().signal);
-    expect(fake.mitrifyChat.mock.calls[0]?.[0]).toMatchObject({ max_tokens: 180, stream: true });
+    expect(fake.mitrifyChat.mock.calls[0]?.[0]).toMatchObject({ max_tokens: expected, stream: true });
   });
   it('explains a Mitrify HTTP 504 as a provider gateway timeout', async () => {
     vi.stubEnv('MITRIFY_API_KEY', 'synthetic-mitrify-key-value');

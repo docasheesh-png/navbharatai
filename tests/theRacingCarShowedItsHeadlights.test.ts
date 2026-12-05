@@ -338,7 +338,7 @@ describe('1d · the route seeds the kit before the first model call, behind ever
 
   it('runs only on a new build of a fresh workspace, never an edit, import, module, template or pasted page', () => {
     expect(block).toContain("if (intent === 'new_build' && !projectModuleRef && !isImportTurn) {");
-    expect(block).toContain('gameKitPlan(gameTurnRequest(prompt, milestoneRequest), framework)');
+    expect(block).toContain('gameKitPlan(kitRequest, framework)');
     expect(block).toContain('} else if (!gameKitSeedEnabled()) {');
     expect(block).toContain('} else if (goldenPreseeded) {');
     expect(block).toContain('} else if (pastedSeed.size > 0) {');
@@ -346,7 +346,7 @@ describe('1d · the route seeds the kit before the first model call, behind ever
   });
 
   it('goes through the dispatcher exactly as a model call would, with the plan bookkeeping muted', () => {
-    expect(block).toContain("const recipeInput = gameKitRecipeInput(recipe, kitPlan, gameTurnRequest(prompt, milestoneRequest));");
+    expect(block).toContain("const recipeInput = gameKitRecipeInput(recipe, kitPlan, kitRequest);");
     expect(block).toContain("dispatcher.dispatch({ id: `game-kit-${recipe}`, name: 'run_recipe', input: { name: recipe, ...(recipeInput ? { input: recipeInput } : {}) } }, 'architect', { signal: abort.signal })");
     const on = block.indexOf('platformSeedInFlight = true;');
     const off = block.indexOf('platformSeedInFlight = false;');
@@ -360,9 +360,9 @@ describe('1d · the route seeds the kit before the first model call, behind ever
   it('remembers every seeded file as ours, hands the builder the kit, and says so in the report', () => {
     expect(block).toContain('preseededGolden.set(kp, kc);');
     expect(block).toContain('kitSeededFiles.set(kp, kc);');
-    expect(block).toContain('buildPrompt = `${gameKitHandoffBlock(kitResults, { flat: !wantsSceneObjects(gameTurnRequest(prompt, milestoneRequest)), request: gameTurnRequest(prompt, milestoneRequest), endlessRaceCourse: endlessRace })}\\n\\n---\\n\\n${buildPrompt}`;');
+    expect(block).toContain('buildPrompt = `${gameKitHandoffBlock(kitResults, { flat: !wantsSceneObjects(kitRequest), request: kitRequest, endlessRaceCourse: endlessRace })}\\n\\n---\\n\\n${buildPrompt}`;');
     // Scope/API ownership is now separate from successful seeding, not removed.
-    expect(block).toContain('const gameHandoff = gameTurnHandoff(gameTurnRequest(prompt, milestoneRequest),');
+    expect(block).toContain('const gameHandoff = gameTurnHandoff(kitRequestForTurn ?? gameTurnRequest(prompt, milestoneRequest),');
     expect(block).toContain('requestContractRef.contract = gameContract');
     expect(block).toContain('buildPrompt = `${gameHandoff.block}');
     expect(block).toContain("code: 'GAME_KIT_SEEDED'");

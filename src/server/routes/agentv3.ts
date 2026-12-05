@@ -572,6 +572,8 @@ import type { TurnRunner } from '../AgentV3/ClaudeClient';
 import { withStopSignal } from '../AgentV3/stopSignal';
 import { withAnswerNotDeliberation } from '../AgentV3/answerNotDeliberate';
 import { AIRouterManager } from '../AI/AIRouterManager';
+import { kitIntentFor, kitIntentMessage, type KitIntent } from '../AgentV3/gameIntentReader';
+import { buildGenreSpec } from '../AgentV3/genreRegistry';
 import { buildDocumentContext } from '../lib/attachmentText';
 import { redactPII, redactEventForUser } from '../AgentV3/SourceSecretRedactor';
 import { userConversationView, userResultEvent } from '../AgentV3/userChargeView';
@@ -19632,8 +19634,36 @@ async function noteBuildOutcome(
         write: async (p, c) => { await actuator.writeFile(workspaceId, p, c); writtenFiles.set(p, c); preseededGolden.set(p, c); }, record: (issue) => buildDiag.record(issue),
         showMap: (card) => events.emit({ type: 'map_preview', card, ts: Date.now() }),
         ...(verified?.uid ? { savedMaps: () => listSavedMaps(verified.uid) } : {}) }), buildPrompt);
+      let kitRequestForTurn: string | null = null;
       if (intent === 'new_build' && !projectModuleRef && !isImportTurn) {
-        const kitPlan: GameKitRecipe[] = (() => { try { return gameKitPlan(gameTurnRequest(prompt, milestoneRequest), framework); } catch { return []; } })();
+        // 🧭 THE GAME IS BUILT FROM THE USER'S INTENTION, NOT ONLY THEIR WORDS (owner t421u, 2026-12-05). When the keyword readers
+        // did not name a game family ("gaadi wala game jisme police peeche aaye", "zombie game", any language), ONE structured
+        // call through the same free router the intention reader uses maps the request to a genre-registry family and view
+        // (gameIntentReader.ts); the read intent is appended to what the kit seed reads, never replacing the user's words. A
+        // failure, a timeout (4 s) or an answer outside the registry leaves the keyword reading exactly as before; an app
+        // request is never made a game. Kill switch AGENTV3_GAME_INTENT_READER=off.
+        const kitRequestRaw = gameTurnRequest(prompt, milestoneRequest);
+        let kitIntent: KitIntent = { request: kitRequestRaw, builderLine: '', outcome: 'not-asked', reading: null };
+        try {
+          const kwSpec = buildGenreSpec(kitRequestRaw, framework ?? 'vite-react');
+          kitIntent = await kitIntentFor(kitRequestRaw, { isGame: kwSpec.isGame, family: kwSpec.family },
+            async (p) => {
+              // Counted in the build's own call ledger (llmCalls), with the engine that answered; the free router is the same one
+              // the intention reader uses, so its private-turn / free-chain rules apply unchanged.
+              const t0 = Date.now();
+              const r = (await AIRouterManager.getRouter('free').route(p, 'You read what a user wants built. Reply with one JSON object only.')).response;
+              try { buildDiag.recordLlmCall({ ok: true, provider: r.provider, model: r.model, latencyMs: Date.now() - t0, promptPreview: p, responsePreview: r.content,
+                ...(r.usage ? { inputTokens: r.usage.inputTokens, outputTokens: r.usage.outputTokens } : {}) }); } catch { /* best-effort */ }
+              return r.content;
+            });
+        } catch { /* the keyword reading stands */ }
+        if (kitIntent.outcome !== 'not-asked' && kitIntent.outcome !== 'not-a-game-turn') {
+          try { buildDiag.record({ phase: 'build', severity: 'info', code: 'GAME_INTENT_READ', autoResolved: true, message: kitIntentMessage(kitIntent) }); } catch { /* best-effort */ }
+        }
+        const kitRequest = kitIntent.request;
+        if (kitRequest !== kitRequestRaw) kitRequestForTurn = kitRequest;
+        if (kitIntent.builderLine) buildPrompt = `${kitIntent.builderLine}\n\n---\n\n${buildPrompt}`;
+        const kitPlan: GameKitRecipe[] = (() => { try { return gameKitPlan(kitRequest, framework); } catch { return []; } })();
         if (kitPlan.length === 0) {
           gameKitSkipReason = gameKitFrameworkSupported(framework)
             ? 'this request is not a game the kit serves'
@@ -19679,7 +19709,7 @@ async function noteBuildOutcome(
                 for (const recipe of kitPlan) {
                   if (abort.signal.aborted) break;
                   // A 2D plan takes the effects layer's SOUND half only — its particles would install three.js.
-                  const recipeInput = gameKitRecipeInput(recipe, kitPlan, gameTurnRequest(prompt, milestoneRequest));
+                  const recipeInput = gameKitRecipeInput(recipe, kitPlan, kitRequest);
                   const recipeStartedAt = Date.now();
                   const r = await dispatcher.dispatch({ id: `game-kit-${recipe}`, name: 'run_recipe', input: { name: recipe, ...(recipeInput ? { input: recipeInput } : {}) } }, 'architect', { signal: abort.signal });
                   kitResults.push({ recipe, ok: !r.is_error, content: String(r.content ?? ''), ms: Date.now() - recipeStartedAt });
@@ -19751,7 +19781,7 @@ async function noteBuildOutcome(
                   buildDiag.record({ phase: 'build', severity: 'info', code: 'RACE_COURSE_ENDLESS', autoResolved: true,
                     message: 'The request is a race and says nothing about its course, so the builder is instructed to use NavBharatAI\'s editable endless road library (twelve 10–100 km maps by default). Actual use is checked separately.' });
                 }
-                buildPrompt = `${gameKitHandoffBlock(kitResults, { flat: !wantsSceneObjects(gameTurnRequest(prompt, milestoneRequest)), request: gameTurnRequest(prompt, milestoneRequest), endlessRaceCourse: endlessRace })}\n\n---\n\n${buildPrompt}`;
+                buildPrompt = `${gameKitHandoffBlock(kitResults, { flat: !wantsSceneObjects(kitRequest), request: kitRequest, endlessRaceCourse: endlessRace })}\n\n---\n\n${buildPrompt}`;
                 // 🧩 The objects the user named that neither the library nor the kit provides go to the Object Forge, said per
                 // object, and checked after the build (forgeForMissing.ts, admin 2026-11-20). Only a 3D kit, only with the Forge on.
                 const missingObjects = forgeAssignment(gameTurnRequest(prompt, milestoneRequest), REVIEWED_GAME_ASSETS, { kit3D: gameKitSeeded.includes('generate_game_3d'), forgeOn: objectForgeEnabled() });
@@ -19790,7 +19820,7 @@ async function noteBuildOutcome(
       // BR1954: existing-game edits, skipped/failed seeds and golden games also receive the contract.
       // Reuse held source, including only acknowledged refresh/seed changes; no project reset or paid probe.
       try {
-        const gameHandoff = gameTurnHandoff(gameTurnRequest(prompt, milestoneRequest), {
+        const gameHandoff = gameTurnHandoff(kitRequestForTurn ?? gameTurnRequest(prompt, milestoneRequest), {
           ...(projectFilesAtTurnStart ?? {}), ...Object.fromEntries(writtenFiles),
         }, { writingRun: expectsArtifacts, moduleTurn: !!projectModuleRef, importTurn: isImportTurn, stopped: abort.signal.aborted });
         gameContract = gameHandoff.contract;

@@ -15,6 +15,7 @@
  * READ-ONLY BY DESIGN: nothing in the build path calls this yet, and it changes no reader's answer. It is the foundation
  * the genre starters (P3) and the genre playtest (P2) plug into. PURE — no I/O, no model call.
  */
+import { PHYSICS_SANDBOX_WORDS } from './physicsSandboxWords';
 import {
   asksForBattleRoyale,
   buildGameContract,
@@ -34,9 +35,10 @@ export type GenreFamily =
   | 'fps' | 'tps' | 'battle-royale'
   | 'rhythm' | 'idle' | 'horror' | 'voxel' | 'rts' | 'tower-defense'
   | 'sports-football' | 'sports-cricket' | 'sports-basketball'
+  | 'physics-sandbox'
   | 'archery' | 'hide-seek';
 
-export type StarterId = 'racing-road' | 'lane-runner' | 'open-world' | 'platformer-2d' | 'zombie-waves' | 'football-3d' | 'basketball-3d' | 'puzzle-pack' | 'rhythm' | 'idle';
+export type StarterId = 'racing-road' | 'lane-runner' | 'open-world' | 'platformer-2d' | 'zombie-waves' | 'football-3d' | 'basketball-3d' | 'puzzle-pack' | 'rhythm' | 'idle' | 'physics-sandbox';
 export type RulesKitId = 'india-games-pack' | 'fighting' | 'tower-defense';
 /** The same names as gameDesignDocument's PlaytestAdapter (kept here so the registry imports no design-doc code). */
 export type RegistryPlaytestAdapter = 'canvas-2d' | 'three-3d' | 'dom' | 'board' | 'puzzle' | 'racing' | 'shooter' | 'fighting';
@@ -87,6 +89,7 @@ export const GENRE_REGISTRY: readonly GenreRegistryRow[] = [
   row({ family: 'voxel', starter: null, rulesKit: null, playtestAdapter: 'three-3d', defaultControls: ['joystick', 'look', 'place', 'break'], assetSubjects: ['block'], missing: 'a chunked block world with place / break (Q-3485)' }),
   row({ family: 'archery', starter: null, rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['aim', 'draw', 'release'], assetSubjects: ['bow', 'arrow', 'target'], missing: 'aim, draw and arrow flight' }),
   row({ family: 'hide-seek', starter: null, rulesKit: null, playtestAdapter: 'three-3d', defaultControls: ['joystick', 'action'], assetSubjects: ['child', 'hiding-spot'], missing: 'seeker AI and hiding spots' }),
+  row({ family: 'physics-sandbox', starter: 'physics-sandbox', rulesKit: null, playtestAdapter: 'three-3d', defaultControls: ['tap', 'tool-pick'], assetSubjects: ['crate', 'ball'], missing: '' }),
   row({ family: 'unknown', starter: null, rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['action'], assetSubjects: [], missing: 'the genre itself is not read' }),
 ];
 
@@ -106,6 +109,7 @@ const UNKNOWN_FAMILIES: ReadonlyArray<[GenreFamily, RegExp]> = [
   // A Minecraft-style request is read by the ONE title catalogue (namesGameTitleOfKind 'sandbox'), never a private spelling.
   ['voxel', /\bvoxel\b|\bblock\s*(?:building|placing|world)\b/i],
   ['archery', /\barchery\b|\bbow\s*(?:and|&)\s*arrow\b|तीरंदाजी|तीरंदाज़ी/i],
+  ['physics-sandbox', PHYSICS_SANDBOX_WORDS],
   ['hide-seek', /\bhide\s*(?:and|&|n)\s*seek\b|लुका[\s-]*छिपी|छुपन[\s-]*छुपाई/i],
 ];
 const RTS = /\brts\b|\breal[\s-]?time\s+strategy\b/i;

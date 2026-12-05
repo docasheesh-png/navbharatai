@@ -7240,3 +7240,10 @@ The admin picked a car from the game library. It showed in the preview, but once
 - Lock: `tests/aWriteCannotOutliveItsAccount.test.ts` (race, routes, order, census), proven by reversion.
 - Open limit: other user-scoped stores rely on the central refusal only (a request already past its identity check when
   deletion starts). Extending the in-transaction check to them is the next step for this class.
+## 2026-12-05 — queue housekeeping: seven rows whose fixes merged on 2026-11-26 are closed
+
+Q-3462, Q-3465, Q-3466, Q-3467, Q-3468 (fixed in #4570, merged 2026-11-26) and Q-3463, Q-3470 (fixed in #4575,
+merged 2026-11-26) were still listed as "FIX IN PR" in `BUILD_REPORT_QUEUE.md`. Each fix is in `main` with its
+test (ledger above, 2026-11-26). The rows are removed from the open table and their IDs appended to
+`docs/claude/BUILD_REPORT_QUEUE_CLOSED.txt`. Still open from failedbr #2523/#2525: Q-3461 and Q-3469, both
+🟡 BLOCKED on an admin decision.

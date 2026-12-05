@@ -204,6 +204,9 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "6209269afb687b474c99a119e756fb0c220192ebbe98bed00f03be24b743dbdd",
     "eef2903c7eb3d686f15e58a0c363ec1138b2fd83a8280e56b9416448938571c1"
   ],
+  "src/game/VoxelGame.tsx": [
+    "cced389ecd6eea600fac9a6f17a9a85696b9232b7b6f698dffc38330a193ac2e"
+  ],
   "src/game/ZombieWavesGame.tsx": [
     "253c3d5c6e8344eed5313c9537730601aae8193145952a0cf00946ddcffe9dbe",
     "af665cc6403d24dbdb460cde58f305fb75621b09dcb49fa5e14ae97ac3660e9b"

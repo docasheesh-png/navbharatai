@@ -538,7 +538,8 @@ export function busDrivingWanted(request: string | null | undefined): boolean {
   try { return turnIsGame(text) && !namesFlatGame(text); } catch { return false; }
 }
 
-const BUS_OTHER_KIND_WORDS = /\b(?:rts|real[\s-]?time\s+strategy|tower\s*defen[cs]e|voxel|archery|rhythm|idle|tycoon|clicker|hide\s*(?:and|&|n)\s*seek|racing|race|runner|running|platformer|platform|puzzles?|horror|scary|haunted|zombie)\b|टॉवर\s*डिफेंस|रेसिंग|दौड़/i;
+// Another simulator the user's own words name (a train or a flight simulator) keeps its own build too (review of the bus PR, 2026-12-05).
+const BUS_OTHER_KIND_WORDS = /\b(?:rts|real[\s-]?time\s+strategy|tower\s*defen[cs]e|voxel|archery|rhythm|idle|tycoon|clicker|hide\s*(?:and|&|n)\s*seek|racing|race|runner|running|platformer|platform|puzzles?|horror|scary|haunted|zombie|trains?|railway|rail|flight|airplane|aeroplane|plane|aircraft|jets?|helicopter|football|soccer|basketball|cricket)\b|टॉवर\s*डिफेंस|रेसिंग|दौड़|ट्रेन|रेल|उड़ान|फ्लाइट|फ़्लाइट/i;
 
 /** Does the request get the ready idle starter? Only a game the words call idle / tycoon / clicker, never one it says is 3D. PURE. */
 export function idleStarterWanted(request: string | null | undefined): boolean {

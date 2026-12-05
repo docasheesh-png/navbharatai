@@ -106,7 +106,8 @@ export function createPractice(report: (status: PracticeStatus) => void, practic
         const distance=Math.hypot(dx,dz), move=outside||!!crate||distance>12;
         if (pickUp(match, i, p.x, p.z)) syncCrates();
         b.controller.update(dt,{moveX:move?dx/Math.max(1,distance):0,moveZ:move?dz/Math.max(1,distance):0,sprint:false,jumpPressed:false,jumpHeld:false});
-        b.body.root.rotation.y=Math.atan2(dx,dz); b.body.update(dt,b.controller.speed,b.controller.isGrounded);
+        // Within shot range of the player it is facing, a bot holds its arms up in the aim pose (humanoid.ts aim), as the player's body does.
+        b.body.root.rotation.y=Math.atan2(dx,dz); b.body.aim(goal===player && distance<26); b.body.update(dt,b.controller.speed,b.controller.isGrounded);
         if(Math.hypot(p.x,p.z)>zoneRadius(match.elapsed)) match.bots[i]=Math.max(0,match.bots[i]-12*dt);
         b.timer-=dt;
         if(b.timer<=0){ b.timer=1.4; const origin=p.clone().add(new THREE.Vector3(0,1.4,0)); direction.copy(player).add(new THREE.Vector3(0,1.2,0)).sub(origin); const range=direction.length(); ray.set(origin,direction.normalize()); ray.far=range;

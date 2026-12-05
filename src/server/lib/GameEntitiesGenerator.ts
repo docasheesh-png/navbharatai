@@ -436,6 +436,9 @@ export class Entities {
         continue;
       }
       const pos = e.object.position;
+      // 🎯 A shooter in a fight holds its gun up at the player between shots (the same aim pose as the player's body), not
+      // only for the instant of each 'fire'; walking somewhere it was sent, or out of the fight, the arms come down.
+      e.humanoid?.aim(!e.goal && e.hostile && e.config.role === 'ranged' && e.state.mode === 'attack');
       let vx = 0;
       let vz = 0;
       if (e.goal) {

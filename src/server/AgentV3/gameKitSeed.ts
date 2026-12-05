@@ -75,6 +75,7 @@ import { namedNonSmartphone } from './deviceTarget';
 import { analyzeRequirementGaps } from '../lib/RequirementGapAnalyzer';
 import { gameLanguageForRequest, gameLanguageHandoff } from './gameLanguage';
 import { wantsSceneObjects, heroObjectContract, namesFlatGame } from '../lib/heroObjectSpec';
+import { namesPhysicsSandbox } from './physicsSandboxWords';
 import { world2dIntent } from './world2dIntent';
 import { ACTION_VISIBLE_RULE } from './actionVisibility';
 import { PLACES_LINE_PREFIX, placesLine, worldRegionsFor, worldSettingFrom, worldSettingRule } from './worldSetting';
@@ -189,7 +190,11 @@ export function gameKitPlan(prompt: string | null | undefined, framework?: strin
     // system prompt ("run_recipe generate_athree_map"), so a weak builder never ran it and drew a 30×30 grid with five cubes;
     // a 2D game's big world was already seeded (generate_world_2d). The same reader the recipe itself uses decides, so the
     // seed can never lay a map under a game the recipe would refuse; it runs right after the 3D layer that installs three.js.
-    const map: GameKitRecipe[] = athreeMapEnabled() && athreeMapIntent({ prompt: text, seedKey: 'seed-plan' }).use ? ['generate_athree_map'] : [];
+    // 🧱 A PHYSICS SANDBOX IS NOT AN OPEN WORLD (game-maker plan P5, E5 #12): the word "sandbox" reads as an open world to the
+    // map reader, so "physics sandbox game" was handed a big map and the on-foot starter beside it. A physics sandbox is a
+    // small walled yard of props; it gets no map and no on-foot starter.
+    const physicsSandbox = physicsSandboxWanted(text);
+    const map: GameKitRecipe[] = !physicsSandbox && athreeMapEnabled() && athreeMapIntent({ prompt: text, seedKey: 'seed-plan' }).use ? ['generate_athree_map'] : [];
     // 🧍 AND THE PLAYER IS PUT ON IT (failedbr #2485, 2026-11-21 — "map aya hi nahi, bas ek character … hawa me move kar raha
     // hai"). The map and the shell were laid side by side with nothing joining them, and the join was left to the builder.
     // A game played on foot on the big map gets the open-world starter after the shell: a player standing on the map,
@@ -385,6 +390,8 @@ export function gameKitWants3D(prompt: string | null | undefined): boolean {
   // table for both readers (gameIntent namesTitleDrawnIn3D), so the kit and the contract cannot disagree again.
   if (namesGtaTitle(text) || namesGameTitleOfKind(text, 'sandbox') || namesTitleDrawnIn3D(text)) return true;
   if (bigWorldIsDrawnIn3D(text)) return true;
+  // 🧱 A physics sandbox is a 3D yard of rigid bodies (the kit's cannon-es physics), unless the request says 2D.
+  if (namesPhysicsSandbox(text)) return !namesFlatGame(text);
   try {
     return heroObjectContract(text).categories.some((c) => c === 'vehicle-land' || c === 'vehicle-water');
   } catch { return false; }
@@ -422,6 +429,13 @@ export function rhythmStarterWanted(request: string | null | undefined): boolean
 
 // 💰 The idle family's words — the same list the genre registry reads for its idle row (genreRegistry.ts).
 const IDLE_WORDS = /\bidle\b|\btycoon\b|\bclicker\b|\bincremental\s+game\b|आइडल|टाइकून/i;
+
+/** Does the request get the ready physics sandbox starter? Only a game the words call a physics sandbox, never one it says is 2D. PURE. */
+export function physicsSandboxWanted(request: string | null | undefined): boolean {
+  const text = String(request ?? '');
+  if (!namesPhysicsSandbox(text)) return false;
+  try { return turnIsGame(text) && !namesFlatGame(text); } catch { return false; }
+}
 
 /** Does the request get the ready idle starter? Only a game the words call idle / tycoon / clicker, never one it says is 3D. PURE. */
 export function idleStarterWanted(request: string | null | undefined): boolean {
@@ -515,7 +529,10 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
         if (BASKETBALL.test(request)) sports.basketballStarter = true;
       }
     } catch { /* no reading: the shell as before */ }
-    return { include, ...(zombie ? { zombieWavesStarter: true } : {}), ...sports };
+    // 🧱 THE PHYSICS SANDBOX STARTER (game-maker plan P5, E5 #12): a physics sandbox request gets the ready sandbox (crates,
+    // balls, ragdolls, blasts on the kit's rigid-body physics) with the shell.
+    const physicsSandbox = physicsSandboxWanted(request);
+    return { include, ...(zombie ? { zombieWavesStarter: true } : {}), ...sports, ...(physicsSandbox ? { physicsSandboxStarter: true } : {}) };
   }
   return undefined;
 }

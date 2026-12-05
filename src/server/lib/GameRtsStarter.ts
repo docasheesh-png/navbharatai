@@ -539,8 +539,13 @@ function createRts(props: RtsGameProps) {
     listeners.clear();
   };
 
+  const pan = (dx: number, dz: number) => {
+    anchor.position.x = Math.max(-HALF, Math.min(HALF, anchor.position.x + dx * 8));
+    anchor.position.z = Math.max(-HALF, Math.min(HALF, anchor.position.z + dz * 8));
+  };
+
   return {
-    setup, update, dispose, buildBarracks, trainSoldier,
+    setup, update, dispose, buildBarracks, trainSoldier, pan,
     hud: (): Hud => ({
       gold: Math.floor(gold), army: units.filter((u) => u.team === 0).length, enemyArmy: units.filter((u) => u.team === 1 && u.root.visible).length,
       selected: selectedUnits().length, queue: queue.length, barracks: buildings.some((b) => b.team === 0 && b.kind === 'barracks'), prompt, over,
@@ -580,6 +585,17 @@ export function RtsGame(props: RtsGameProps = {}) {
     {hud.prompt && <div style={{ position: 'fixed', top: '14%', left: 0, right: 0, textAlign: 'center', pointerEvents: 'none', zIndex: 5 }}>
       <span style={chip}>{hud.prompt}</span>
     </div>}
+    <div style={{ position: 'fixed', left: 12, bottom: 24, display: 'grid', gridTemplateColumns: 'repeat(3, 44px)', gap: 4, zIndex: 6 }}>
+      <span />
+      <button aria-label="Pan up" onClick={() => g.pan(0, -1)} style={button}>▲</button>
+      <span />
+      <button aria-label="Pan left" onClick={() => g.pan(-1, 0)} style={button}>◀</button>
+      <span />
+      <button aria-label="Pan right" onClick={() => g.pan(1, 0)} style={button}>▶</button>
+      <span />
+      <button aria-label="Pan down" onClick={() => g.pan(0, 1)} style={button}>▼</button>
+      <span />
+    </div>
     <div style={{ position: 'fixed', right: 12, bottom: 24, display: 'flex', flexDirection: 'column', gap: 8, zIndex: 6 }}>
       {!hud.barracks && <button onClick={() => g.buildBarracks()} style={button}>Build Barracks (60 gold)</button>}
       {hud.barracks && <button onClick={() => g.trainSoldier()} style={button}>Train Soldier (25 gold){hud.queue ? ' · queue ' + hud.queue : ''}</button>}

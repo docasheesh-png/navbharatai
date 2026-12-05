@@ -19,6 +19,7 @@ import type { RateLimitRequestHandler } from 'express-rate-limit';
 // ADMIN-SDK binding (bypasses security rules) — see serverDb.ts. Writes ai_usage_logs (server-only).
 import { collection, addDoc, getServerDb as getDb } from '../lib/serverDb';
 import { aiRouter } from '../lib/aiRouter';
+import { LENGTH_LIMIT_STREAM_NOTE } from '../AI/FreeChain/lengthLimit';
 import { directDoseReply, sanitizeVials, parseVialTeaching, vialRememberedMessage, unknownNewbornDoseReply } from '../../lib/neonatalDosing';
 import { AppContextInjector } from '../AppContext/AppContextInjector';
 import { clientPlatform } from '../AppContext/iosPurchaseGuard';
@@ -891,8 +892,9 @@ Be helpful, concise, and accurate. If the user wants to build an app, guide them
             })}\n\n`);
           } else {
             if (outcome?.reason === 'stalled') {
+              // A length-limit stop is not a silent engine, and asking again would stop at the same place.
               res.write(`data: ${JSON.stringify({
-                c: '\n\n_(NavBharatAI\u2019s engine went quiet before finishing this answer, so it stops here. Ask again and it will pick the thread back up.)_',
+                c: outcome.truncated ? LENGTH_LIMIT_STREAM_NOTE : '\n\n_(NavBharatAI\u2019s engine went quiet before finishing this answer, so it stops here. Ask again and it will pick the thread back up.)_',
               })}\n\n`);
             }
             // FREE_CHAT_ANSWER_ALL: exactly one Pro line on an app request, even if the model left it out.

@@ -100,7 +100,9 @@ export function placeholderReplayBetter(before: PlaceholderMeasure, after: Place
   const newKind = after.placeholders.find((f) => !hadKinds.has(f.kind));
   if (newKind) return { better: false, reason: `the repair brought a new stand-in (${newKind.kind})` };
   const hadDefects = new Set(before.defects);
-  const newDefect = after.defects.find((d) => !hadDefects.has(d));
+  // A world glitch (P2 item 6) is not counted here: filling an empty map draws ground that may then show a small step, and
+  // undoing that repair would leave the map empty. The glitch is still a defect the release gate reads.
+  const newDefect = after.defects.find((d) => !hadDefects.has(d) && d !== 'GAME_DEFECT_WORLD_GLITCH');
   if (newDefect) return { better: false, reason: `the repair brought a new defect (${newDefect})` };
   const hadScope = new Set(before.scopeMissing ?? []);
   const lostFeature = (after.scopeMissing ?? []).find((f) => !hadScope.has(f));

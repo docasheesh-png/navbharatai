@@ -121,6 +121,7 @@ export function puzzleStartersFor(request: string | null | undefined): PuzzleSta
 }
 
 const FOOTBALL = /\b(?:football|soccer)\b|फुटबॉल|फ़ुटबॉल/i;
+const BASKETBALL = /\bbasketball\b|बास्केटबॉल/i;
 /**
  * Does the request want the India games pack's SPORTS rules? Cricket and football are the two sports the pack has rules for
  * (cricket.ts, football.ts). P1a (2026-12-04): football never got them — the flat branch only knew cricket, and the 3D branch
@@ -471,7 +472,18 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
     let genre = 'unknown';
     try { genre = buildGameContract(request).genre; } catch { return undefined; }
     // Each genre starter only for its own genre: the runner starter is no more a BGMI's than the race starter is.
-    return { include: GAME_SHELL_MODULES.filter((m) => { const starter = GAME_STARTERS.find((st) => st.module === m); return !starter || starter.genre === genre; }) };
+    const include = GAME_SHELL_MODULES.filter((m) => { const starter = GAME_STARTERS.find((st) => st.module === m); return !starter || starter.genre === genre; });
+    // ⚽🏀 THE 3D SPORTS STARTERS (game-maker plan P3, E5 #3): a football or basketball request drawn in 3D gets the ready
+    // match / shooting game with the shell. Cricket has its own rules kit and no starter yet; a game the request says is 2D
+    // gets neither.
+    const sports: { footballStarter?: boolean; basketballStarter?: boolean } = {};
+    try {
+      if (gameKitWants3D(request) && !namesFlatGame(request)) {
+        if (FOOTBALL.test(request)) sports.footballStarter = true;
+        if (BASKETBALL.test(request)) sports.basketballStarter = true;
+      }
+    } catch { /* no reading: the shell as before */ }
+    return { include, ...sports };
   }
   return undefined;
 }

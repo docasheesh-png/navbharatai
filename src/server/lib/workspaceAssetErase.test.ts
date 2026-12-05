@@ -73,6 +73,11 @@ const database = {
 
 // The real attachment backend has separate transactional deletion coverage.
 // This fixture owns workspace erasure; model its new mandatory prerequisite explicitly.
+// The erasure marker (Q-3730) is covered by tests/aWriteCannotOutliveItsAccount.test.ts; here it is a no-op.
+vi.mock('./accountErasure', async (original) => ({
+  ...(await original<typeof import('./accountErasure')>()),
+  accountErasureMarker: () => ({ mark: async () => {}, clear: async () => {} }),
+}));
 vi.mock('./proAttachmentStore', () => ({ proAttachmentStore: { erase: state.eraseOriginals } }));
 vi.mock('firebase-admin', async (original) => ({
   ...await original<typeof import('firebase-admin')>(), storage: () => ({ bucket }),

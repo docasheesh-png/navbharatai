@@ -3,6 +3,21 @@ import { doc, getDoc, getServerDb, runTransaction } from './serverDb';
 
 export const SESSION_REVOCATIONS_COLLECTION = 'session_revocations';
 export const SESSION_REVOKE_LIMIT = 5;
+/**
+ * Q-3730 — THE ACCOUNT-ERASURE MARKER. DELETE /api/profile stamps this field on the user's revocation document
+ * BEFORE it erases anything. From that moment every protected request is refused (the per-request cutoff read
+ * below turns it into "no token is current"), and a user-scoped writer whose request was verified a moment
+ * EARLIER re-reads it inside its own write transaction (`accountErasure.ts`), so a write that began before the
+ * deletion cannot land after it. It lives on this document because this document is already read on every
+ * request and is already retained across account deletion (DataRetentionManager RETAINED_INDEFINITELY).
+ */
+export const ACCOUNT_ERASURE_FIELD = 'accountErasureStartedAt';
+
+/** True when account deletion has started for the account this revocation document belongs to. PURE. */
+export function accountErasureStarted(data: Record<string, unknown> | undefined | null): boolean {
+  const at = data?.[ACCOUNT_ERASURE_FIELD];
+  return typeof at === 'number' && Number.isSafeInteger(at) && at > 0;
+}
 const WINDOW_MS = 3_600_000;
 
 /** The same authority as Firestore rules, read freshly for each protected request. Fail closed. */
@@ -11,6 +26,8 @@ export async function readSessionCutoff(uid: string): Promise<number> {
   if (!db) throw new Error('Session authority unavailable');
   const snap = await getDoc(doc(db, SESSION_REVOCATIONS_COLLECTION, uid));
   if (!snap.exists()) return 0;
+  // An account being erased has no current session at all, whatever its sign-in time (Q-3730).
+  if (accountErasureStarted(snap.data())) return Number.MAX_SAFE_INTEGER;
   const cutoff: unknown = snap.data()?.revokeTime;
   if (!Number.isSafeInteger(cutoff) || (cutoff as number) < 0) throw new Error('Invalid session authority');
   return cutoff as number;
@@ -49,7 +66,8 @@ export function sessionRevocationStore(): SessionRevocationStore | null {
       if (snap.exists() && (!Number.isSafeInteger(old.revokeTime) || old.revokeTime < 0)) throw new Error('Invalid session cutoff');
       if (!Number.isSafeInteger(used) || used < 0) throw new Error('Invalid session rate');
       if (used >= SESSION_REVOKE_LIMIT) return false;
-      tx.set(ref, { revokeTime: old.revokeTime ?? 0, window, count: used + 1 });
+      // merge, so a sign-out-everywhere during an account deletion cannot wipe its erasure marker (Q-3730).
+      tx.set(ref, { revokeTime: old.revokeTime ?? 0, window, count: used + 1 }, { merge: true });
       return true;
     }),
     advance: (uid, revokeTime) => runTransaction(db, async (tx) => {

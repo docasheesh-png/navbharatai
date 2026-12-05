@@ -10,6 +10,12 @@
 // 🔴 ACCOUNT DELETION ERASES BOTH KEY COLLECTIONS (Q-3703, admin decision (a), 2026-11-27): the keys, then their
 // events, by `userId` (DataRetentionManager). The Danger zone warns first and offers each key's download.
 //
+// 🔴 NOTHING HERE CAN RE-CREATE A ROW AFTER ACCOUNT DELETION HAS STARTED (Q-3730). Every write that can CREATE a
+// row (a build job, a key, a key event) happens inside a transaction that first re-reads the account-erasure
+// marker (`accountErasure.ts`) or the key row it belongs to, so a request verified a moment before DELETE
+// /api/profile cannot commit after the erasers. `tests/aWriteCannotOutliveItsAccount.test.ts` fails on a new
+// creating write that skips it.
+//
 // 🔒 OWNERSHIP IS READ FROM THE STORED ROW, never from an id's shape. Build ids are random, key ids are
 // hashes — but a guessable id must still never be enough to read somebody else's row.
 
@@ -17,6 +23,7 @@ import * as admin from 'firebase-admin';
 import { createHash, randomBytes } from 'node:crypto';
 import { getServerDb } from '../serverDb';
 import { encrypt, decrypt } from '../secrets';
+import { refuseWriteIfAccountErasing } from '../accountErasure';
 import { ACTIVE_STATES, isTerminalState, type MobileBuildState, type NativeBuildJob } from './types';
 
 export const BUILDS = 'mobile_native_builds';
@@ -72,6 +79,7 @@ export function newRequestKey(): string {
 export async function createJobIfAbsent(job: NativeBuildJob): Promise<{ job: NativeBuildJob; created: boolean }> {
   const ref = db().collection(BUILDS).doc(job.id);
   return db().runTransaction(async (t) => {
+    await refuseWriteIfAccountErasing(t, db(), job.userId);
     const snap = await t.get(ref);
     if (snap.exists) {
       const existing = snap.data() as NativeBuildJob;
@@ -248,14 +256,18 @@ export async function saveKey(
     createdAt: now,
     lastUsedAt: null,
   };
+  // The key AND its audit event commit together, behind the erasure marker (Q-3730): an import or generate request
+  // still in flight when the account is deleted is refused (AccountErasureError → 410) instead of saving a key,
+  // or an event, after the erase.
   const replaced = await db().runTransaction(async (t) => {
+    await refuseWriteIfAccountErasing(t, db(), userId);
     const snap = await t.get(ref);
     if (snap.exists && !opts.replace) return null;
     t.set(ref, row);
+    t.set(db().collection(KEY_EVENTS).doc(), keyEvent(userId, appId, snap.exists ? 'replaced' : key.source, null, now));
     return snap.exists;
   });
   if (replaced === null) return { ok: false, reason: 'exists' };
-  await recordKeyEvent(userId, appId, replaced ? 'replaced' : key.source, null);
   return { ok: true, meta: keyMeta(row) };
 }
 
@@ -279,7 +291,7 @@ export async function openKeyForSigning(userId: string, appId: string, buildId: 
     const row = snap.data() as StoredSigningKey;
     if (row.userId !== userId || row.appId !== appId) return null;
     t.update(ref, { lastUsedAt: at });
-    t.set(db().collection(KEY_EVENTS).doc(), { keyId: row.id, userId, appId, event: 'used', buildId, at });
+    t.set(db().collection(KEY_EVENTS).doc(), keyEvent(userId, appId, 'used', buildId, at));
     return row;
   });
   if (!k) return null;
@@ -312,27 +324,40 @@ export async function listKeysForUser(userId: string): Promise<StoredSigningKey[
  * delete the key or their account (Q-3703). Ownership is read from the stored row. The export is audited.
  */
 export async function exportKey(userId: string, appId: string): Promise<{ meta: SigningKeyMeta; plain: PlainSigningKey } | null> {
-  const k = await getKeyRecord(userId, appId);
+  // The 'exported' event is written only while the key row still exists, in the transaction that reads it — the
+  // same rule as `openKeyForSigning` — so an export racing the account erase cannot leave an event behind it.
+  const ref = db().collection(KEYS).doc(signingKeyId(userId, appId));
+  const at = new Date().toISOString();
+  const k = await db().runTransaction(async (t) => {
+    const snap = await t.get(ref);
+    if (!snap.exists) return null;
+    const row = snap.data() as StoredSigningKey;
+    if (row.userId !== userId || row.appId !== appId) return null;
+    t.set(db().collection(KEY_EVENTS).doc(), keyEvent(userId, appId, 'exported', null, at));
+    return row;
+  });
   if (!k) return null;
-  const plain = openPlain(k);
-  await recordKeyEvent(userId, appId, 'exported', null);
-  return { meta: keyMeta(k), plain };
+  return { meta: keyMeta(k), plain: openPlain(k) };
 }
 
 export async function deleteKey(userId: string, appId: string): Promise<boolean> {
-  const k = await getKeyRecord(userId, appId);
-  if (!k) return false;
-  await db().collection(KEYS).doc(k.id).delete();
-  await recordKeyEvent(userId, appId, 'deleted', null);
-  return true;
+  // The delete and its 'deleted' event commit together, and only while the key exists (Q-3730).
+  const ref = db().collection(KEYS).doc(signingKeyId(userId, appId));
+  const at = new Date().toISOString();
+  return db().runTransaction(async (t) => {
+    const snap = await t.get(ref);
+    if (!snap.exists) return false;
+    const row = snap.data() as StoredSigningKey;
+    if (row.userId !== userId || row.appId !== appId) return false;
+    t.delete(ref);
+    t.set(db().collection(KEY_EVENTS).doc(), keyEvent(userId, appId, 'deleted', null, at));
+    return true;
+  });
 }
 
-export async function recordKeyEvent(
-  userId: string, appId: string,
-  event: 'imported' | 'generated' | 'replaced' | 'used' | 'exported' | 'deleted',
-  buildId: string | null,
-): Promise<void> {
-  try {
-    await db().collection(KEY_EVENTS).add({ keyId: signingKeyId(userId, appId), userId, appId, event, buildId, at: new Date().toISOString() });
-  } catch { /* the audit write must never fail a build; the build row itself records the key use */ }
+type KeyEventName = 'imported' | 'generated' | 'replaced' | 'used' | 'exported' | 'deleted';
+
+/** One audit row. Written only inside a transaction that proves the key (or the account) is still there. PURE. */
+function keyEvent(userId: string, appId: string, event: KeyEventName, buildId: string | null, at: string) {
+  return { keyId: signingKeyId(userId, appId), userId, appId, event, buildId, at };
 }

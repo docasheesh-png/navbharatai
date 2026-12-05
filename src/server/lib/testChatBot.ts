@@ -11,6 +11,7 @@ import { getServerDb } from './serverDb';
 import { assertAiAvailable } from './aiMaintenance';
 import { assertLegacyInferenceAllowed } from '../AI/inferencePolicy';
 import { freeChainConfig, isPaidRung, type ProviderId, type RungConfig } from '../AI/FreeChain/config';
+import { runtimePickedSupplierMaxTokens } from '../AI/FreeChain/lengthLimit';
 import { FreeChainStore } from '../AI/FreeChain/store';
 import { reserveMonthly, settleMonthly } from '../AI/FreeChain/masterPlan';
 import { maximumCostNanoUsd, usdToNanoUsd } from '../AI/FreeChain/spendCap';
@@ -206,10 +207,11 @@ function requestedModel(action: TestChatAction): string | null {
   return model && model.length <= 200 && !/[\s,]/.test(model) ? model : null;
 }
 const MITRIFY_GATEWAY_TIMEOUT = 'The provider gateway timed out (HTTP 504) before a complete reply arrived. This admin test selected a model from Mitrify’s live /v1/models list first. The time-out is a provider-side gateway time-out, not a missing key.';
+/** The same Mitrify budget main chat sends: a run-time-picked model may reason first (FreeChain/lengthLimit.ts). */
 function mitrifyOutputTokens(): number {
   const cap = freeChainConfig()?.features.replyMaxTokens;
-  const shared = Number.isSafeInteger(cap) && (cap as number) >= 64 ? (cap as number) : 250;
-  return Math.min(TEST_CHAT_MAX_OUTPUT_TOKENS, shared);
+  const replyMaxTokens = Number.isSafeInteger(cap) && (cap as number) >= 64 ? (cap as number) : 250;
+  return Math.min(TEST_CHAT_MAX_OUTPUT_TOKENS, runtimePickedSupplierMaxTokens({ features: { replyMaxTokens } }));
 }
 function readMitrifyStreamEvent(wire: Uint8Array): { text?: string; model?: string; usage?: { inputTokens: number; outputTokens: number } } {
   const payload = new TextDecoder().decode(wire).split('\n').filter(line => line.startsWith('data:')).map(line => line.slice(5).trimStart()).join('\n');

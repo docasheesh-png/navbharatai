@@ -80,6 +80,7 @@ function createRts(props: RtsGameProps) {
   const rocks: Rock[] = [];
   const blocked = new Uint8Array(GRID * GRID);
   const fogSeen = new Uint8Array(GRID * GRID);
+  const SHADE_SEEN = new THREE.Color(0.55, 0.55, 0.55), SHADE_UNSEEN = new THREE.Color(0.12, 0.12, 0.12);
   let fogMesh: THREE.InstancedMesh | null = null;
   const anchor = new THREE.Object3D();
   let gold = 100;
@@ -238,7 +239,7 @@ function createRts(props: RtsGameProps) {
     }
 
     // Fog of war: one dark tile per cell, hidden where your soldiers can see.
-    fogMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(CELL, CELL), new THREE.MeshBasicMaterial({ color: 0x020617, transparent: true, opacity: 0.72, depthWrite: false }), GRID * GRID);
+    fogMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(CELL, CELL), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false }), GRID * GRID);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
     for (let r = 0; r < GRID; r++) for (let c = 0; c < GRID; c++) {
       const p = centreOf(c, r);
@@ -375,6 +376,10 @@ function createRts(props: RtsGameProps) {
       const i = buildings.indexOf(t);
       if (i >= 0) buildings.splice(i, 1);
       ctx?.scene.remove(t.root);
+      for (let rr = 0; rr < GRID; rr++) for (let cc = 0; cc < GRID; cc++) {
+        const p = centreOf(cc, rr);
+        if (Math.hypot(p.x - t.x, p.z - t.z) < t.r + 0.6 && !rocks.some((k) => Math.hypot(p.x - k.x, p.z - k.z) < k.r + 0.6) && !buildings.some((b) => Math.hypot(p.x - b.x, p.z - b.z) < b.r + 0.6)) blocked[rr * GRID + cc] = 0;
+      }
       if (t.kind === 'base') over = t.team === 1 ? 'won' : 'lost';
       if (t.team === 1) score += t.kind === 'base' ? 200 : 50;
     }
@@ -491,7 +496,10 @@ function createRts(props: RtsGameProps) {
       const p = centreOf(c, r);
       m.compose(new THREE.Vector3(p.x, 0.08, p.z), q, new THREE.Vector3(s, s, s));
       fogMesh.setMatrixAt(k, m);
+      // Explored but not in sight now: a lighter shade than ground never seen.
+      fogMesh.setColorAt(k, fogSeen[k] ? SHADE_SEEN : SHADE_UNSEEN);
     }
+    if (fogMesh.instanceColor) fogMesh.instanceColor.needsUpdate = true;
     fogMesh.instanceMatrix.needsUpdate = true;
     (fogMesh.material as THREE.MeshBasicMaterial).opacity = 0.72;
     for (const u of units) if (u.team === 1) { const [c, r] = cellOf(u.x, u.z); u.root.visible = visible[r * GRID + c] === 1; }

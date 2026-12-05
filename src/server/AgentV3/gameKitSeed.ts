@@ -425,7 +425,12 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
     let genre = 'unknown';
     try { genre = buildGameContract(request).genre; } catch { return undefined; }
     // Each genre starter only for its own genre: the runner starter is no more a BGMI's than the race starter is.
-    return { include: GAME_SHELL_MODULES.filter((m) => { const starter = GAME_STARTERS.find((st) => st.module === m); return !starter || starter.genre === genre; }) };
+    const include = GAME_SHELL_MODULES.filter((m) => { const starter = GAME_STARTERS.find((st) => st.module === m); return !starter || starter.genre === genre; });
+    // 🧟 THE ZOMBIE-WAVE ARENA STARTER (game-maker plan P3, E5 #2): a 3D shooter (first- / third-person, FPS / TPS) gets the
+    // ready arena with the shell. Not a royale (its own open-world starter and loop), never a game the request says is 2D.
+    let zombie = false;
+    try { zombie = genre === 'shooter' && gameKitWants3D(request) && !asksForBattleRoyale(request) && !namesFlatGame(request); } catch { zombie = false; }
+    return zombie ? { include, zombieWavesStarter: true } : { include };
   }
   return undefined;
 }

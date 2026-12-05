@@ -28,6 +28,7 @@
 
 import { kitTypeContract } from './kitTypeContract';
 import { GAME_PLAYER_BODY, GAME_PLAYER_BODY_PATH } from './GamePlayerBodyGenerator';
+import { ZOMBIE_WAVES_STARTER, ZOMBIE_WAVES_STARTER_PATH } from './GameZombieWavesStarter';
 import { GAME_ACTIONS, GAME_ACTIONS_PATH } from './GameActionsGenerator';
 import { GAME_AIM, GAME_AIM_PATH } from './GameAimGenerator';
 import { GAME_BULLET, GAME_BULLET_BIND, GAME_BULLET_PATH, GAME_BULLET_BIND_PATH } from './GameBulletCollisionGenerator';
@@ -5382,7 +5383,7 @@ describe('the controls do what the keys say', () => {
 });
 `;
 
-export function generateGameShell(include?: string[]): GameShellResult {
+export function generateGameShell(include?: string[], opts: { zombieWavesStarter?: boolean } = {}): GameShellResult {
   const wanted = Array.isArray(include) && include.length
     ? new Set(include.map((s) => String(s || '').trim().toLowerCase()).filter(Boolean))
     : null;
@@ -5422,6 +5423,8 @@ export function generateGameShell(include?: string[]): GameShellResult {
   }
   // The shell drives the vehicle, so it carries the test that the vehicle does what the keys say (Q-843).
   if (files['src/game/Game.ts']) files[GAME_CONTROLS_TEST_PATH] = GAME_CONTROLS_TEST;
+  // 🧟 The zombie-wave arena starter rides with the shell, only when the request is a 3D shooter / zombie game.
+  if (opts.zombieWavesStarter) files[ZOMBIE_WAVES_STARTER_PATH] = ZOMBIE_WAVES_STARTER;
 
   return {
     files,
@@ -5537,6 +5540,13 @@ export function generateGameShell(include?: string[]): GameShellResult {
       "  → drive: 'auto' (it drives forward by itself, the player steers and brakes); \"joystick se\" → drive: 'joystick'\n" +
       "  (ONLY when the user asks for a joystick); \"buttons se\" → 'pads'. A computer always drives with W/A/S/D and the\n" +
       '  arrows. Never hand-roll tilt or auto-gas.\n' +
-      '- No WebGL on the device gives an honest message, never a blank screen.',
+      '- No WebGL on the device gives an honest message, never a blank screen.'
+      + (opts.zombieWavesStarter
+        ? '\n🧟 THE ZOMBIE-WAVE ARENA ALREADY PLAYS ON DISK: src/game/ZombieWavesGame.tsx — a walled arena with crates for cover, '
+          + 'a rifle with ammo and reload, zombies in waves (each wave more and tougher), lives, score, "You survived" after the last wave, '
+          + 'first-person by default (view="third-person" for over the shoulder). Render it once from src/App.tsx: <ZombieWavesGame /> '
+          + '(props: title, subtitle, waves — 0 = endless, arena, pointsPerZombie). Make it the user\'s game by editing it or its props; '
+          + 'never write a second shooter arena.'
+        : ''),
   };
 }

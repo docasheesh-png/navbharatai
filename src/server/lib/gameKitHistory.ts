@@ -176,6 +176,10 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "f997b0e9ce8519c7e70278a84002bbb31c335ccb0527e02fc0f179645d6134ce",
     "6634b3bc02186a9166ec5047b2e96676ec2919ff1616243c0d47fe7efa083332"
   ],
+  "src/game/ZombieWavesGame.tsx": [
+    "253c3d5c6e8344eed5313c9537730601aae8193145952a0cf00946ddcffe9dbe",
+    "af665cc6403d24dbdb460cde58f305fb75621b09dcb49fa5e14ae97ac3660e9b"
+  ],
   "src/game/athree/boundary.ts": [
     "44aceb3f275111b245752b0c8f3f2411cf32f575d7a327d7a374dd42895735a3",
     "fb43049457dcf4399975e53590b430a442bdc4fc7ec5e9c4446ddcb963a12718",

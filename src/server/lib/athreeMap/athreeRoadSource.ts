@@ -262,7 +262,8 @@ export function createRoadNetwork(o: RoadOptions): RoadNetwork {
   // same, to the bit (tests/aFinerRoadIndexGivesTheSameAnswers.test.ts). The regional network keeps its 125 m cells (it wraps by them).
   const INDEX_CELL = planned ? 32 : GRID;
 
-  interface Built extends Region { grid: Map<number, Seg[]>; siteGrid: Map<number, number[]>; junctionGrid: Map<number, number[]>; graph: RoadGraph | null; x0: number; z0: number; size: number }
+  // vergeSampled: some verge here was measured by sampling, which can step over a thin river, so the carve keeps its wet() guard.
+  interface Built extends Region { grid: Map<number, Seg[]>; siteGrid: Map<number, number[]>; junctionGrid: Map<number, number[]>; graph: RoadGraph | null; x0: number; z0: number; size: number; vergeSampled: boolean }
   const regions = new Map<number, Built>();
   /** The home region being built in slices by prepare() (Q-3763), or null. */
   let homeSteps: Steps<Built> | null = null;
@@ -640,6 +641,18 @@ export function createRoadNetwork(o: RoadOptions): RoadNetwork {
     // The verge is a LENGTH that fades to 0 along the road towards such a place, never a switch: a switch is a step in the ground
     // (a 4 m wall at a river's edge was the first try).
     const wetAt = (x: number, z: number): boolean => !!(loopPlan ? o.water(wrapD(x), wrapD(z)) : o.water(x, z));
+    // ⚡ The water a road sees is the rivers and lakes of o.bodies (o.water reads the same set), so their geometry says exactly whether
+    // any water is within a point's reach: a dry point is neither sampled nor guarded. Sampling every point and reading the water on
+    // every carve call cost a big island's build-time robot check its 8 s on CI. With no bodies (or near a loop map's seam, where the
+    // index holds one copy) every point is sampled and the region's carve keeps its guard everywhere.
+    const vergeWater: PlanWater | null = o.bodies ? planWaterIndex(o.bodies(), P > 0 ? P : 0, 0) : null;
+    /** Metres from a point to water, at most max, or null when it must be sampled. */
+    const waterDist = (x: number, z: number, max: number): number | null => {
+      if (!vergeWater) return null;
+      if (P > 0 && (Math.abs(wrapD(x)) > P / 2 - max - 100 || Math.abs(wrapD(z)) > P / 2 - max - 100)) return null;
+      return vergeWater.waterDistance(P > 0 ? wrapD(x) : x, P > 0 ? wrapD(z) : z, max);
+    };
+    let vergeSampled = false;
     for (const r of roads) {
       yield;
       const n = r.points.length;
@@ -651,12 +664,19 @@ export function createRoadNetwork(o: RoadOptions): RoadNetwork {
         const p = r.points[i];
         gap[i] = flat || p.bridge ? 0 : Infinity;
         if (flat || p.bridge) continue;
+        // The index says exactly whether any water is within reach; a dry point needs no sampling and its carve no guard.
+        const known = waterDist(p.x, p.z, p.width / 2 + reach);
+        if (known !== null && known >= p.width / 2 + reach) continue;
+        if (known === null) vergeSampled = true;
         const a = r.points[Math.max(0, i - 1)]; const b = r.points[Math.min(n - 1, i + 1)];
         const l = Math.hypot(b.x - a.x, b.z - a.z) || 1; const nx = -(b.z - a.z) / l; const nz = (b.x - a.x) / l;
         for (let d = 0; d <= reach; d += 3) {
           const k = p.width / 2 + d;
           if (wetAt(p.x + nx * k, p.z + nz * k) || wetAt(p.x - nx * k, p.z - nz * k)) { water[i] = d; break; }
         }
+        // Water within reach that the normals stepped over (a stream under a metre wide, or off to one side): the verge keeps its length
+        // and the point is marked, so the carve guards the water itself there.
+        if (water[i] === Infinity && known !== null) water[i] = reach;
       }
       for (let i = 1; i < n; i++) gap[i] = Math.min(gap[i], gap[i - 1] + 1);
       for (let i = n - 2; i >= 0; i--) gap[i] = Math.min(gap[i], gap[i + 1] + 1);
@@ -670,6 +690,10 @@ export function createRoadNetwork(o: RoadOptions): RoadNetwork {
     }
     /** Metres from a round pad's edge to the nearest water within reach, or Infinity. */
     const ringWater = (x: number, z: number, from: number, reach: number): number => {
+      // A pad near water takes the exact distance (a pad is one point, so no sampling and no guard is needed).
+      const known = waterDist(x, z, from + reach);
+      if (known !== null) return known >= from + reach ? Infinity : Math.max(0, known - from);
+      vergeSampled = true;
       for (let d = 0; d <= reach; d += 3) for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2; if (wetAt(x + Math.cos(a) * (from + d), z + Math.sin(a) * (from + d))) return d; }
       return Infinity;
     };
@@ -700,7 +724,7 @@ export function createRoadNetwork(o: RoadOptions): RoadNetwork {
     for (const s of sites) { const pad = PLAZA_RADIUS + ROAD_VERGE + PLAZA_SHOULDER + 5; register(siteGrid, s.x - pad, s.z - pad, s.x + pad, s.z + pad, s.id); }
     const junctionGrid = new Map<number, number[]>();
     for (const j of junctions ?? []) { const pad = j.radius + ROAD_VERGE + PLAN_JSHOULDER + 5; register(junctionGrid, j.x - pad, j.z - pad, j.x + pad, j.z + pad, j.id); }
-    const built: Built = { roads, sites, circuit, grid, siteGrid, junctionGrid, graph, x0, z0, size };
+    const built: Built = { roads, sites, circuit, grid, siteGrid, junctionGrid, graph, x0, z0, size, vergeSampled };
     if (planned) { built.junctions = junctions ?? []; built.blocks = blocks ?? []; }
     return built;
   }
@@ -726,6 +750,13 @@ export function createRoadNetwork(o: RoadOptions): RoadNetwork {
   // place on any core keeps the pre-verge blend, so a plaza stays flat, a pad stays a pad, and one road's verge never lifts another
   // road's asphalt (two roads side by side at different heights: the ledge rule).
   interface Cand { w: number; w0: number; core: boolean; bed: number; d: number; seg: Seg | null; t: number; across: number; width: number; y: number; bridge: boolean; sharp: boolean; junction: number }
+  // ⚡ ONE candidate object, refilled for each candidate: the callback reads it at once and keeps nothing (carve sums it, roadAt copies
+  // what it keeps), and eachCandidate is never re-entered from a callback. A fresh object per candidate was most of a height lookup.
+  const cand: Cand = { w: 0, w0: 0, core: false, bed: 0, d: 0, seg: null, t: 0, across: 0, width: 0, y: 0, bridge: false, sharp: false, junction: -1 };
+  function emit(cb: (c: Cand) => void, w: number, w0: number, core: boolean, bed: number, d: number, seg: Seg | null, t: number, across: number, width: number, y: number, bridge: boolean, sharp: boolean, junction: number): void {
+    cand.w = w; cand.w0 = w0; cand.core = core; cand.bed = bed; cand.d = d; cand.seg = seg; cand.t = t; cand.across = across; cand.width = width; cand.y = y; cand.bridge = bridge; cand.sharp = sharp; cand.junction = junction;
+    cb(cand);
+  }
 
   /** The weight e metres past a flat's edge with the verge: 1 out to ROAD_VERGE, then the shoulder's falloff. */
   function verged(e: number, shoulder: number, verge: number): number { const ev = e - verge; return ev <= 0 ? 1 : 1 - smooth(ev / shoulder); }
@@ -756,6 +787,9 @@ export function createRoadNetwork(o: RoadOptions): RoadNetwork {
         // Signed distance along the normal n = (-ez, ex) / len, the same side the bank raises.
         const across = -(cxp * (-ez / len) + czp * (ex / len));
         const half = width / 2;
+        // ⚡ Past the verge and the widest shoulder a segment weighs nothing and is no road: skip it before any more work (the index
+        // lists whole 32 m cells, so most of a lookup's segments are out here; the answers are unchanged).
+        if (d - half > ROAD_VERGE + (road.shoulder ?? MAX_SHOULDER)) continue;
         const bridge = a.bridge && b.bridge;
         const edgeY = y + Math.max(-half, Math.min(half, across)) * Math.tan(bank);
         const e = d - half;
@@ -763,14 +797,15 @@ export function createRoadNetwork(o: RoadOptions): RoadNetwork {
         let w0 = bridge ? 0 : e <= 0 ? 1 : 1 - smooth(e / shoulder);
         if (w0 > 0 && e > 0 && (a.nearWater || b.nearWater) && wet()) w0 = 0;
         // The verge (Q-3768; set per point in the region builder): flat at the edge's height for verge metres, then the shoulder. The
-        // wet() test is a last guard; the builder already fades the verge to 0 before water.
+        // wet() test is a last guard, asked only where water is within reach or the region's verge was sampled (the builder already ends
+        // the verge before water; reading the water on every carve call was a cost the build-time robot checks could not afford).
         // The verge, and the room before water: both run continuously along the road, and the verge plus this place's shoulder end 1 m
         // short of the water, so the ground never steps at a bank.
         const ga = a.waterGap ?? Infinity; const gb = b.waterGap ?? Infinity;
         const room = ga === Infinity && gb === Infinity ? Infinity : (ga === Infinity ? gb : gb === Infinity ? ga : ga + t * (gb - ga)) - shoulder - 1;
         const verge = Math.min((a.verge ?? 0) + t * ((b.verge ?? 0) - (a.verge ?? 0)), room);
-        const w = e > 0 && verge > 0 && !bridge && !wet() ? verged(e, shoulder, verge) : w0;
-        cb({ w, w0, core: !bridge && e <= 0, bed: edgeY, d, seg: s, t, across, width, y, bridge, sharp: road.planned === true, junction: -1 });
+        const w = e > 0 && verge > 0 && !bridge && !((reg.vergeSampled || room < Infinity) && wet()) ? verged(e, shoulder, verge) : w0;
+        emit(cb, w, w0, !bridge && e <= 0, edgeY, d, s, t, across, width, y, bridge, road.planned === true, -1);
       }
     }
     const sl = reg.siteGrid.get(gk);
@@ -779,10 +814,11 @@ export function createRoadNetwork(o: RoadOptions): RoadNetwork {
         const s = reg.sites[id];
         const d = Math.hypot(wrapD(s.x - x), wrapD(s.z - z));
         const e = d - s.radius;
+        if (e > ROAD_VERGE + PLAZA_SHOULDER) continue;
         const w0 = e <= 0 ? 1 : 1 - smooth(e / PLAZA_SHOULDER);
         // A plaza and a junction pad are road too: the same verge (a junction's edge drew 7 m over a grid town's pad before it).
-        const w = e > 0 && s.verge && !wet() ? verged(e, PLAZA_SHOULDER, s.verge) : w0;
-        cb({ w, w0, core: e <= 0, bed: s.y, d, seg: null, t: 0, across: 0, width: s.radius * 2, y: s.y, bridge: false, sharp: planned, junction: -1 });
+        const w = e > 0 && s.verge && !(reg.vergeSampled && wet()) ? verged(e, PLAZA_SHOULDER, s.verge) : w0;
+        emit(cb, w, w0, e <= 0, s.y, d, null, 0, 0, s.radius * 2, s.y, false, planned, -1);
       }
     }
     const jl = reg.junctionGrid.get(gk);
@@ -791,10 +827,11 @@ export function createRoadNetwork(o: RoadOptions): RoadNetwork {
         const j = reg.junctions[id];
         const d = Math.hypot(wrapD(j.x - x), wrapD(j.z - z));
         const e = d - j.radius;
+        if (e > ROAD_VERGE + PLAN_JSHOULDER) continue;
         let w0 = e <= 0 ? 1 : 1 - smooth(e / PLAN_JSHOULDER);
         if (w0 > 0 && e > 0 && j.nearWater && wet()) w0 = 0;
-        const w = e > 0 && j.verge && !wet() ? verged(e, PLAN_JSHOULDER, j.verge) : w0;
-        cb({ w, w0, core: e <= 0, bed: j.y, d, seg: null, t: 0, across: 0, width: j.radius * 2, y: j.y, bridge: false, sharp: true, junction: id });
+        const w = e > 0 && j.verge && !(reg.vergeSampled && wet()) ? verged(e, PLAN_JSHOULDER, j.verge) : w0;
+        emit(cb, w, w0, e <= 0, j.y, d, null, 0, 0, j.radius * 2, j.y, false, true, id);
       }
     }
   }

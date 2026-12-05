@@ -7247,3 +7247,13 @@ merged 2026-11-26) were still listed as "FIX IN PR" in `BUILD_REPORT_QUEUE.md`. 
 test (ledger above, 2026-11-26). The rows are removed from the open table and their IDs appended to
 `docs/claude/BUILD_REPORT_QUEUE_CLOSED.txt`. Still open from failedbr #2523/#2525: Q-3461 and Q-3469, both
 🟡 BLOCKED on an admin decision.
+
+## 2026-12-05 — #4682 CI red: the road verge cost the build-time robot check its 8 s
+
+- **Problem:** CI failed three time-budget tests. One was the battle-royale island's build-time robot check, which must finish within 8 s in a worker.
+- **Root cause:** the verge's first form sampled water up to 40 times per road point when building a region, and asked the water again on every carve call as a guard. The 8 km island's in-thread check went from 3.6 s to 5.0 s.
+- **Fix:**
+  - The rivers and lakes' own geometry (`planWaterIndex.waterDistance`) says whether any water is within a point's reach. A dry point is neither sampled nor guarded. A pad uses the exact distance. Without that geometry, the old sampling and the guard remain.
+  - `eachCandidate` skips segments and pads beyond the verge plus the widest shoulder, and reuses one candidate object instead of allocating one per candidate.
+- **Result:** answers are identical to the bit (hashes of heightAt/roadAt over four worlds, and the verges of six). The island's check is back to 3.6 s, the same as `main`. A planned town's heightAt is still about 1.5× `main`, because the verge genuinely adds candidates within reach.
+- **Lock:** `tests/theRoadVergeDoesNotReadTheWaterEverywhere.test.ts`. With the fix reverted, 2 of its 3 tests fail.

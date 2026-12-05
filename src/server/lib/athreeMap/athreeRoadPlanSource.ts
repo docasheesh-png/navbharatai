@@ -219,6 +219,8 @@ export interface PlanWater {
   riverNear(px: number, pz: number, qx: number, qz: number, half: number): number | null;
   /** A lake (or pond) within reach (half metres) of a point. */
   lakeNear(x: number, z: number, half: number): boolean;
+  /** Metres from a point to the nearest river bank or lake shore (0 on the water), at most max (Q-3768: where a road's verge ends). */
+  waterDistance(x: number, z: number, max: number): number;
 }
 
 /**
@@ -268,6 +270,17 @@ export function planWaterIndex(bodies: { rivers: Array<{ points: Array<{ x: numb
       return hit;
     },
     lakeNear: (x, z, half) => lakes.some((l) => Math.hypot(l.x - x, l.z - z) < l.radius + half + 2),
+    waterDistance(x, z, max) {
+      // Every 100 m cell within max of the point: a cell lists the rivers within 50 m of it, so these hold every river within max.
+      let d = max;
+      for (let gx = Math.floor((x - max) / 100); gx <= Math.floor((x + max) / 100); gx++) {
+        for (let gz = Math.floor((z - max) / 100); gz <= Math.floor((z + max) / 100); gz++) {
+          for (const sg of cells.get((gx + 50000) * 100003 + (gz + 50000)) ?? []) d = Math.min(d, Math.max(0, pt(x, z, sg.ax, sg.az, sg.bx, sg.bz) - sg.half));
+        }
+      }
+      for (const l of lakes) d = Math.min(d, Math.max(0, Math.hypot(l.x - x, l.z - z) - l.radius));
+      return d;
+    },
   };
 }
 

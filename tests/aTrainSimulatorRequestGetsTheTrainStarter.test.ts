@@ -34,6 +34,10 @@ describe('a train simulator game gets the ready train simulator starter', () => 
     expect(starters('platformer game\n[intent: train simulator 3d]')).toEqual([]);
     expect(starters('game banao\n[intent: train simulator 3d]')).toEqual(['trainSimStarter']);
     expect(starters('horror game\n[intent: train simulator 3d]')).toEqual(['horrorStarter']);
+    // Bus and train are both ready simulators: the user's own words win, and the shell carries one starter.
+    expect(starters('bus driving game\n[intent: train simulator 3d]')).toEqual(['busDrivingStarter']);
+    expect(starters('train simulator game\n[intent: bus driving simulator 3d]')).toEqual(['trainSimStarter']);
+    expect(starters('bus train simulator game')).toEqual([]);
   });
 
   it('a big / open world wish drives on the big map, without the train starter', () => {

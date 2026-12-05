@@ -49,6 +49,9 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "e78eb990f37d3e98e29ca9b934d6aea3471065a249bce7ac61d657aff22d2806",
     "dca4a1ae060f3abe399ca5885d566a0dc4ebf602983d55a5056945372f33906d"
   ],
+  "src/game/BusDrivingGame.tsx": [
+    "7d538dee826d5b6015cf258e9e729c0edf0ec5e870f8c32f12e6895728ee2930"
+  ],
   "src/game/FootballGame.tsx": [
     "8910452eba1ed2afdcdde800cd08df4a5ff16a7ef02fe360696df3e924a147e6"
   ],
@@ -195,7 +198,8 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "6634b3bc02186a9166ec5047b2e96676ec2919ff1616243c0d47fe7efa083332"
   ],
   "src/game/TrainSimGame.tsx": [
-    "6209269afb687b474c99a119e756fb0c220192ebbe98bed00f03be24b743dbdd"
+    "6209269afb687b474c99a119e756fb0c220192ebbe98bed00f03be24b743dbdd",
+    "eef2903c7eb3d686f15e58a0c363ec1138b2fd83a8280e56b9416448938571c1"
   ],
   "src/game/ZombieWavesGame.tsx": [
     "253c3d5c6e8344eed5313c9537730601aae8193145952a0cf00946ddcffe9dbe",

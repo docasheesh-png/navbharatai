@@ -69,4 +69,19 @@ describe('a plain football / basketball / zombie game gets its ready starter', (
   it("independent review: the user's own zombie word wins over an intent line that names another kind", () => {
     expect(starters('zombie game\n[intent: racing game 3d]')).toEqual(['zombieWavesStarter']);
   });
+
+  it('CI coverage benchmark: a zombie survival game gets the walled zombie arena, not also a big map and the open world', () => {
+    for (const t of ['zombie survival game', 'zombie shooting survival game banao, waves me zombie aaye']) {
+      expect(gameKitPlan(t), t).not.toContain('generate_athree_map');
+      expect(gameKitPlan(t), t).not.toContain('generate_open_world');
+      expect(starters(t), t).toEqual(['zombieWavesStarter']);
+    }
+  });
+
+  it('a zombie game whose user asked for a big / open world keeps the open world and gets no zombie arena', () => {
+    for (const t of ['zombie game open world', 'zombie game with big map']) {
+      expect(gameKitPlan(t), t).toContain('generate_open_world');
+      expect(starters(t), t).not.toContain('zombieWavesStarter');
+    }
+  });
 });

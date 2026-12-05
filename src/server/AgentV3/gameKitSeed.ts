@@ -195,7 +195,11 @@ export function gameKitPlan(prompt: string | null | undefined, framework?: strin
     // map reader, so "physics sandbox game" was handed a big map and the on-foot starter beside it. A physics sandbox is a
     // small walled yard of props; it gets no map and no on-foot starter.
     const physicsSandbox = physicsSandboxWanted(text);
-    const map: GameKitRecipe[] = !physicsSandbox && athreeMapEnabled() && athreeMapIntent({ prompt: text, seedKey: 'seed-plan' }).use ? ['generate_athree_map'] : [];
+    // 🧟 A ZOMBIE-WAVE ARENA IS NOT AN OPEN WORLD (CI of the keyword-gap PR #4689, coverage benchmark): once a zombie word made
+    // the game 3D, "zombie survival game" also got the big map and the on-foot open-world starter beside the walled zombie
+    // arena. The arena is a small walled space; it gets no map unless the user asked for a big / open world.
+    const zombieArena = zombieArenaFromZombieWord(text);
+    const map: GameKitRecipe[] = !physicsSandbox && !zombieArena && athreeMapEnabled() && athreeMapIntent({ prompt: text, seedKey: 'seed-plan' }).use ? ['generate_athree_map'] : [];
     // 🧍 AND THE PLAYER IS PUT ON IT (failedbr #2485, 2026-11-21 — "map aya hi nahi, bas ek character … hawa me move kar raha
     // hai"). The map and the shell were laid side by side with nothing joining them, and the join was left to the builder.
     // A game played on foot on the big map gets the open-world starter after the shell: a player standing on the map,
@@ -389,6 +393,15 @@ function zombieWordAddsArena(request: string): boolean {
   try { const g = buildGameContract(own).genre; return g === 'unknown' || g === 'shooter'; } catch { return false; }
 }
 
+/**
+ * 🧟 The zombie word gives the walled zombie-wave arena, and the user did not ask for a big / open world. Such a game is
+ * no open world: no big map and no on-foot starter beside the arena. PURE.
+ */
+function zombieArenaFromZombieWord(text: string): boolean {
+  // The big-world wish is read from the user's own words: an appended intent line is not the user.
+  return zombieWordAddsArena(text) && !largeWorldIntent(requestOwnWords(text)).wants;
+}
+
 export function starterSportOrZombieGame(text: string): boolean {
   if (!turnIsGame(text)) return false;
   try { if (buildGameContract(text).genre === 'quiz') return false; } catch { /* no contract */ }
@@ -560,7 +573,7 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
     let zombie = false;
     // A plain "zombie game" (or Hindi "ज़ॉम्बी गेम") names no shooter word, so the contract genre is unknown: the zombie word itself
     // gets the zombie-wave arena (owner t420u follow-up b).
-    try { zombie = (genre === 'shooter' || zombieWordAddsArena(request)) && gameKitWants3D(request) && !asksForBattleRoyale(request) && !sportOrZombieDrawnFlat(request); } catch { zombie = false; }
+    try { zombie = (genre === 'shooter' || zombieArenaFromZombieWord(request)) && gameKitWants3D(request) && !asksForBattleRoyale(request) && !sportOrZombieDrawnFlat(request); } catch { zombie = false; }
     // ⚽🏀 THE 3D SPORTS STARTERS (game-maker plan P3, E5 #3): a football or basketball request drawn in 3D gets the ready
     // match / shooting game with the shell. Cricket has its own rules kit and no starter yet; a game the request says is 2D
     // gets neither.
@@ -591,7 +604,7 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
       // The user's own zombie word chose the zombie arena: the intent line does not bring in another starter (a sport, the
       // physics sandbox, or the racing road module), so the shell carries one starter (independent review of the
       // keyword-gap PR, 2026-12-05).
-      if (zombieWordAddsArena(own)) {
+      if (zombieArenaFromZombieWord(own)) {
         const zombieOnly = zombie && !sportOrZombieDrawnFlat(own);
         const ownInclude = include.filter((m) => { const st = GAME_STARTERS.find((x) => x.module === m); return !st || st.genre === 'unknown'; });
         return { include: ownInclude, ...(zombieOnly ? { zombieWavesStarter: true } : {}) };

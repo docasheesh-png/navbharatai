@@ -50,4 +50,23 @@ describe('a plain football / basketball / zombie game gets its ready starter', (
     expect(starters('zombie football game')).toEqual(['footballStarter']);
     expect(starters('basketball zombie game')).toEqual(['basketballStarter']);
   });
+
+  it('independent review: a side-scrolling zombie game stays flat; one starter per game with the physics sandbox', () => {
+    expect(is3D('side scrolling zombie game')).toBe(false);
+    expect(starters('side scrolling zombie game')).toEqual([]);
+    expect(starters('zombie physics sandbox game')).toEqual(['physicsSandboxStarter']);
+  });
+
+  it('independent review: a zombie game that names another kind of game keeps the build of that kind, as on main', () => {
+    for (const t of ['zombie tower defense game', 'zombie runner game', 'zombie idle game', 'zombie racing game', 'zombie platformer game', 'zombie survival horror game']) {
+      expect(starters(t), t).not.toContain('zombieWavesStarter');
+    }
+    expect(is3D('zombie tower defense game')).toBe(false);
+    expect(is3D('zombie idle game')).toBe(false);
+    expect(is3D('zombie platformer game')).toBe(false);
+  });
+
+  it("independent review: the user's own zombie word wins over an intent line that names another kind", () => {
+    expect(starters('zombie game\n[intent: racing game 3d]')).toEqual(['zombieWavesStarter']);
+  });
 });

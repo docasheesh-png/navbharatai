@@ -16,6 +16,7 @@ import { SURPLUS_BUILD_POLICY_ID, isSurplusReceiptDecision } from './receiptPoli
 import { createProductionSurplusAdapter } from './productionAdapter';
 import type { Reviews, Snapshot, Workload } from './types';
 import { isSurplusMarketRefusal, recordSurplusPairRefusal, recordSurplusPairServed, surplusPairRefused } from './surplusPairRefusals';
+import { surplusDispatchCause } from './dispatchCause';
 
 export const SURPLUS_BUILD_POLICY = SURPLUS_BUILD_POLICY_ID;
 /**
@@ -277,7 +278,9 @@ export async function createSurplusBuildSession(options: {
           }
           return receipt;
         },
-        async onFailure(raw, permit, _error, failure) {
+        async onFailure(raw, permit, error, failure) {
+          // Q-3754: a failed dispatch names its cause (our own codes only), so the report can tell a timeout from an expired route.
+          const cause = failure?.stage === 'dispatch' ? surplusDispatchCause(error) : undefined;
           // Refusal cannot be downgraded into generic poisoned-session availability on a later turn.
           if (failure?.reason === 'content_filter') terminalPolicyFailure = publicBuildEngineError('policy_refusal');
           // Recorded first: a retried attempt returns from inside the try below, and its retry must already skip the pair.
@@ -324,7 +327,11 @@ export async function createSurplusBuildSession(options: {
           if (bench) {
             benchedModels.add(permit.model);
             if (model === permit.model) {
-              const alt = nextStrongestSurplusModel((initialState.snapshot?.offers ?? []).map(o => o.model), benchedModels, options.tier);
+              // Q-3754: only a model with a pair the market can still fill. qwen3-coder was named next while every one of its
+              // sellers had just refused (remembered 20 min), so the next turn had nothing to dispatch to and fell to Weak.
+              const at = now();
+              const fillable = (initialState.snapshot?.offers ?? []).filter(o => !surplusPairRefused(o.model, o.providerId, at)).map(o => o.model);
+              const alt = nextStrongestSurplusModel(fillable, benchedModels, options.tier);
               if (alt) model = alt;
             }
           }
@@ -332,7 +339,7 @@ export async function createSurplusBuildSession(options: {
           // slower "ok" call — the report said no engine wasted any time. It is now said, with codes only.
           attemptNotices++;
           notifyAttemptFailed(callbacks, { model: permit.model, stage: failure?.stage ?? 'dispatch', reason: failure?.reason ?? 'dispatch_failed',
-            attempt: failure?.attempt ?? 1, ...(typeof failure?.httpStatus === 'number' ? { httpStatus: failure.httpStatus } : {}), ...(failure?.engineCode ? { engineCode: failure.engineCode } : {}), benched: bench, ...(bench && !routeTrip && model !== permit.model ? { nextModel: model } : {}), ...(!bench && !terminalPolicyFailure && !routeTrip ? { sameModelRetry: true } : {}), ...(trippedNow ? { routeTripped: trippedNow } : {}) });
+            attempt: failure?.attempt ?? 1, ...(typeof failure?.httpStatus === 'number' ? { httpStatus: failure.httpStatus } : {}), ...(failure?.engineCode ? { engineCode: failure.engineCode } : {}), ...(cause && cause !== 'unknown' ? { cause } : {}), benched: bench, ...(bench && !routeTrip && model !== permit.model ? { nextModel: model } : {}), ...(!bench && !terminalPolicyFailure && !routeTrip ? { sameModelRetry: true } : {}), ...(trippedNow ? { routeTripped: trippedNow } : {}) });
           if (retry) return { retry: true as const, receiptDurablyRecorded: true as const };
         },
         onProviderUsed: permit => { model = permit.model; recordSurplusPairServed(permit.model, permit.providerId, now()); try { callbacks.onProviderUsed?.(permit); } catch { /* observation cannot hold the inference queue */ } },
@@ -417,6 +424,8 @@ export interface SurplusAttemptFailure {
   httpStatus?: number;
   /** The engine's own code for a refusal (`no_sellers_for_model`, `minimum_discount_not_met`) — code-shaped only. */
   engineCode?: string;
+  /** Why a dispatch failed, from this codebase's own error codes (dispatchCause.ts, Q-3754) — never upstream text. */
+  cause?: string;
   /** First failure of this model in the session: the retry stays on it, cache warm (Q-3019). */
   sameModelRetry?: boolean;
   /** Set on the ONE attempt that tripped Surplus for this build (Q-3464): the route refused a second distinct model. */
@@ -471,7 +480,7 @@ export const SURPLUS_FAILURES_BEFORE_BENCH = 2;
 export function describeSurplusAttemptFailure(f: SurplusAttemptFailure): string {
   // An answer that was never a completion is not an "invalid completion": a refused request is named by its status.
   const refused = typeof f.httpStatus === 'number' && (f.httpStatus < 200 || f.httpStatus >= 300);
-  const parts = [`Surplus attempt ${f.attempt} on ${f.model} failed (${f.stage}: ${refused ? `the engine refused the request, HTTP ${f.httpStatus}${f.engineCode ? ` (code ${f.engineCode})` : ''}` : f.reason})`];
+  const parts = [`Surplus attempt ${f.attempt} on ${f.model} failed (${f.stage}: ${refused ? `the engine refused the request, HTTP ${f.httpStatus}${f.engineCode ? ` (code ${f.engineCode})` : ''}` : f.reason}${f.cause ? `, cause ${f.cause}` : ''})`];
   if (typeof f.elapsedMs === 'number') parts.push(`after ${Math.round(f.elapsedMs / 100) / 10}s`);
   if (f.benched) parts.push(f.nextModel ? `— ${f.model} is benched for this build; the next turn moves to ${f.nextModel}, whose cache is cold` : `— ${f.model} is benched for this build`);
   if (f.sameModelRetry) parts.push(`— retried on the same model (its cache stays warm); a second failure benches it`);

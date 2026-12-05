@@ -91,6 +91,7 @@ import { bindGameFeedback, type FeedbackContext } from './fx/feedback';
 // NavBharatAI's recorded sounds when this game was seeded with them; otherwise a stand-in that keeps built-in voices.
 import { loadSoundLibrary } from './fx/soundLibrary';
 import { TouchControls, DEFAULT_TOUCH_BUTTONS, type TouchControlsOptions, type HudElementSpec } from './ui/touchControls';
+import { AIM_TOUCH_BUTTON, type TouchButton } from './ui/touchControls';
 import type { MinimapOptions } from './ui/worldMap';
 // Every type GameOptions names is exported from here too, so the app can type its options without guessing their module
 // (failedbr #1334: "Module './game/Game' declares 'LightingPresetName' locally, but it is not exported" — 4 errors, 4 builds).
@@ -128,6 +129,21 @@ export function handGunFor(choice: PlayerChoice | undefined): HandGun | null {
     for (const [re, spec] of HAND_GUNS) if (re.test(held)) return { ...spec, cooldown: 0 };
   }
   return null;
+}
+
+/**
+ * The kit's own touch buttons for this game, or undefined for the defaults. A gun in the hand: Attack is Fire, and Zoom
+ * steps the scope. 🎯 AND A PHONE CAN AIM (PUBG-style autopsy 2026-12-05: a touch player could fire but never aim down the
+ * sights): where the right mouse button aims — the shoulder camera is on — an Aim button presses the SAME 'aim' action; a tap
+ * latches it (the right thumb stays free for Fire) and a second tap lets it go. One aim state, two inputs.
+ */
+export function shellTouchButtons(hasGun: boolean, canAim: boolean): TouchButton[] | undefined {
+  if (!hasGun && !canAim) return undefined;
+  return [
+    ...DEFAULT_TOUCH_BUTTONS.map((b) => (b.action === 'attack' && hasGun ? { ...b, label: 'Fire' } : b)),
+    ...(hasGun ? [{ action: 'zoom', label: 'Zoom' }] : []),
+    ...(canAim ? [AIM_TOUCH_BUTTON] : []),
+  ];
 }
 
 function touchDevice(): boolean {
@@ -552,7 +568,8 @@ export class Game {
     if (options.touchControls !== false) {
       // The player's own layout (Settings → Edit controls) is saved per game, under the same id as its leaderboard.
       // A gun in the hand: the Attack button is the Fire button (the layout stays the kit's own).
-      const buttons = this.handGun && this.touchLayoutIsOurs ? [...DEFAULT_TOUCH_BUTTONS.map((b) => (b.action === 'attack' ? { ...b, label: 'Fire' } : b)), { action: 'zoom', label: 'Zoom' }] : undefined;
+      // And where the right mouse button aims, the phone gets an Aim button on the same action (shellTouchButtons).
+      const buttons = this.touchLayoutIsOurs ? shellTouchButtons(!!this.handGun, !!shoulder) : undefined;
       const touch = new TouchControls(options.container, this.input, { gameId: options.gameId, ...touchOptions, ...(buttons ? { buttons } : {}) });
       this.touch = touch;
       this.disposers.push(() => touch.dispose());
@@ -932,8 +949,11 @@ export class Game {
     // runs before the next render. Read it there and the camera never turns at all.
     // Deliberately outside the hit-stop freeze — freezing the simulation should not make aiming sticky.
     if (this.input.lookX || this.input.lookY) this.rig.look(this.input.lookX * this.lookSensitivity, this.input.lookY * this.lookSensitivity);
-    // Aim held (right mouse / left trigger): the shoulder camera moves in. Never in a seat or outside play.
-    this.rig.setAiming(!this.seated && state.status === 'playing' && this.input.isDown('aim'));
+    // Aim held (right mouse / left trigger / the phone's Aim button): the shoulder camera moves in. Never in a seat or
+    // outside play — and there a latched phone Aim is let go, so the player does not come out of a car still aiming.
+    const mayAim = !this.seated && state.status === 'playing';
+    if (!mayAim && this.touch?.isToggled('aim')) this.touch.setToggle('aim', false);
+    this.rig.setAiming(mayAim && this.input.isDown('aim'));
 
     // Hit-stop: the simulation freezes for a few frames so a hit lands. Input still ticks, or the
     // press that happened during the freeze is swallowed.
@@ -966,8 +986,14 @@ export class Game {
         // Face where it walks (every model faces +Z), turning smoothly, and walk at its real speed.
         const v = this.player.velocity;
         const speed = Math.hypot(v.x, v.z);
-        if (speed > 0.2) {
-          const want = Math.atan2(v.x, v.z);
+        // 🎯 THE BODY AIMS WHEN THE CAMERA AIMS (PUBG-style autopsy 2026-12-05: the view zoomed in on Aim, the arms stayed
+        // down — the aim state reached the camera and never the body). One answer, the rig's: the rifle comes up to the
+        // shoulder and the body turns to where the crosshair looks, so a strafe keeps the gun on the target.
+        const aimNow = this.rig.aiming;
+        this.hero.aim(aimNow);
+        if (aimNow || speed > 0.2) {
+          const look = aimNow ? this.rig.camera.getWorldDirection(new THREE.Vector3()) : null;
+          const want = look ? Math.atan2(look.x, look.z) : Math.atan2(v.x, v.z);
           let d = want - this.hero.root.rotation.y;
           d = Math.atan2(Math.sin(d), Math.cos(d));
           this.hero.root.rotation.y += d * Math.min(1, delta * 12);
@@ -2956,6 +2982,8 @@ export interface TouchButton {
   /** An Input action name — the same names the keyboard uses ('jump', 'attack', …). */
   action: string;
   label: string;
+  /** A tap holds the action down until the next tap (Aim: the right thumb is free to fire). Default: held while pressed. */
+  toggle?: boolean;
 }
 
 /**
@@ -3265,6 +3293,9 @@ export const DEFAULT_TOUCH_BUTTONS: TouchButton[] = [
   { action: 'sprint', label: 'Run' },
 ];
 
+/** The phone's Aim: the same 'aim' action as the right mouse button, latched by a tap (see TouchButton.toggle). */
+export const AIM_TOUCH_BUTTON: TouchButton = { action: 'aim', label: 'Aim', toggle: true };
+
 /**
  * 🔴 A CAR ON A PHONE (admin 2026-10-11, build 46e2d74b). A driving game used to get Attack/Jump/Use/Run
  * and a joystick, so builders hand-rolled their own Gas/Brake pads — and a hand-rolled pad is one more
@@ -3369,6 +3400,9 @@ export class TouchControls {
   private readonly pedals: HTMLDivElement;
   private readonly detach: Array<() => void> = [];
   private readonly buttonsDown = new Map<number, { action: string; el: HTMLElement }>();
+  /** Every toggle button (TouchButton.toggle) drawn, by action, and the actions latched on now. */
+  private readonly toggles = new Map<string, HTMLElement[]>();
+  private readonly latched = new Set<string>();
   /** Each movable control by its layout id: an action button, 'joystick' (its base), 'steer', 'pedals'. */
   private readonly controls = new Map<string, HTMLElement>();
   /**
@@ -3596,8 +3630,10 @@ export class TouchControls {
     this.on(el, 'pointerdown', (e) => {
       // While editing, a press picks the control up instead of pressing it (a drive pad moves as one piece).
       if (this.editor) { this.editDown(e, id, el); return; }
+      if (b.toggle) { this.capture(el, e); this.setToggle(b.action, !this.latched.has(b.action)); return; }
       this.pressButton(e, b.action, el);
     });
+    if (b.toggle) { el.setAttribute('aria-pressed', 'false'); this.toggles.set(b.action, [...(this.toggles.get(b.action) ?? []), el]); }
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) this.on(el, t, (e) => this.releaseButton(e));
     // A keyboard player picks a control by moving focus to it (Tab), then moves it with the arrow keys.
     el.addEventListener('focus', () => { if (this.editor) this.select(id); });
@@ -4293,6 +4329,23 @@ export class TouchControls {
     if (action === 'down') this.holdAutoGas();
   }
 
+  /**
+   * 🎯 A toggle button on or off (TouchButton.toggle — the Aim button): on, its action is held down in the SAME Input the
+   * keyboard and the mouse feed (a right-click is input.isDown('aim'), and so is a latched Aim), so one aim state drives the
+   * camera, the zoom and the body. Every element drawn for the action shows it pressed. The shell turns it off when aiming
+   * stops making sense (a seat, the end of a round); blur, a layout change and dispose turn it off too.
+   */
+  setToggle(action: string, on: boolean): void {
+    if (on === this.latched.has(action)) return;
+    if (on) this.latched.add(action); else this.latched.delete(action);
+    for (const el of this.toggles.get(action) ?? []) { if (on) el.classList.add('down'); else el.classList.remove('down'); el.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+    // A finger still on a held button for the same action keeps it down; otherwise the action follows the toggle.
+    if (on || ![...this.buttonsDown.values()].some((b) => b.action === action)) this.input.setVirtualButton(action, on);
+  }
+
+  /** Is this toggle button latched on? */
+  isToggled(action: string): boolean { return this.latched.has(action); }
+
   private releaseButton(e: PointerEvent): void {
     const held = this.buttonsDown.get(e.pointerId);
     if (!held) return;
@@ -4306,6 +4359,7 @@ export class TouchControls {
   private releaseAll(): void {
     for (const held of this.buttonsDown.values()) { held.el.classList.remove('down'); this.input.setVirtualButton(held.action, false); }
     this.buttonsDown.clear();
+    for (const action of [...this.latched]) this.setToggle(action, false);
     this.stickId = -1;
     this.lookId = -1;
     this.input.setAnalogueMove(0, 0);

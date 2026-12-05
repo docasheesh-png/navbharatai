@@ -140,7 +140,9 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "b575abc79e8f335152bdc1b09fff7b57973459167af8359a3c60ca7f732b1f17",
     "0102908e137165347df3361874a262b5a7b421a7e464c9b1b1617cb0e3596586",
     "69e2bd667a0dd1aed0a70915b66874f04517e909ba1755dc5f1ce3e5a8f1f969",
-    "8485f051de13c743d9914d6c6ecd6ef46808f2fe99df1ba36d6333f893f4f7fe"
+    "8485f051de13c743d9914d6c6ecd6ef46808f2fe99df1ba36d6333f893f4f7fe",
+    "5f75c9c4de7a7c0ef782bf9d0f353d04ab46c5571b5604ebbb0ae3c263cefc0c",
+    "021f8dfabe326f798c23d442456319aef0bd79fc0fe851e79e7df30eea83e784"
   ],
   "src/game/GameCanvas.tsx": [
     "d707c9c039ba390af4e059e718d92d331a91b63b77ac6c05b051184892c9c0bb",
@@ -738,7 +740,8 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "c699feb1cdc0e912ad274270e08ccc7db20463efdf3cd2ed07527cb6a0cfc713",
     "8b781350ff34a439ece8752c93b658815654bf76386859abf0b8b6d19c2a57a9",
     "4a257f23baa23449907d55d8fa53d6f5f6b5258391ada6627ce4012c69423cb2",
-    "4272a5a12e9946ac418334200fb189af295a665fd3a5feae07470f05bbc0bf7b"
+    "4272a5a12e9946ac418334200fb189af295a665fd3a5feae07470f05bbc0bf7b",
+    "4baf13b983508153c5514c2aac50b8aefa21421689eeea0b7044cdcb19ebaef6"
   ],
   "src/game/play/raceCustom.ts": [
     "fe09244ddc726a4a327996a103935738fd7f4190b7c012fd62a9f1db6bcdb3d0",
@@ -791,7 +794,8 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
   ],
   "src/game/royale/practice.ts": [
     "c7675aefce1f3829c3e3aea952677e8471dd00deed4bcd2aabe74aee55aeaab9",
-    "1099c7c7405c74a91c9f969412efab6d46a8ffef5794b6d54e0bb2911018bb9f"
+    "1099c7c7405c74a91c9f969412efab6d46a8ffef5794b6d54e0bb2911018bb9f",
+    "2acabe79f36ca95e193fc577f59b94d0d450f55820464131267d3572d214dd61"
   ],
   "src/game/royale/rules.ts": [
     "93a0d5a80c98ba3fb3436e26a16f47054f2397ebb9aec6d806ea1557958d37ce",
@@ -843,7 +847,8 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "d4746a09f85f88e65b81dc914c9b35a49dc87dd6e6eb64929e9a86a37609eaf6",
     "552fad4743f3f53b2a4ed00354f10817ea72cf97733a8b6e3df04720e9ad4d41",
     "5505fe297e11ec11e3726f1435aa2fb25515f148bd0ef24f62ed80d03219d0e2",
-    "9c95241daea9a7eef149b9c76d22f133ec350671b923508e55f4473cfce2a852"
+    "9c95241daea9a7eef149b9c76d22f133ec350671b923508e55f4473cfce2a852",
+    "3de5af7f4b2ed8ebcc18010d0e825edfb8e191f6a8ea57ba59f7c2132c320afc"
   ],
   "src/game/systems/grenade.ts": [
     "e482cb46dcc1bd5f3f0a6955f2934623aad71e506e1b27049b955a7d0739293f"
@@ -894,7 +899,8 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "36a2a5adb5d0c824d5fae72d76fe169ff66f5f85c20f6b98d59ad74574e22a92",
     "b4db037a5541007f7bb0c29ae53d554b12805a3bcc3ad3c891b9adac55566d44",
     "9b8251af50e99307a1ea4141720a2442732170d9386187fdf123adb814dcd4da",
-    "bd3a8ceeba1b7228c5dc2f17f2b52f85cd6cc8bbc254959241ee73a64fd4c082"
+    "bd3a8ceeba1b7228c5dc2f17f2b52f85cd6cc8bbc254959241ee73a64fd4c082",
+    "2aac2d367c34365fcdb4700fde3a2a008e5ca6ae047fa37fe5c82320e18d2567"
   ],
   "src/game/three/city.ts": [
     "f81e49558a350f1975c90e33da0f956e83d8bc57bb1291ae85d44b214f32f8df",
@@ -956,7 +962,8 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "0eb6aebfb9d10b6dc8aa6cc6f3eefc23312d6d4515015b8324fd1776a64e2b22",
     "ef888dd6c491fba748c93c0b8273dcb81e667a1ffe1a81ab8a8af0bfb85eda34",
     "fa5e80345154deea298259fdf2faece88acfd3d00cd27837b18e326fa5c32fc1",
-    "6e8f39fbee158b078c1d7a534e2f8beccbd88a10afff79fd6cad913c09250b95"
+    "6e8f39fbee158b078c1d7a534e2f8beccbd88a10afff79fd6cad913c09250b95",
+    "a274b8462733d04bbe83ae67eaeb6348b648b4e807b9c27a2b92ab69ec6157c2"
   ],
   "src/game/three/lighting.ts": [
     "7b1f89bdc9398b48a10fcc2fd1fb77a9577a2925dee1e14120857e5ac3e8be96"
@@ -1100,7 +1107,8 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "06dff1cb46c93d8ec539985e02b99dca1753988f808b48dcc209356633b4e140",
     "9b5b65d0b8d6d957264247d2c635d787c79637efba3c7187e128748e48d8b7ba",
     "a86ee978eca44fda35b03ae74068665776666e2fa20af932c5235cf137b42f8a",
-    "93553feeac83500f8dfd42b9d079e691bef337c20ca67a2e87df7e602f32ee36"
+    "93553feeac83500f8dfd42b9d079e691bef337c20ca67a2e87df7e602f32ee36",
+    "d448865b90d8d5063a7d44e4c2d838bd3ab6bc1decb2b1d70db0c2003fcb4b7c"
   ],
   "src/game/ui/worldMap.ts": [
     "3767281a0741ee4e0f9723e51d4650b593f7b38aff265b5185f29f59deccb94f",

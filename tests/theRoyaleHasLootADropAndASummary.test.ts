@@ -74,7 +74,7 @@ function harness(drop: boolean) {
     '../three/world': { createTerrain: () => new THREE.Mesh(new THREE.PlaneGeometry(90, 90).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial()) },
     '../three/buildings': { createEnterableHouse: () => new THREE.Group() },
     '../play/character': { CharacterController: Controller },
-    '../three/humanoid': { createHumanoid: () => ({ root: new THREE.Group(), update() {}, dispose() {} }) },
+    '../three/humanoid': { createHumanoid: () => ({ root: new THREE.Group(), update() {}, aim() {}, dispose() {} }) },
   };
   new Function('require', 'exports', 'module', emitted)((name: string) => { if (!(name in kit)) throw Error(name); return kit[name]; }, module.exports, module);
   let status: any;

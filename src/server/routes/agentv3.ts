@@ -25181,7 +25181,7 @@ async function noteBuildOutcome(
       if (repairedPlay) gamePlayKeep.play = repairedPlay; // the kept replay is what ships: the defect repair after the completion gate reads it
       // 🎮🔧 GAME-MAKER PLAN P4 (E6): ONE bounded in-build repair for measured defects on a short allow-list and genre-bot
       // failures that did NOT hold — the placeholder repair's own byte-exact backup, file-tools-only pass, replay and
-      // keep-only-if-strictly-better rule (gameDefectRepair.ts). OFF unless AGENTV3_GAME_DEFECT_REPAIR=on (default off until
+      // keep-only-if-strictly-better rule (gameDefectRepair.ts). ON by default (owner decision 2026-12-05); AGENTV3_GAME_DEFECT_REPAIR=off switches it off; it was default off until
       // reviewed). Its own backup id, so it never shares a backup directory with the placeholder repair.
       const defectRepairedPlay = await runGameDefectRepairPhase({ ...gamePlaceholderRepairPorts(), backupId: 'd-' + gamePlaceholderRepairPorts().backupId, headroomLeft: roomLeftMs });
       if (defectRepairedPlay) applyGamePlayed(defectRepairedPlay);

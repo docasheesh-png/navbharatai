@@ -28,6 +28,7 @@
 
 import { kitTypeContract } from './kitTypeContract';
 import { GAME_PLAYER_BODY, GAME_PLAYER_BODY_PATH } from './GamePlayerBodyGenerator';
+import { ZOMBIE_WAVES_STARTER, ZOMBIE_WAVES_STARTER_PATH } from './GameZombieWavesStarter';
 import { FOOTBALL_STARTER, FOOTBALL_STARTER_PATH, BASKETBALL_STARTER, BASKETBALL_STARTER_PATH } from './GameSportsStarters';
 import { GAME_ACTIONS, GAME_ACTIONS_PATH } from './GameActionsGenerator';
 import { GAME_AIM, GAME_AIM_PATH } from './GameAimGenerator';
@@ -5384,10 +5385,10 @@ describe('the controls do what the keys say', () => {
 `;
 
 /**
- * `opts.footballStarter` / `opts.basketballStarter` (game-maker plan P3): also write the ready 3D football match /
- * basketball shooting game (GameSportsStarters.ts).
+ * `opts.zombieWavesStarter` / `opts.footballStarter` / `opts.basketballStarter` (game-maker plan P3): also write the ready 3D zombie-wave arena (GameZombieWavesStarter.ts) /
+ * football match / basketball shooting game (GameSportsStarters.ts).
  */
-export function generateGameShell(include?: string[], opts: { footballStarter?: boolean; basketballStarter?: boolean } = {}): GameShellResult {
+export function generateGameShell(include?: string[], opts: { zombieWavesStarter?: boolean; footballStarter?: boolean; basketballStarter?: boolean } = {}): GameShellResult {
   const wanted = Array.isArray(include) && include.length
     ? new Set(include.map((s) => String(s || '').trim().toLowerCase()).filter(Boolean))
     : null;
@@ -5427,6 +5428,8 @@ export function generateGameShell(include?: string[], opts: { footballStarter?: 
   }
   // The shell drives the vehicle, so it carries the test that the vehicle does what the keys say (Q-843).
   if (files['src/game/Game.ts']) files[GAME_CONTROLS_TEST_PATH] = GAME_CONTROLS_TEST;
+  // 🧟 The zombie-wave arena starter rides with the shell, only when the request is a 3D shooter / zombie game.
+  if (opts.zombieWavesStarter) files[ZOMBIE_WAVES_STARTER_PATH] = ZOMBIE_WAVES_STARTER;
   // ⚽🏀 The sports starters ride with the shell, only for a request that asks for that sport drawn in 3D.
   if (opts.footballStarter) files[FOOTBALL_STARTER_PATH] = FOOTBALL_STARTER;
   if (opts.basketballStarter) files[BASKETBALL_STARTER_PATH] = BASKETBALL_STARTER;
@@ -5546,6 +5549,13 @@ export function generateGameShell(include?: string[], opts: { footballStarter?: 
       "  (ONLY when the user asks for a joystick); \"buttons se\" → 'pads'. A computer always drives with W/A/S/D and the\n" +
       '  arrows. Never hand-roll tilt or auto-gas.\n' +
       '- No WebGL on the device gives an honest message, never a blank screen.'
+      + (opts.zombieWavesStarter
+        ? '\n🧟 THE ZOMBIE-WAVE ARENA ALREADY PLAYS ON DISK: src/game/ZombieWavesGame.tsx — a walled arena with crates for cover, '
+          + 'a rifle with ammo and reload, zombies in waves (each wave more and tougher), lives, score, "You survived" after the last wave, '
+          + 'first-person by default (view="third-person" for over the shoulder). Render it once from src/App.tsx: <ZombieWavesGame /> '
+          + '(props: title, subtitle, waves — 0 = endless, arena, pointsPerZombie). Make it the user\'s game by editing it or its props; '
+          + 'never write a second shooter arena.'
+        : '')
       + (opts.footballStarter
         ? '\n⚽ THE 3D FOOTBALL MATCH ALREADY PLAYS ON DISK: src/game/FootballGame.tsx — a full-size pitch with markings and goals, '
           + '5-a-side (players 5 / 7 / 11), you are a home player, team-mates and rivals keep their shape, keepers cover the angle, '

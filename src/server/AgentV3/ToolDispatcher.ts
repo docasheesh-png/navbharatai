@@ -10656,7 +10656,7 @@ export class ToolDispatcher {
         // a wall the player clips through at speed, a camera nailed to the player).
         const g2Rec = (input as Record<string, unknown>) || {};
         const g2Include = Array.isArray(g2Rec.include) ? g2Rec.include.filter((v): v is string => typeof v === 'string') : undefined;
-        const g2 = generateGame2D(g2Include, { platformerStarter: g2Rec.platformerStarter === true });
+        const g2 = generateGame2D(g2Include, { platformerStarter: g2Rec.platformerStarter === true, runner2DStarter: g2Rec.runner2DStarter === true });
         const g2Written = await this.writeRecipeFiles(g2.files, agent);
         const g2Layers = await this.addMissingRecipeLayers(g2.files, agent);
         this.scheduleCheckpoint('2d game kit');
@@ -10926,7 +10926,7 @@ export class ToolDispatcher {
         const gshInclude = Array.isArray(gshRec.include)
           ? gshRec.include.filter((v): v is string => typeof v === 'string')
           : undefined;
-        const gsh = generateGameShell(gshInclude, { footballStarter: gshRec.footballStarter === true, basketballStarter: gshRec.basketballStarter === true });
+        const gsh = generateGameShell(gshInclude, { zombieWavesStarter: gshRec.zombieWavesStarter === true, footballStarter: gshRec.footballStarter === true, basketballStarter: gshRec.basketballStarter === true });
         // 🎲 A race starter (or an action town) this call CREATES gets this project's own seed (src/game/gameSeed.ts); one that
         // already existed keeps the road and the town it had. "Created" is read from the writes themselves (recipeCreated).
         this.recipeCreated.delete(RACE_STARTER_PATH); this.recipeCreated.delete(ACTION_TOWN_PATH);

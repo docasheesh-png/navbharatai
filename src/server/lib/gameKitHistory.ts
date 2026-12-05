@@ -187,6 +187,10 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "f997b0e9ce8519c7e70278a84002bbb31c335ccb0527e02fc0f179645d6134ce",
     "6634b3bc02186a9166ec5047b2e96676ec2919ff1616243c0d47fe7efa083332"
   ],
+  "src/game/ZombieWavesGame.tsx": [
+    "253c3d5c6e8344eed5313c9537730601aae8193145952a0cf00946ddcffe9dbe",
+    "af665cc6403d24dbdb460cde58f305fb75621b09dcb49fa5e14ae97ac3660e9b"
+  ],
   "src/game/athree/boundary.ts": [
     "44aceb3f275111b245752b0c8f3f2411cf32f575d7a327d7a374dd42895735a3",
     "fb43049457dcf4399975e53590b430a442bdc4fc7ec5e9c4446ddcb963a12718",
@@ -749,6 +753,12 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
   "src/game/royale/rules.ts": [
     "93a0d5a80c98ba3fb3436e26a16f47054f2397ebb9aec6d806ea1557958d37ce",
     "290e9225226b46b1c3f6533aa091c08dbfa8bacee922b5c798a6df6d22dee902"
+  ],
+  "src/game/runner2d/Runner2DGame.ts": [
+    "ad04cc6566c32f7de7910015c7bbcfce1c463da4e2a768e7ca5900175be21e11"
+  ],
+  "src/game/runner2d/canvasStage.ts": [
+    "9d61b058c587811557360d8dabfcc2b597aaed6cc651c5654b3db826dfba9718"
   ],
   "src/game/systems/ai.ts": [
     "c4dbc016db9a13e81cad5847399bd37d21cc2fc248941739958c6f00bbe22db6",

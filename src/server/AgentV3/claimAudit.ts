@@ -323,13 +323,89 @@ const CONSOLE_CLEAN = new RegExp([
   /\b(?:no|zero|without any|free of)\s+(?:[\w-]+\s+){0,3}?console\s+errors?\b/,
   // "No runtime errors in the browser console", "zero JavaScript errors in the console"
   /\b(?:no|zero|without any|free of)\s+(?:[\w-]+\s+){0,3}?errors?\b[^.!\n]{0,40}?\bconsole\b/,
-  /\bconsole\s+is\s+clean\b/,
+  // "console is clean" moved to CONSOLE_CLEAN_STATED (Q-3760): unguarded, it read "once the console is clean" as a boast.
   /\bno errors? in the (browser )?console\b/,
   // Hinglish: "console me koi error nahi", "koi console error nahi hai", "console bilkul saaf hai"
   /(?<![\w\u0900-\u097F])(?:console|कंसोल)(?![\w\u0900-\u097F])[^.!\n]{0,30}?(?<![\w\u0900-\u097F])(?:koi\s+)?(?:error|errors|गलती)(?![\w\u0900-\u097F])[^.!\n]{0,15}?(?<![\w\u0900-\u097F])(?:nahi|nahin|नहीं)(?![\w\u0900-\u097F])/,
   /\bkoi\s+(?:console\s+)?error\s+nahi\b/,
   /(?<![\w\u0900-\u097F])(?:console|कंसोल)(?![\w\u0900-\u097F])[^.!\n]{0,20}?(?<![\w\u0900-\u097F])(?:saaf|साफ)(?![\w\u0900-\u097F])/,
 ].map((r) => r.source).join('|'), 'i');
+
+/**
+ * 🔴 THE SAME STATE, SAID THE OTHER WAY ROUND, WAS NOT A CLAIM (Q-3760, found fixing build report #2566).
+ *
+ * #2566's reply ended **"The clean console confirms it."** Every console pattern above is NOUN-FIRST — "console is
+ * clean", "no errors in the console" — so the ADJECTIVE-FIRST form of the very same assertion passed unread. It is
+ * a CLASS, not a missing phrase: each "this is in a good state" claim below (console, typecheck, build, preview)
+ * can be said as a predicate ("the build is green") or as an attribute ("a green build"), and each pattern listed
+ * only one order. `tests/aStateClaimIsReadInBothWordOrders.test.ts` holds a census of both orders per claim, and
+ * fails the day a new `*_CLEAN` claim pattern lands without one.
+ *
+ * WHY THESE ARE GUARDED AND THE OLDER FORMS ARE NOT. The older forms are themselves negations ("no errors"), so a
+ * negation cannot hide inside them. "A clean console" and "the console was clean" can be negated, conditioned or
+ * asked about — "I could not confirm a clean console", "once the console is clean", "is the console clean?" — and
+ * correcting an honest sentence as if it were a boast is the one thing this auditor must never do. So these forms
+ * count only when the clause that holds them asserts them (`statedPlainly`).
+ */
+const STATE_GOOD_ADVERB = String.raw`(?:(?:completely|totally|fully|perfectly|entirely|still|now|also|100%)\s+)?`;
+const CONSOLE_CLEAN_STATED: readonly RegExp[] = [
+  // "the clean console", "a clean browser console", "an error-free console", "an empty JS console"
+  /\b(?:clean|empty|error[\s-]?free|spotless|silent)\s+(?:[\w-]+\s+){0,2}?console\b(?!\s+errors?\b)/i,
+  // "the console was clean", "the console stayed empty", "console output came back clean", "console is clear"
+  new RegExp(String.raw`\bconsole\s+(?:output\s+|logs?\s+)?(?:is|was|stayed|stays|remained|remains|came\s+back|comes\s+back|looks?|looked|showed\s+up)\s+${STATE_GOOD_ADVERB}(?:clean|empty|clear|error[\s-]?free|spotless|silent)\b`, 'i'),
+  // "the console showed no errors", "console reported zero errors", "the console had no runtime errors"
+  /\bconsole\s+(?:shows?|showed|reports?|reported|logs?|logged|has|had|contains?|contained|returned|threw)\s+(?:no|zero)\s+(?:[\w-]+\s+){0,2}?errors?\b/i,
+];
+const TYPECHECK_CLEAN_STATED: readonly RegExp[] = [
+  // "a clean typecheck", "a passing tsc run", "a successful TypeScript check", "an error-free type-check"
+  /\b(?:clean|passing|successful|green|error[\s-]?free)\s+(?:[\w-]+\s+){0,1}?(?:type[\s-]?checks?|tsc|typescript\s+(?:checks?|compiles?|compilation|builds?))\b/i,
+];
+const BUILD_CLEAN_STATED: readonly RegExp[] = [
+  // "a clean build", "a green production build", "a successful prod build", "an error-free build"
+  /\b(?:clean|green|successful|passing|error[\s-]?free)\s+(?:production\s+|prod\s+|game\s+|app\s+)?builds?\b/i,
+];
+const PREVIEW_RENDERS_STATED: readonly RegExp[] = [
+  // "a working preview", "the rendering live preview" — never "live preview" alone: that is the product's own name.
+  /\b(?:working|rendering|functioning)\s+(?:live\s+)?preview\b/i,
+];
+
+/** Words that make the rest of a clause NOT an assertion: a negation, a condition, a question, an intention. */
+const NOT_ASSERTED_BEFORE = /\b(?:not|never|no|cannot|can't|couldn't|didn't|wasn't|isn't|weren't|won't|unable|without|unverified|unconfirmed|if|unless|whether|once|until|before|ensure|make\s+sure|check|verify|confirm\s+that|should|would|will|could|might|may|need|needs|want|nahi|nahin)\b|n't\b/i;
+
+/** …and a negation later in the same clause ("a clean typecheck is NOT confirmed yet") unsays it too. */
+const NEGATED_AFTER = /\b(?:not|never|cannot|unable|unverified|unconfirmed|nahi|nahin)\b|n't\b/i;
+
+/**
+ * Does `text` ASSERT one of `forms`? Each clause is read on its own (a sentence, then split at a comma, semicolon,
+ * colon, dash, or "and / but / while / so"), a clause that is a question is skipped, and a match only counts when nothing before it in the same
+ * clause negates, conditions or postpones it, and nothing after it in the clause negates it.
+ */
+export function statedPlainly(text: string, forms: readonly RegExp[]): boolean {
+  for (const sentence of String(text ?? '').split(/(?<=[.!?])\s+|\n+/)) {
+    if (/\?\s*["')\]*_]*\s*$/.test(sentence)) continue;
+    for (const clause of sentence.split(/[,;:]|\s[—–-]\s|\s(?:and|but|while|so)\s/i)) {
+      for (const re of forms) {
+        const m = re.exec(clause);
+        if (m && !NOT_ASSERTED_BEFORE.test(clause.slice(0, m.index)) && !NEGATED_AFTER.test(clause.slice(m.index + m[0].length))) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/** The whole "the console is clean" claim, in both word orders. */
+export function consoleCleanClaimed(text: string): boolean {
+  return CONSOLE_CLEAN.test(text) || statedPlainly(text, CONSOLE_CLEAN_STATED);
+}
+export function typecheckCleanClaimed(text: string): boolean {
+  return TYPECHECK_CLEAN.test(text) || statedPlainly(text, TYPECHECK_CLEAN_STATED);
+}
+export function buildCleanClaimed(text: string): boolean {
+  return BUILD_CLEAN.test(text) || statedPlainly(text, BUILD_CLEAN_STATED);
+}
+export function previewRendersClaimed(text: string): boolean {
+  return PREVIEW_RENDERS.test(text) || statedPlainly(text, PREVIEW_RENDERS_STATED);
+}
 
 /**
  * A claim that the project COMPILES — the same shape of promise as a clean console, and just as
@@ -626,13 +702,13 @@ export function auditSummaryClaims(summary: string, facts: MeasuredFacts): Claim
     });
   }
 
-  if (!facts.consoleCaptured && CONSOLE_CLEAN.test(text)) {
+  if (!facts.consoleCaptured && consoleCleanClaimed(text)) {
     out.push({
       kind: 'console-clean',
       claimed: 'that there are no console errors',
       measured: 'the browser console could not be captured on this run, so it was never checked',
     });
-  } else if (facts.consoleCaptured && (facts.consoleErrorsFound ?? 0) > 0 && CONSOLE_CLEAN.test(text)) {
+  } else if (facts.consoleCaptured && (facts.consoleErrorsFound ?? 0) > 0 && consoleCleanClaimed(text)) {
     // ⚠️ `else if`, NOT a second `if`: the two are mutually exclusive by construction (the first needs
     // the console unread, this one needs it read), and chaining them says so rather than relying on a
     // reader to notice. One claim must never produce two contradictions in the user's correction.
@@ -644,7 +720,7 @@ export function auditSummaryClaims(summary: string, facts: MeasuredFacts): Claim
     });
   }
   // Only when the caller actually told us — an omitted fact must never become an accusation.
-  if (facts.typecheckRan === false && TYPECHECK_CLEAN.test(text)) {
+  if (facts.typecheckRan === false && typecheckCleanClaimed(text)) {
     out.push({
       kind: 'typecheck-clean',
       claimed: 'that the project type-checks cleanly',
@@ -652,7 +728,7 @@ export function auditSummaryClaims(summary: string, facts: MeasuredFacts): Claim
     });
   }
   // "Build clean" over a production build that failed (build report #2526). Only when it really ran and failed.
-  if (facts.prodBuildFailed === true && (BUILD_CLEAN.test(text) || TYPECHECK_CLEAN.test(text))) {
+  if (facts.prodBuildFailed === true && (buildCleanClaimed(text) || typecheckCleanClaimed(text))) {
     out.push({
       kind: 'build-clean-but-failed',
       claimed: 'that the build is clean',
@@ -734,7 +810,7 @@ export function auditSummaryClaims(summary: string, facts: MeasuredFacts): Claim
       measured: 'no screenshot was captured during this build',
     });
   }
-  if (!facts.previewVerified && PREVIEW_RENDERS.test(text)) {
+  if (!facts.previewVerified && previewRendersClaimed(text)) {
     out.push({
       kind: 'preview-renders',
       claimed: 'that the live preview is working',

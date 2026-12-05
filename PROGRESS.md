@@ -7232,6 +7232,25 @@ The admin picked a car from the game library. It showed in the preview, but once
 - The game-highway verge (`ROAD_VERGE`, `tests/theLandNeverRisesThroughTheRoad.test.ts`) is on `main`. Watch the next phone build for any
   land sliver over a highway near the player. Its sibling in the map's own road network stays open as Q-3768.
 
+### 2026-12-05 — Q-3760: "The clean console confirms it." is judged against what every console reader saw
+- **Root cause, two halves, fixed in this order.** (1) The claim audit's `consoleCaptured` / `consoleErrorsFound` came only from the
+  opt-in runtime auto-fix loop (`runtimeCaptureAvailable`, AGENTV3_AUTOFIX). The render rescue, the preview-verify loop and the
+  last-chance proof read the same live console on every build and never reported it — so in #2566 the verify loop's read (which held
+  `[world] no dry ground…`) was invisible to the audit. (2) Every "good state" claim pattern was noun-first ("console is clean"), so
+  the adjective-first form ("the clean console") of the same claim was not read.
+- **Fix.** `consoleReadLedger.ts`: every reader of the live-preview console notes its read; the audit takes "captured" from any real
+  capture (a stopped server's console is not one) and the error count from the LATEST captured read. The three render checks now read
+  through one closure, `readJudgedConsole`, instead of three copies of one long expression. Then `claimAudit.ts` reads the
+  adjective/predicate forms (`*_STATED` + `statedPlainly`: clause-level, skips negations, conditions and questions); the unguarded
+  "console is clean" moved into the guarded set (it read "once the console is clean" as a boast).
+- **Siblings (same class, same PR):** the typecheck, build and preview claims had the same one-word-order gap — "a clean typecheck",
+  "a green build", "a working preview" are now read.
+- **Not counted as console readers, on purpose:** the per-route page checks (another browser, skips home) and the red-team fuzz (the
+  console after hostile input).
+- **Tests:** `tests/aStateClaimIsReadInBothWordOrders.test.ts` — #2566's sentence for captured-clean / captured-with-error /
+  not-captured; the ledger rules; the route wiring; a both-orders census that fails when a new `*_CLEAN` pattern has no `_STATED`
+  form; honest negations stay unflagged. Reverted: no adjective forms → 19 fail; no guard → 5 fail; ledger ignores counts → 2 fail;
+  route from `main` → 2 fail. **Watch for:** `console-clean-but-errors` on a default (auto-fix off) build whose summary says clean.
 ### 2026-12-05 — Q-3730: a write that began before account deletion cannot land after it
 - One marker, `accountErasureStartedAt` on `session_revocations/{uid}`, written by DELETE /api/profile before any eraser
   (`src/server/lib/accountErasure.ts`). New requests from that account are refused centrally (`readSessionCutoff`);

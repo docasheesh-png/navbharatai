@@ -410,6 +410,16 @@ export function wantsSceneDetail(prompt: string | null | undefined): boolean {
  * `audio.ts` and the `synth.ts` voices it needs, which import nothing. If the builder later adds the 3D
  * shell, the shell's missing-layer adder writes the particles it imports.
  */
+// 🥁 The rhythm family's words — the same list the genre registry reads for its rhythm row (genreRegistry.ts).
+const RHYTHM_WORDS = /\brhythm\b|\bmusic\s+game\b|\btap\s+to\s+the\s+beat\b|\bpiano\s+tiles\b|रिदम|संगीत\s*(?:वाला\s*)?(?:गेम|खेल)/i;
+
+/** Does the request get the ready rhythm starter? Only a game the words call rhythm, never one it says is 3D. PURE. */
+export function rhythmStarterWanted(request: string | null | undefined): boolean {
+  const text = String(request ?? '');
+  if (!text.trim() || !RHYTHM_WORDS.test(text)) return false;
+  try { return turnIsGame(text) && !gameKitWants3D(text); } catch { return false; }
+}
+
 export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKitRecipe[], request?: string | null): Record<string, unknown> | undefined {
   if (recipe === 'generate_game_vfx' && !plan.includes('generate_game_3d')) return { include: ['audio'] };
   // 🍄 THE 2D PLATFORMER STARTER (game-maker plan P3): a platformer request gets the ready, playable platformer with the
@@ -432,8 +442,11 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
     // breakout) gets that ready game with the runtime; a plain "puzzle game" gets sudoku, 2048 and tetris to pick from.
     // Not a match-3 (its rules engine is the India games pack), not a board game, never a game the request says is 3D.
     const puzzleStarters = puzzleStartersFor(request);
-    return rules.length || hasCombat || puzzleStarters.length
-      ? { ...(rules.length ? { rules } : {}), ...(hasCombat ? { combat } : {}), ...(puzzleStarters.length ? { puzzleStarters } : {}) }
+    // 🥁 THE RHYTHM STARTER (game-maker plan P3, E5 #6): a rhythm / piano-tiles / music-game request gets the ready
+    // four-lane rhythm game with the runtime (the runtime is the one layer every flat game gets).
+    const rhythmStarter = rhythmStarterWanted(request);
+    return rules.length || hasCombat || puzzleStarters.length || rhythmStarter
+      ? { ...(rules.length ? { rules } : {}), ...(hasCombat ? { combat } : {}), ...(puzzleStarters.length ? { puzzleStarters } : {}), ...(rhythmStarter ? { rhythmStarter: true } : {}) }
       : undefined;
   }
   // The spawner imports the 3D world (gameRecipeLayers.ts); a 2D game takes every other system.

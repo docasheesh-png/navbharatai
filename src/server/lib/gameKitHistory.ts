@@ -746,6 +746,12 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "93a0d5a80c98ba3fb3436e26a16f47054f2397ebb9aec6d806ea1557958d37ce",
     "290e9225226b46b1c3f6533aa091c08dbfa8bacee922b5c798a6df6d22dee902"
   ],
+  "src/game/runner2d/Runner2DGame.ts": [
+    "ad04cc6566c32f7de7910015c7bbcfce1c463da4e2a768e7ca5900175be21e11"
+  ],
+  "src/game/runner2d/canvasStage.ts": [
+    "9d61b058c587811557360d8dabfcc2b597aaed6cc651c5654b3db826dfba9718"
+  ],
   "src/game/systems/ai.ts": [
     "c4dbc016db9a13e81cad5847399bd37d21cc2fc248941739958c6f00bbe22db6",
     "7e916aab7186a35f9f061b4e4097b9ee6aa6cb3e104aa13b9c3b0ab5e6eab5a6",

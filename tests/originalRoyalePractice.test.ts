@@ -74,7 +74,7 @@ function adapterHarness() {
     '../three/world':{createTerrain:()=>{const g=new THREE.PlaneGeometry(90,90);g.rotateX(-Math.PI/2);return new THREE.Mesh(g,new THREE.MeshBasicMaterial());}},
     '../three/buildings':{createEnterableHouse:()=>new THREE.Group()},
     '../play/character':{CharacterController:Controller},
-    '../three/humanoid':{createHumanoid:()=>({root:new THREE.Group(),update(){},dispose(){disposedBodies++;}})},
+    '../three/humanoid':{createHumanoid:()=>({root:new THREE.Group(),update(){},aim(){},dispose(){disposedBodies++;}})},
   };
   new Function('require','exports','module',emitted)((name:string)=>{if(!(name in kit))throw Error(name);return kit[name];},module.exports,module);
   let status:any;

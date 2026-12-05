@@ -324,6 +324,15 @@ export const RIGID_MOVES: Partial<Record<PlayerMove, { seconds: number; pose: (k
   kick: { seconds: 0.45, pose: (k) => { const w = Math.sin(Math.PI * k); return { fwd: 0.05 * w, up: 0.02 * w, lean: -0.2 * w, twist: 0 }; } },
   use: { seconds: 0.4, pose: (k) => { const w = Math.sin(Math.PI * k); return { fwd: 0.03 * w, up: -0.03 * w, lean: 0.15 * w, twist: 0 }; } },
 };
+/**
+ * 🎯 THE AIM STANCE OF A MODEL CHARACTER (PUBG-style autopsy 2026-12-05), the kit person's aim pose (humanoid.ts aim) for a
+ * skeleton: the gun arm straight out ahead toward the chest line, the other arm across to support it (a rifle's fore-grip
+ * reach then puts that hand exactly on the gun). Directions in the character's frame: +Z ahead, PERSON_RIGHT_X its right.
+ */
+export const AIM_STANCE: ReadonlyArray<[BoneRole, THREE.Vector3]> = [
+  ['rightUpperArm', v(PERSON_RIGHT_X * -0.25, 0.02, 1)], ['rightForeArm', v(PERSON_RIGHT_X * -0.1, 0.06, 1)],
+  ['leftUpperArm', v(PERSON_RIGHT_X * 0.35, -0.1, 1)], ['leftForeArm', v(PERSON_RIGHT_X * 0.25, 0.05, 1)],
+];
 /** Walk and run made by NavBharatAI when the model has no clip for them: steps per second and swing, in radians. */
 export const MADE_GAIT: Partial<Record<PlayerMove, { hz: number; legs: number; arms: number }>> = {
   walk: { hz: 1.8, legs: 0.45, arms: 0.35 },
@@ -448,6 +457,8 @@ export interface PlayerCharacter {
   revive(): void;
   /** Put an item in a hand (it follows the hand bone). False while the kit body is shown. */
   hold(item: THREE.Object3D, side?: 'right' | 'left'): boolean;
+  /** Hold the aim stance (AIM_STANCE) over whatever clip plays, until aim(false). The shell calls it with the camera's aim. */
+  aim(on: boolean): void;
   update(dt: number): void;
   dispose(): void;
 }
@@ -478,6 +489,7 @@ export function createPlayerCharacter(holder: THREE.Object3D, choice: PlayerChoi
   let down = false;
   let bones: Partial<Record<BoneRole, THREE.Object3D>> = {};
   let heldRight: THREE.Object3D | null = null;   // the grip frame in the right hand: its support point takes the left hand
+  let aiming = false;
   let made: { move: PlayerMove; t: number; seconds: number } | null = null;
   // A whole-body move for a model with no bones for it, and a walk/run made when the model has no clip (RIGID_MOVES, MADE_GAIT).
   let rigid: { move: PlayerMove; t: number; seconds: number } | null = null;
@@ -597,6 +609,7 @@ export function createPlayerCharacter(holder: THREE.Object3D, choice: PlayerChoi
       return true;
     },
     revive() { down = false; busy = 0; looping = ''; made = null; rigid = null; gait = null; },
+    aim(on) { aiming = !!on; },
     hold(item, side = 'right') {
       if (!model || !wrapper) return false;
       // Held the way people hold it (humanoid.ts): what it is (gripFor), where the hand goes on THIS model (gripFrame), at its
@@ -662,6 +675,17 @@ export function createPlayerCharacter(holder: THREE.Object3D, choice: PlayerChoi
           }
         }
       }
+      // 🎯 Aiming: the arms come up into the aim stance over the walk or run clip (a one-shot move plays over it instead).
+      if (aiming && wrapper && !made && !rigid && !down) {
+        wrapper.updateMatrixWorld(true);
+        const frame = wrapper.getWorldQuaternion(new THREE.Quaternion());
+        for (const [role, dir] of AIM_STANCE) {
+          const bone = bones[role];
+          if (!bone) continue;
+          if (!rests.has(bone)) rests.set(bone, bone.quaternion.clone());
+          aimBone(bone, dir.clone().applyQuaternion(frame), 1);
+        }
+      }
       // ✋ The other hand on a rifle's fore-grip, wherever the clip put the gun hand (two-bone reach, humanoid.ts).
       const sup = heldRight && heldRight.userData.nbGrip === 'rifle' ? heldRight.userData.nbSupport as THREE.Object3D | undefined : undefined;
       if (sup && wrapper && !made && !down && bones.leftUpperArm && bones.leftForeArm && bones.leftHand) {
@@ -725,7 +749,7 @@ export function applyPlayerChoice(ctx: GameContext, choice?: PlayerChoice | null
     if (!hero) { say('player-no-body', 'This game shows no player body (it is first-person, or it brought its own), so nothing is shown in its hands.'); return person; }
     const empty = holdChosen(choice, (item, side) => holdOnPerson(hero, item, side), loaders);
     const held: PlayerBody = { get showing() { return 'person' as const; }, update() { /* the shell drives the kit person */ }, dispose() { applied.delete(ctx); empty(); } };
-    applied.set(ctx, { body: held, character: { showing: 'person', root: null, move: () => false, act: () => false, revive() { /* the kit person */ }, hold: () => false, update() { /* the kit person's own grips: ctx.hero.hold */ }, dispose: empty } as PlayerCharacter });
+    applied.set(ctx, { body: held, character: { showing: 'person', root: null, move: () => false, act: () => false, revive() { /* the kit person */ }, hold: () => false, aim() { /* the kit person aims itself */ }, update() { /* the kit person's own grips: ctx.hero.hold */ }, dispose: empty } as PlayerCharacter });
     return held;
   }
   if (!hero) {
@@ -735,8 +759,10 @@ export function applyPlayerChoice(ctx: GameContext, choice?: PlayerChoice | null
   let personHands: () => void = () => {};
   const character = createPlayerCharacter(ctx.player.object, choice, () => { hero.root.scale.setScalar(0.0001); }, loaders,   // the kit person steps aside (the shell still drives it)
     () => { if (wantsHold) personHands = holdChosen(choice, (item, side) => holdOnPerson(hero, item, side), loaders); });
-  const act = hero.act, die = hero.die, revive = hero.revive;
+  const act = hero.act, die = hero.die, revive = hero.revive, aim = hero.aim;
   hero.act = (pose, strength) => { act(pose, strength); character.act(MOVE_FOR_POSE[pose]); };
+  // The shell aims the kit person with the camera's aim every step; the model in its place aims with it.
+  hero.aim = (on) => { aim(on); character.aim(on); };
   hero.die = (fromFront) => { die(fromFront); character.act('die'); };
   hero.revive = () => { revive(); character.revive(); };
   const body: PlayerBody = {
@@ -751,7 +777,7 @@ export function applyPlayerChoice(ctx: GameContext, choice?: PlayerChoice | null
     },
     dispose() {
       applied.delete(ctx);
-      hero.act = act; hero.die = die; hero.revive = revive;
+      hero.act = act; hero.die = die; hero.revive = revive; hero.aim = aim;
       character.dispose();
       personHands();
       hero.root.scale.setScalar(1);

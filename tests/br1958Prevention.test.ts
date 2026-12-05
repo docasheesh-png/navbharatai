@@ -110,8 +110,10 @@ describe('BR1958 F3: the active game milestone and available capabilities own pr
     expect(gamePlannerCapability(original, 'static')).toBe(''); expect(gamePlannerCapability('Build a todo app', 'vite-react')).toBe('');
   });
   it('all dimension/kit/contract readers use the same effective brief and retain old Stop/module/import fences', () => {
-    const s = route(); expect(s).toContain('gameKitPlan(gameTurnRequest(prompt, milestoneRequest), framework)');
-    expect(s).toContain('gameTurnHandoff(gameTurnRequest(prompt, milestoneRequest), {');
+    const s = route(); // t421u: the kit seed reads kitRequest = the effective brief, plus the intent reader's line when it filled a gap.
+    expect(s).toContain('const kitRequestRaw = gameTurnRequest(prompt, milestoneRequest);');
+    expect(s).toContain('gameKitPlan(kitRequest, framework)');
+    expect(s).toContain('gameTurnHandoff(kitRequestForTurn ?? gameTurnRequest(prompt, milestoneRequest), {');
     expect(s).toContain('wantsSceneDetail(gameTurnRequest(prompt, megaRoadmapActive?.steps[0]?.buildPrompt))');
     expect(s).toContain('${gamePlannerCapability(prompt, framework)}');
     expect(gameTurnHandoff(original, {}, { writingRun: true, moduleTurn: false, importTurn: false, stopped: true }).block).toBe('');

@@ -5508,3 +5508,16 @@ Existing balances keep working in Chat, Professional and everywhere else.
 UI: Wallet & Billing's top-up, the gift purchase, the hosting plan and add-on cards, the publish-time
 server/database choice and the profile wallet card show "Recharge is currently closed." instead of a buy
 button. Tests: `tests/rechargeClosed.test.ts`, `tests/rechargeClosedLeavesBalancesAlone.test.ts`.
+
+### AGENTV3_GAME_INTENT_READER (code default: ON; not set in Cloud Run) — 2026-12-05
+
+Owner t421u (2026-12-05): "user ke words par nahi intention par game/app bane". On a new build whose words the keyword
+readers see as a game but whose genre family they cannot name ("zombie game", "gaadi wala game jisme police peeche
+aaye", "फुटबॉल गेम"), ONE small structured call through the same free router the intention reader uses
+(`src/server/AgentV3/gameIntentReader.ts`) reads the user's intention as JSON — isGame, genre-registry family, 2D/3D,
+key features — validated against the registry's families. The read family and a 3D view are appended under the user's
+own words as one `[intent: …]` line that only the kit seed's readers see; the user's words stay first. The reading only
+FILLS a gap: a family the keywords already named is never overridden, and a request the keywords do not see as a game
+(an app) is never asked and never made a game. A failure, a 4 s timeout, or an answer outside the registry leaves the
+keyword reading exactly as before. At most one call per build turn, recorded in the build's llmCalls ledger. `off`
+switches it off (no call).

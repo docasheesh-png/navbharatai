@@ -1,4 +1,5 @@
 import { librarySubjectOf } from './characterSwap';
+import { requestOwnWords } from './gameIntentReader';
 // THE GAME KIT IS LAID DOWN BY THE PLATFORM, NOT LEFT TO THE MODEL'S CHOICE.
 //
 // 🔴 ADMIN REPORT 2026-10-11, build 46e2d74b ("Create an racing game for Nokia c 2-01", Weak tier). Admin,
@@ -532,6 +533,26 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
     // 🧱 THE PHYSICS SANDBOX STARTER (game-maker plan P5, E5 #12): a physics sandbox request gets the ready sandbox (crates,
     // balls, ragdolls, blasts on the kit's rigid-body physics) with the shell.
     const physicsSandbox = physicsSandboxWanted(request);
+    // 🧭 ONE STARTER PER GAME (owner t421u): the intent reader may append a canonical genre phrase ("[intent: first person
+    // shooter game 3d]") under the user's own words ("फुटबॉल गेम"). When the two name different genres, the shell must not
+    // carry two starters: the user's own words win, and the intent line only fills a gap when those words chose no starter.
+    const own = requestOwnWords(request);
+    if (own !== request) {
+      const ownSports: { footballStarter?: boolean; basketballStarter?: boolean } = {};
+      // The sport is named in the user's own words; the 3D view may come from the intent line.
+      try {
+        if (gameKitWants3D(request) && !namesFlatGame(own)) {
+          if (FOOTBALL.test(own)) ownSports.footballStarter = true;
+          if (BASKETBALL.test(own)) ownSports.basketballStarter = true;
+        }
+      } catch { /* no reading */ }
+      if (Object.keys(ownSports).length > 0) return { include, ...ownSports };
+      // The user's own words chose no starter: the intent line fills the gap with ONE starter: a sport,
+      // then the physics sandbox, then the zombie arena.
+      if (sports.footballStarter) return { include, footballStarter: true };
+      if (sports.basketballStarter) return { include, basketballStarter: true };
+      if (physicsSandbox) return { include, physicsSandboxStarter: true };
+    }
     return { include, ...(zombie ? { zombieWavesStarter: true } : {}), ...sports, ...(physicsSandbox ? { physicsSandboxStarter: true } : {}) };
   }
   return undefined;

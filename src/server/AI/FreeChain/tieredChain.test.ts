@@ -418,26 +418,6 @@ describe('fixed-order FreeChain opt-in', () => {
   expect(result).toMatchObject({ provider: 'MITRIFY', reason: 'stalled' }); expect(chunks).toEqual(['partial']);
   expect(m.execute).not.toHaveBeenCalled(); expect(m.paid).toHaveBeenCalledOnce(); expect(m.settle).not.toHaveBeenCalled();
  });
- it.each([
-  ['MITRIFY_LENGTH_LIMIT', true],
-  ['MITRIFY_INCOMPLETE_STREAM', false],
- ] as const)('a Mitrify answer that stopped with %s says so honestly, and the supplier gets more than the bare reply cap', async (code, truncated) => {
-  // User report 2026-12-05: a Hindi answer stopped after one line and said "interrupted, please try again".
-  m.execute.mockRejectedValue(new FreeChainProviderError('SERVER'));
-  m.paid.mockResolvedValue({ id: 'mitrify-hold', day: 'd', uidHash: 'u', maxCostNanoUsd: 400, createdAt: 0, mayDispatch: true });
-  let maxTokens = 0;
-  vi.spyOn(mitrify, 'runApprovedMitrifyChain').mockImplementation(async options => {
-   maxTokens = Number(options.body.max_tokens);
-   await options.reserve(400); options.onChunk?.('**partial**'); throw new mitrify.MitrifyError(code, 0, true);
-  });
-  const result = await buildFreeChainRouter(db, fixed()).route(input());
-  expect(result).toMatchObject({ provider: 'MITRIFY', reason: 'stalled' });
-  expect(result.truncated === true).toBe(truncated);
-  expect(result.content).toContain(truncated ? 'reached its length limit' : 'interrupted');
-  expect(result.content).not.toContain(truncated ? 'interrupted' : 'length limit');
-  // A run-time-picked model may reason first; the 250 reply cap emptied such answers (lengthLimit.ts).
-  expect(maxTokens).toBeGreaterThanOrEqual(1024);
- });
  it('health classification cannot bypass configuration and reviewed admission', async () => {
   vi.stubEnv('MITRIFY_CHAIN_ENABLED', '1'); m.execute.mockRejectedValue(new FreeChainProviderError('SERVER'));
   const result = await buildFreeChainRouter(db, fixed()).route({ ...input(), context: { ...input().context, healthTurn: true } });

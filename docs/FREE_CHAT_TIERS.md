@@ -164,7 +164,7 @@ All features below are **default ON** and individually killable with `=off`. The
 | Rule classifier (quality/fast response limits; default provider order preserved) | `FREE_CHAIN_ROUTER_ENABLED` | Provider promotion requires `FREE_CHAIN_ROUTE_REORDER_ENABLED=on` (default OFF) |
 | Stable prompt prefix (profile, greeting state, date moved last) | `FREE_CHAIN_STABLE_PREFIX_ENABLED` | cached tokens logged as `cachedInputTokens` |
 | Compact ~1k core prompt (safety rules kept) | `FREE_CHAIN_COMPACT_PROMPT_ENABLED` | — |
-| Reply cap (not on reasoning rungs groq/gpt5nano/openrouter/cheapinf; GLM thinking disabled). Mitrify and Qubax pick their model at run time and get at least 1024 (`FreeChain/lengthLimit.ts`). An answer that stops at the cap says "reached its length limit… type “continue”", never "interrupted, try again" | `FREE_CHAIN_OUTPUT_CAP_ENABLED` | `FREE_CHAIN_REPLY_MAX_TOKENS=250`, `FREE_CHAIN_FAST_MAX_TOKENS=80` |
+| Reply cap (not on reasoning rungs groq/gpt5nano/openrouter; GLM thinking disabled) | `FREE_CHAIN_OUTPUT_CAP_ENABLED` | `FREE_CHAIN_REPLY_MAX_TOKENS=250`, `FREE_CHAIN_FAST_MAX_TOKENS=80` |
 | Conversation memory, bounded by CHARACTERS (2026-11-25; was a 6-turn cap, which is what made the chat forget the start of a conversation after 10–15 messages) | `FREE_CHAIN_HISTORY_TRIM_ENABLED` | `FREE_CHAIN_HISTORY_CHARS=24000` (`FREE_CHAIN_HISTORY_TURNS` now only switches the bound off at 0) |
 | Response cache / FAQ (exact normalized, no personal or dated text) | `FREE_CHAIN_CACHE_ENABLED`, `FREE_CHAIN_FAQ_CACHE_ENABLED` | `FREE_CHAIN_CACHE_TTL_S` |
 | Monthly paid cap (IST month) | `FREE_CHAIN_MONTHLY_CAP_ENABLED` | `FREE_CHAIN_MONTHLY_CAP_USD=520` (max 520) |

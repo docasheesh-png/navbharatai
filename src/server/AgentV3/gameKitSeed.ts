@@ -195,7 +195,11 @@ export function gameKitPlan(prompt: string | null | undefined, framework?: strin
     // map reader, so "physics sandbox game" was handed a big map and the on-foot starter beside it. A physics sandbox is a
     // small walled yard of props; it gets no map and no on-foot starter.
     const physicsSandbox = physicsSandboxWanted(text);
-    const map: GameKitRecipe[] = !physicsSandbox && athreeMapEnabled() && athreeMapIntent({ prompt: text, seedKey: 'seed-plan' }).use ? ['generate_athree_map'] : [];
+    // 🧟 A ZOMBIE-WAVE ARENA IS NOT AN OPEN WORLD (CI of the keyword-gap PR #4689, coverage benchmark): once a zombie word made
+    // the game 3D, "zombie survival game" also got the big map and the on-foot open-world starter beside the walled zombie
+    // arena. The arena is a small walled space; it gets no map unless the user asked for a big / open world.
+    const zombieArena = zombieArenaFromZombieWord(text);
+    const map: GameKitRecipe[] = !physicsSandbox && !zombieArena && athreeMapEnabled() && athreeMapIntent({ prompt: text, seedKey: 'seed-plan' }).use ? ['generate_athree_map'] : [];
     // 🧍 AND THE PLAYER IS PUT ON IT (failedbr #2485, 2026-11-21 — "map aya hi nahi, bas ek character … hawa me move kar raha
     // hai"). The map and the shell were laid side by side with nothing joining them, and the join was left to the builder.
     // A game played on foot on the big map gets the open-world starter after the shell: a player standing on the map,
@@ -369,6 +373,50 @@ function runnerDrawnIn3D(text: string): boolean {
   try { return buildGameContract(text).genre === 'runner'; } catch { return false; }
 }
 
+/** A football, basketball or zombie GAME (English or Hindi), read from the user's words. PURE. */
+// "Plants vs Zombies" is a tower-defense title, not a zombie shooter.
+const ZOMBIE_WORDS = /(?<!plants\s{0,3}(?:vs\.?|versus)\s{0,3})\bzombies?\b|ज़ॉम्बी|जोम्बी|जॉम्बी|जॉंबी/i;
+
+/**
+ * 🧟 A ZOMBIE WORD ONLY ADDS THE ZOMBIE ARENA TO A GAME OF NO OTHER NAMED KIND (independent review of the keyword-gap PR,
+ * 2026-12-05). "zombie tower defense game", "zombie runner game", "zombie racing game", "zombie platformer game" and
+ * "zombie idle game" name another kind of game (the contract's genre, or a family word) and keep that kind's own build,
+ * as on main. The intent reader's line under the user's words is not the user's words. PURE.
+ */
+const OTHER_GAME_KIND_WORDS = /\b(?:rts|real[\s-]?time\s+strategy|tower\s*defen[cs]e|horror|scary|haunted|voxel|archery|rhythm|idle|tycoon|clicker|hide\s*(?:and|&|n)\s*seek)\b|टॉवर\s*डिफेंस|हॉरर|डरावना|रिदम|आइडल|टाइकून/i;
+function zombieWordAddsArena(request: string): boolean {
+  if (!ZOMBIE_WORDS.test(request)) return false;
+  const own = requestOwnWords(request);
+  // Read from the user's own words: an appended intent line ("[intent: physics sandbox game 3d]") is not the user.
+  if (namesPhysicsSandbox(own)) return false;
+  if (OTHER_GAME_KIND_WORDS.test(own) || CRICKET.test(own) || FOOTBALL.test(own) || BASKETBALL.test(own)) return false;
+  try { const g = buildGameContract(own).genre; return g === 'unknown' || g === 'shooter'; } catch { return false; }
+}
+
+/**
+ * 🧟 The zombie word gives the walled zombie-wave arena, and the user did not ask for a big / open world. Such a game is
+ * no open world: no big map and no on-foot starter beside the arena. PURE.
+ */
+function zombieArenaFromZombieWord(text: string): boolean {
+  // The big-world wish is read from the user's own words: an appended intent line is not the user.
+  return zombieWordAddsArena(text) && !largeWorldIntent(requestOwnWords(text)).wants;
+}
+
+export function starterSportOrZombieGame(text: string): boolean {
+  if (!turnIsGame(text)) return false;
+  try { if (buildGameContract(text).genre === 'quiz') return false; } catch { /* no contract */ }
+  return FOOTBALL.test(text) || BASKETBALL.test(text) || zombieWordAddsArena(text);
+}
+
+/**
+ * 🖼️ The user drew the football / basketball / zombie game flat: "2d", or a SIDE-SCROLLING game, or the flat dino runner
+ * (the same side-scrolling / dino words the runner rule reads). Independent review of the keyword-gap PR, 2026-12-05:
+ * "side scrolling zombie game" was made 3D with the zombie-wave arena. PURE.
+ */
+function sportOrZombieDrawnFlat(text: string): boolean {
+  return namesFlatGame(text) || FLAT_RUNNER.test(text);
+}
+
 export function gameKitWants3D(prompt: string | null | undefined): boolean {
   const text = String(prompt ?? '');
   // A keypad phone the user named (Q-846) has no WebGL: never three.js under its game, whatever else it says.
@@ -382,6 +430,10 @@ export function gameKitWants3D(prompt: string | null | undefined): boolean {
   // the 3D shell carries the LaneRunner starter. An unnamed runner ("an endless runner through a jungle temple") got the 2D
   // kit. It is 3D now, unless the request says 2D / side-scrolling, or names the flat dino runner.
   if (runnerDrawnIn3D(text)) return !namesFlatGame(text);
+  // ⚽🏀🧟 A FOOTBALL, BASKETBALL OR ZOMBIE GAME IS 3D UNLESS THE USER SAYS 2D (owner t420u follow-up b, 2026-12-05): the ready
+  // starters for these (the 3D football match, the 3D basketball shooting game, the zombie-wave arena) are 3D, so a plain
+  // "football game" / "basketball game" / "zombie game" — and Hindi "फुटबॉल गेम" — got the flat kit and no starter.
+  if (starterSportOrZombieGame(text)) return !sportOrZombieDrawnFlat(text);
   if (!wantsSceneObjects(text)) return false;
   // A royale is drawn in 3D — the ONE royale reader (failedbr #2475: the private list here had no "bgmi").
   if (SAYS_3D.test(text) || DRAWN_IN_3D.test(text) || asksForBattleRoyale(text)) return true;
@@ -519,7 +571,9 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
     // 🧟 THE ZOMBIE-WAVE ARENA STARTER (game-maker plan P3, E5 #2): a 3D shooter (first- / third-person, FPS / TPS) gets the
     // ready arena with the shell. Not a royale (its own open-world starter and loop), never a game the request says is 2D.
     let zombie = false;
-    try { zombie = genre === 'shooter' && gameKitWants3D(request) && !asksForBattleRoyale(request) && !namesFlatGame(request); } catch { zombie = false; }
+    // A plain "zombie game" (or Hindi "ज़ॉम्बी गेम") names no shooter word, so the contract genre is unknown: the zombie word itself
+    // gets the zombie-wave arena (owner t420u follow-up b).
+    try { zombie = (genre === 'shooter' || zombieArenaFromZombieWord(request)) && gameKitWants3D(request) && !asksForBattleRoyale(request) && !sportOrZombieDrawnFlat(request); } catch { zombie = false; }
     // ⚽🏀 THE 3D SPORTS STARTERS (game-maker plan P3, E5 #3): a football or basketball request drawn in 3D gets the ready
     // match / shooting game with the shell. Cricket has its own rules kit and no starter yet; a game the request says is 2D
     // gets neither.
@@ -547,13 +601,26 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
         }
       } catch { /* no reading */ }
       if (Object.keys(ownSports).length > 0) return { include, ...ownSports };
+      // The user's own zombie word chose the zombie arena: the intent line does not bring in another starter (a sport, the
+      // physics sandbox, or the racing road module), so the shell carries one starter (independent review of the
+      // keyword-gap PR, 2026-12-05).
+      if (zombieArenaFromZombieWord(own)) {
+        const zombieOnly = zombie && !sportOrZombieDrawnFlat(own);
+        const ownInclude = include.filter((m) => { const st = GAME_STARTERS.find((x) => x.module === m); return !st || st.genre === 'unknown'; });
+        return { include: ownInclude, ...(zombieOnly ? { zombieWavesStarter: true } : {}) };
+      }
       // The user's own words chose no starter: the intent line fills the gap with ONE starter: a sport,
       // then the physics sandbox, then the zombie arena.
       if (sports.footballStarter) return { include, footballStarter: true };
       if (sports.basketballStarter) return { include, basketballStarter: true };
       if (physicsSandbox) return { include, physicsSandboxStarter: true };
     }
-    return { include, ...(zombie ? { zombieWavesStarter: true } : {}), ...sports, ...(physicsSandbox ? { physicsSandboxStarter: true } : {}) };
+    // ⚽🧟 ONE STARTER PER GAME, also for the user's own mixed words ("zombie football game"): a sport starter wins over the
+    // zombie arena, so the shell never carries two starters.
+    // The physics sandbox starter wins over the zombie arena too, the same order the intent-line rule uses (sport, then the
+    // physics sandbox, then the zombie arena).
+    const zombieOnly = zombie && !sports.footballStarter && !sports.basketballStarter && !physicsSandbox;
+    return { include, ...(zombieOnly ? { zombieWavesStarter: true } : {}), ...sports, ...(physicsSandbox ? { physicsSandboxStarter: true } : {}) };
   }
   return undefined;
 }

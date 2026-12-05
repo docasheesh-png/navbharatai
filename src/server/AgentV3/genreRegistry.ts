@@ -149,6 +149,12 @@ export function genreFamilyFor(prompt: string, contract: Pick<GameScopeContract,
   }
   // Only a GAME gets a new family from these words: "scary movie streaming website" or "idle animation for my website" is not
   // a horror or idle GAME (review finding, P1b).
+  // Hindi / Devanagari sport names the contract's English sports list does not know ("फुटबॉल गेम") — owner t420u follow-up b.
+  if (g === 'unknown' && turnIsGame(text)) {
+    if (CRICKET.test(text)) return 'sports-cricket';
+    if (FOOTBALL.test(text)) return 'sports-football';
+    if (BASKETBALL.test(text)) return 'sports-basketball';
+  }
   if (g === 'unknown' && turnIsGame(text)) {
     for (const [family, re] of UNKNOWN_FAMILIES) if (re.test(text)) return family;
     if (namesGameTitleOfKind(text, 'sandbox')) return 'voxel';

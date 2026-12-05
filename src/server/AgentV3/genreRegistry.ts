@@ -36,7 +36,7 @@ export type GenreFamily =
   | 'sports-football' | 'sports-cricket' | 'sports-basketball'
   | 'archery' | 'hide-seek';
 
-export type StarterId = 'racing-road' | 'lane-runner' | 'open-world' | 'platformer-2d' | 'zombie-waves' | 'football-3d' | 'basketball-3d' | 'puzzle-pack' | 'idle';
+export type StarterId = 'racing-road' | 'lane-runner' | 'open-world' | 'platformer-2d' | 'zombie-waves' | 'football-3d' | 'basketball-3d' | 'puzzle-pack' | 'rhythm' | 'idle';
 export type RulesKitId = 'india-games-pack' | 'fighting' | 'tower-defense';
 /** The same names as gameDesignDocument's PlaytestAdapter (kept here so the registry imports no design-doc code). */
 export type RegistryPlaytestAdapter = 'canvas-2d' | 'three-3d' | 'dom' | 'board' | 'puzzle' | 'racing' | 'shooter' | 'fighting';
@@ -81,7 +81,7 @@ export const GENRE_REGISTRY: readonly GenreRegistryRow[] = [
   row({ family: 'arcade', starter: 'puzzle-pack', rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['action'], assetSubjects: [], missing: 'other arcade games (not flappy / breakout) have no starter' }),
   row({ family: 'platformer', starter: 'platformer-2d', rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['direction', 'jump'], assetSubjects: ['hero', 'platform'], missing: '' }),
   row({ family: 'simulator', starter: null, rulesKit: null, playtestAdapter: 'three-3d', defaultControls: ['accelerator', 'brake'], assetSubjects: ['bus', 'train', 'plane'], missing: 'driving / train / flight simulators; models (Q-3488)' }),
-  row({ family: 'rhythm', starter: null, rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['lanes'], assetSubjects: ['note'], missing: 'audio-clock timing and charts (library beat-steps / drum-row exist, not wired)' }),
+  row({ family: 'rhythm', starter: 'rhythm', rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['lanes'], assetSubjects: ['note'], missing: '' }),
   row({ family: 'idle', starter: 'idle', rulesKit: null, playtestAdapter: 'dom', defaultControls: ['tap', 'upgrade'], assetSubjects: ['shop'], missing: '' }),
   row({ family: 'horror', starter: null, rulesKit: null, playtestAdapter: 'three-3d', defaultControls: ['joystick', 'look', 'interact'], assetSubjects: ['dark-house', 'ghost'], missing: 'lighting / fog, stealth detection, scripted scares' }),
   row({ family: 'voxel', starter: null, rulesKit: null, playtestAdapter: 'three-3d', defaultControls: ['joystick', 'look', 'place', 'break'], assetSubjects: ['block'], missing: 'a chunked block world with place / break (Q-3485)' }),

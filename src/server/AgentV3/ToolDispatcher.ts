@@ -11073,7 +11073,7 @@ export class ToolDispatcher {
           ? grRec.include.filter((v): v is string => typeof v === 'string')
           : undefined;
         // The rules the user named (gameRules.ts → gameKitRecipeInput) arrive as data and become src/game/gameRules.ts.
-        const gr = generateGameRuntime(grInclude, { rules: grRec.rules, combat: grRec.combat, puzzleStarters: Array.isArray(grRec.puzzleStarters) ? grRec.puzzleStarters.filter((v): v is PuzzleStarterId => typeof v === 'string' && Object.prototype.hasOwnProperty.call(PUZZLE_STARTERS, v)) : undefined, idleStarter: grRec.idleStarter === true });
+        const gr = generateGameRuntime(grInclude, { rules: grRec.rules, combat: grRec.combat, puzzleStarters: Array.isArray(grRec.puzzleStarters) ? grRec.puzzleStarters.filter((v): v is PuzzleStarterId => typeof v === 'string' && Object.prototype.hasOwnProperty.call(PUZZLE_STARTERS, v)) : undefined, rhythmStarter: grRec.rhythmStarter === true, idleStarter: grRec.idleStarter === true });
         const grWritten = await this.writeRecipeFiles(gr.files, agent);
         const grLayers = await this.addMissingRecipeLayers(gr.files, agent);
         this.scheduleCheckpoint('game runtime');

@@ -760,6 +760,12 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "83498a84016bacd76511a27ec007ad2bcbe638b755b9ef94bd0d45dd76182a45",
     "9c2614198051acbb7fbeb049d1de252469875f3964364280675837cf8c151061"
   ],
+  "src/game/rhythm/RhythmGame.ts": [
+    "f7a95e3f2fa55b1417a998050e947c0656b6e33a2d5698db2fc44aa6ae4d49cf"
+  ],
+  "src/game/rhythm/canvasStage.ts": [
+    "6f5056fae6b47ee17fd3196ed5a5548c301f9b77e3fd58af48c3452d5c727191"
+  ],
   "src/game/royale/onlineClient.ts": [
     "34daf1faeaa0be26e95667fc095b16a40d4b0b62c53220ae2961d8a3a66e8f2b"
   ],

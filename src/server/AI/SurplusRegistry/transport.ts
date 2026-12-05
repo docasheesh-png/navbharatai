@@ -96,6 +96,8 @@ export class SurplusBuildTransportError extends PublicBuildEngineError {
     localErrorCodes.set(this, code);
   }
 }
+/** The transport's own failure code for an error it threw (configuration / request / network / response), else undefined. */
+export function surplusTransportErrorCode(error: unknown): TransportErrorCode | undefined { return transportCode(error); }
 function transportCode(error: unknown): TransportErrorCode | undefined {
   return error !== null && (typeof error === 'object' || typeof error === 'function')
     ? localErrorCodes.get(error) : undefined;

@@ -435,6 +435,10 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
     try { genre = buildGameContract(request).genre; } catch { return undefined; }
     // Each genre starter only for its own genre: the runner starter is no more a BGMI's than the race starter is.
     const include = GAME_SHELL_MODULES.filter((m) => { const starter = GAME_STARTERS.find((st) => st.module === m); return !starter || starter.genre === genre; });
+    // 🧟 THE ZOMBIE-WAVE ARENA STARTER (game-maker plan P3, E5 #2): a 3D shooter (first- / third-person, FPS / TPS) gets the
+    // ready arena with the shell. Not a royale (its own open-world starter and loop), never a game the request says is 2D.
+    let zombie = false;
+    try { zombie = genre === 'shooter' && gameKitWants3D(request) && !asksForBattleRoyale(request) && !namesFlatGame(request); } catch { zombie = false; }
     // ⚽🏀 THE 3D SPORTS STARTERS (game-maker plan P3, E5 #3): a football or basketball request drawn in 3D gets the ready
     // match / shooting game with the shell. Cricket has its own rules kit and no starter yet; a game the request says is 2D
     // gets neither.
@@ -445,7 +449,7 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
         if (BASKETBALL.test(request)) sports.basketballStarter = true;
       }
     } catch { /* no reading: the shell as before */ }
-    return { include, ...sports };
+    return { include, ...(zombie ? { zombieWavesStarter: true } : {}), ...sports };
   }
   return undefined;
 }

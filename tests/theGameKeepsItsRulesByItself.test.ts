@@ -38,7 +38,8 @@ describe('the request becomes rules as data', () => {
     ]);
   });
   it('a request with no rule gives the runtime no rules input (today\'s behaviour)', () => {
-    expect(gameKitRecipeInput('generate_game_runtime', ['generate_game_runtime'], 'make a snake game')).toBeUndefined();
+    // (P3d: 'make a snake game' now receives the ready snake game of the puzzle pack, so the no-rules case uses a racing request.)
+    expect(gameKitRecipeInput('generate_game_runtime', ['generate_game_runtime'], 'make a racing game')).toBeUndefined();
   });
   it('the runtime writes src/game/gameRules.ts only when there are rules, and rules.ts always travels with state.ts', () => {
     expect(Object.keys(generateGameRuntime().files)).not.toContain(GAME_RULES_FILE);

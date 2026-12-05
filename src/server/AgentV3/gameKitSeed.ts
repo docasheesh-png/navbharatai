@@ -50,6 +50,7 @@ import { librarySubjectOf } from './characterSwap';
 //
 // PURE — no I/O. The route supplies the outcomes; this module plans the run and words the handoff.
 
+import type { PuzzleStarterId } from '../lib/GamePuzzlePackStarter';
 import { policeRequestFrom } from '../lib/GamePoliceFeature';
 import { onlineMultiplayerWanted, ROOMS_HANDOFF } from '../lib/GameRoomsGenerator';
 import { realGraphicsWanted } from '../lib/GameRealismGenerator';
@@ -88,6 +89,37 @@ export type GameKitRecipe = 'generate_game_runtime' | 'generate_game_3d' | 'gene
 /** A match-3 request in its usual words (it reads as genre 'puzzle'). */
 const MATCH3 = /\bmatch[-\s]?(?:3|three)\b|\bcandy\s*crush\b|\bbejewell?ed\b|\b(?:gems?|jewels?|candies|candy|tiles?)\b[^.!?\n]{0,40}\bmatch(?:ing)?\b|\bmatch(?:ing)?\b[^.!?\n]{0,40}\b(?:gems?|jewels?|candies|candy|tiles?)\b/i;
 const CRICKET = /\bcricket\b|क्रिकेट/i;
+/** The puzzle-pack games, by the words people use for them (English and Hindi). */
+const PUZZLE_WORDS: ReadonlyArray<[PuzzleStarterId, RegExp]> = [
+  ['sudoku', /\bsudoku\b|सुडोकू/i],
+  ['2048', /\b2048\b/],
+  ['tetris', /\btetris\b|टेट्रिस/i],
+  ['snake', /\bsnake\b|साँप|सांप/i],
+  ['flappy', /\bflappy\b|फ्लैपी|फ़्लैपी/i],
+  ['breakout', /\bbreakout\b|\bbrick[\s-]?breaker\b/i],
+];
+const SNAKE_LADDER = /\bsnake\s*(?:and|&|n)?\s*ladders?\b|साँप\s*(?:और\s*)?सीढ़ी|सांप\s*सीढ़ी/i;
+// Puzzles the pack does not hold: a plain "puzzle game" for one of them must not be handed sudoku, 2048 and tetris.
+const OTHER_PUZZLE = /\b(?:word|jigsaw|crosswords?|sliding|memory|water[\s-]?sort|hidden[\s-]?object|escape[\s-]?room|maze|logic|nonogram|picross|trivia|quiz)\b[^.!?\n]{0,20}\bpuzzles?\b|\bpuzzles?\b[^.!?\n]{0,20}\b(?:words?|jigsaw|crossword)\b|\b(?:crosswords?|jigsaw|nonogram|picross|minesweeper)\b/i;
+const BOARD_OR_MATCH3 = /\b(?:ludo|chess|carrom|monopoly|board\s*game)\b/i;
+
+/**
+ * Which puzzle-pack games a request gets with the runtime. [] when it is not a game, is drawn in 3D, is a match-3 or a
+ * board game, or names none of the pack (and is not a plain puzzle request). PURE.
+ */
+export function puzzleStartersFor(request: string | null | undefined): PuzzleStarterId[] {
+  const text = String(request ?? '');
+  if (!text.trim()) return [];
+  try {
+    if (!turnIsGame(text) || gameKitWants3D(text) || MATCH3.test(text) || BOARD_OR_MATCH3.test(text) || OTHER_PUZZLE.test(text)) return [];
+    const genre = buildGameContract(text).genre;
+    const named = PUZZLE_WORDS.filter(([id, re]) => re.test(text) && !(id === 'snake' && SNAKE_LADDER.test(text))).map(([id]) => id);
+    if (named.length) return named;
+    if (genre === 'puzzle') return ['sudoku', '2048', 'tetris'];
+    return [];
+  } catch { return []; }
+}
+
 const FOOTBALL = /\b(?:football|soccer)\b|फुटबॉल|फ़ुटबॉल/i;
 const BASKETBALL = /\bbasketball\b|बास्केटबॉल/i;
 /**
@@ -406,11 +438,15 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
     const rules = gameRuleData(gameRulesFrom(request));
     const combat = gameCombatFrom(request);
     const hasCombat = Object.keys(combat).length > 0;
+    // 🧩 THE PUZZLE PACK (game-maker plan P3, E5 #4): a named puzzle-pack game (sudoku, 2048, tetris, snake, flappy,
+    // breakout) gets that ready game with the runtime; a plain "puzzle game" gets sudoku, 2048 and tetris to pick from.
+    // Not a match-3 (its rules engine is the India games pack), not a board game, never a game the request says is 3D.
+    const puzzleStarters = puzzleStartersFor(request);
     // 💰 THE IDLE TYCOON STARTER (game-maker plan P3, E5 #7): an idle / tycoon / clicker request gets the ready idle game
     // with the runtime (the runtime is the one layer every flat game gets, and it holds the economy).
     const idleStarter = idleStarterWanted(request);
-    return rules.length || hasCombat || idleStarter
-      ? { ...(rules.length ? { rules } : {}), ...(hasCombat ? { combat } : {}), ...(idleStarter ? { idleStarter: true } : {}) }
+    return rules.length || hasCombat || puzzleStarters.length || idleStarter
+      ? { ...(rules.length ? { rules } : {}), ...(hasCombat ? { combat } : {}), ...(puzzleStarters.length ? { puzzleStarters } : {}), ...(idleStarter ? { idleStarter: true } : {}) }
       : undefined;
   }
   // The spawner imports the 3D world (gameRecipeLayers.ts); a 2D game takes every other system.

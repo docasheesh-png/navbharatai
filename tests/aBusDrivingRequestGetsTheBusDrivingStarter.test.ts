@@ -40,7 +40,7 @@ describe('a bus driving game gets the ready bus driving starter', () => {
     expect(starters('horror bus driving game')).toEqual([]);
     // The user's own words name another simulator (a train or a flight simulator): the intent line's bus simulator is not added.
     expect(starters('train simulator game\n[intent: bus driving simulator 3d]')).toEqual(['trainSimStarter']);
-    expect(starters('flight simulator game\n[intent: bus driving simulator 3d]')).toEqual([]);
+    expect(starters('flight simulator game\n[intent: bus driving simulator 3d]')).toEqual(['flightSimStarter']);
     expect(starters('ट्रेन सिम्युलेटर गेम\n[intent: bus driving simulator 3d]')).toEqual(['trainSimStarter']);
   });
 

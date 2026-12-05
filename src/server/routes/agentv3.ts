@@ -19652,7 +19652,8 @@ async function noteBuildOutcome(
               // the intention reader uses, so its private-turn / free-chain rules apply unchanged.
               const t0 = Date.now();
               const r = (await AIRouterManager.getRouter('free').route(p, 'You read what a user wants built. Reply with one JSON object only.')).response;
-              try { buildDiag.recordLlmCall({ ok: true, provider: r.provider, model: r.model, latencyMs: Date.now() - t0, promptPreview: p, responsePreview: r.content,
+              // answerTimeOf(null): this router response carries no answering-rung time, so none is claimed (aChainsClockIsNotItsAnswerersClock).
+              try { buildDiag.recordLlmCall({ ok: true, provider: r.provider, model: r.model, latencyMs: Date.now() - t0, ...answerTimeOf(null), promptPreview: p, responsePreview: r.content,
                 ...(r.usage ? { inputTokens: r.usage.inputTokens, outputTokens: r.usage.outputTokens } : {}) }); } catch { /* best-effort */ }
               return r.content;
             });

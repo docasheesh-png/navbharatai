@@ -8,7 +8,7 @@ import { isOurStarterFile, starterTemplates } from './starterFragment';
 export type StarterMountId =
   | 'platformer' | 'runner2d' | 'rhythm' | 'idle'
   | 'sudoku' | '2048' | 'tetris' | 'snake' | 'flappy' | 'breakout'
-  | 'zombie' | 'football' | 'basketball' | 'physics' | 'horror' | 'busdriving' | 'trainsim' | 'flightsim' | 'voxel';
+  | 'zombie' | 'football' | 'basketball' | 'physics' | 'horror' | 'busdriving' | 'trainsim' | 'flightsim' | 'voxel' | 'rts';
 
 /** Default ON; only the exact word "off" switches it off. PURE (reads env). */
 export function gameStarterAutoMountEnabled(env: Record<string, string | undefined> = process.env): boolean {
@@ -42,6 +42,7 @@ export const STARTER_MOUNTS: Readonly<Record<StarterMountId, StarterEntry>> = {
   busdriving: { kind: 'react', path: 'src/game/BusDrivingGame.tsx', component: 'BusDrivingGame', label: 'bus driving simulator' },
   flightsim: { kind: 'react', path: 'src/game/FlightSimGame.tsx', component: 'FlightSimGame', label: 'flight simulator' },
   voxel: { kind: 'react', path: 'src/game/VoxelGame.tsx', component: 'VoxelGame', label: 'voxel sandbox' },
+  rts: { kind: 'react', path: 'src/game/RtsGame.tsx', component: 'RtsGame', label: 'RTS' },
 };
 
 /** The starters the seed asked its recipes to write for this request, read from the same recipe inputs the seed dispatches. PURE. */
@@ -66,6 +67,7 @@ export function starterMountsFromRecipeInputs(inputs: ReadonlyArray<Record<strin
     if (input.busDrivingStarter === true) add('busdriving');
     if (input.flightSimStarter === true) add('flightsim');
     if (input.voxelStarter === true) add('voxel');
+    if (input.rtsStarter === true) add('rts');
   }
   return out;
 }

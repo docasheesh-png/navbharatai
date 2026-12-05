@@ -218,7 +218,8 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
   "src/game/athree/colonies.ts": [
     "6f3f04d6020e0aec42c3e42c3b6786f34019378959bb81b0d94b1a0b88e00b3d",
     "5ad845703a15b9b4937c98dd16bc1c509b73bbd3315cf34dfd2392cfad99ba52",
-    "3578eb4c19a8cc3628abc4260552cad3c9744b7c3c5f8ba0d1d82e97b779092c"
+    "3578eb4c19a8cc3628abc4260552cad3c9744b7c3c5f8ba0d1d82e97b779092c",
+    "c32c6a7eef50b60315fa33f865f4c671d171bf50b6928b0908860d2138602eba"
   ],
   "src/game/athree/config.ts": [
     "0daa780af7666b5884ab80dc784accc7928edd551c23a01a108e54a78da53202",
@@ -295,7 +296,8 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "5b2a10e54a14ea360a068c6aa015b3e9f3244dc810bdfafbe8b59c7338ea195f",
     "2ea369a1ebe62eda1a0800d4e9a2feb0d5129c3105c519e29be32e83b49bb823",
     "92dd084f7c74fbf5d1409ab1b035ea5be295118d02e832b4de8c0efc8e096c42",
-    "d5b3734fafe24a50241a36de1cbca4b5463e0cc6d2bbd87d36b131851948d3e9"
+    "d5b3734fafe24a50241a36de1cbca4b5463e0cc6d2bbd87d36b131851948d3e9",
+    "eda9e8cc0235ef5f9e521d99417fca41286e8e326df5774b2cb9fd915b44f30b"
   ],
   "src/game/athree/sky.ts": [
     "32c209e29681a69852896fea713e956df10c8aa3253eccd7ec2f1d3354eb70c3",

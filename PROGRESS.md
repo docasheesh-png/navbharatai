@@ -7239,3 +7239,13 @@ The admin picked a car from the game library. It showed in the preview, but once
 - **Result:** phone tier, hill / grid / organic towns: 1,142 / 2,244 / 1,553 points → 220 / 96 / 95. Worst 3.74 → 0.82 m.
 - **Lock:** `tests/theLandNeverRisesThroughTheRoad.test.ts`, with three towns at every tier. With the fix reverted, all three fail.
 - **Open:** the residue is Q-3769: road legs too close at different heights, grade breaks in the profile, and land height taken from the wrong part of a bend.
+
+## 2026-12-05 — Q-3769 (part): planned profiles round their grade breaks; a colony plot is always read on its full grid
+
+- **Problem:** after the verge (Q-3768), land still stood up to 0.82 m over town roads at the phone tier.
+- **Root cause, first part:** the planned profile was clamped to the 7% grade. Clamping leaves corners, such as a full descent straight into a full climb (a 14% grade change in one point) or a full grade running into a flat pad. A straight drawn cell chords over such a corner and stands above the asphalt.
+- **Fix:** the profile is rounded into vertical curves (`PLAN_VCURVE_PASSES`), and the grade limit is applied again afterwards.
+- **Sibling found:** the colony planner read 9 of a plot's 25 points unless those 9 already cut deep. The verge's cut slope can sit between them (a plains plot at 3.59 m against a 3.5 m limit), so every plot is now read on its full grid.
+- **Result:** phone tier 220 / 96 / 95 → 146 / 24 / 44 points; worst 0.82 → 0.49 m.
+- **Lock:** `tests/aPlannedRoadHasNoSharpSag.test.ts` (new) and the tightened `tests/theLandNeverRisesThroughTheRoad.test.ts`. Both fail when the fix is reverted.
+- **Open in Q-3769:** the ledge between two road legs that sit too close at different heights (needs a planner clearance), and the bend error.

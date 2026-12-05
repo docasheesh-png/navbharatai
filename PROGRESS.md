@@ -7232,6 +7232,28 @@ The admin picked a car from the game library. It showed in the preview, but once
 - The game-highway verge (`ROAD_VERGE`, `tests/theLandNeverRisesThroughTheRoad.test.ts`) is on `main`. Watch the next phone build for any
   land sliver over a highway near the player. Its sibling in the map's own road network stays open as Q-3768.
 
+### 2026-12-05 — Vision rate cards + the build tier at the vision call (follow-ups of #4621)
+- **Rate card.** `glm-4.6v` and `glm-4.5v` had no row in `realRateCard`: `realRateFor` sent them to the generic GLM-4.x coder line
+  ($0.60 / $2.20), so a paid GLM vision call was priced at 2× input / 2.4× output (4.6V) and 1.2× output (4.5V) — over-billing the user,
+  because a bill is real cost × markup. Own rows added from the Z.ai page already quoted in `providerRates.ts` (4.6V 0.30/0.90/0.05,
+  4.5V 0.60/1.80/0.11), matched after the free flash rule so `glm-4.6v-flash` stays $0. Env keys `RATE_GLM46V_*` / `RATE_GLM45V_*`
+  in ENV_REGISTRY. Census `tests/everyVisionModelHasARateCard.test.ts`: every model id the chain's own helpers can return (both tiers),
+  plus the gateway's vision models, must have an expected published price that `realRateFor` returns exactly.
+- **Tier routing: already correct, now proven.** The route passes `powerLevelReqEffective` (the clamped tier); Weak and Normal get
+  `{ allowClaude:false, tier:'free' }` → GLM flash → flash-lite → flash, no gemini-pro / Grok / Claude even with paid overrides set;
+  Strong gets the paid chain with Claude last. Locked per tier in the same test.
+- **Open root causes found (not changed here — each needs a decision or its own change):**
+  1. The build's ATTACHMENT read (`describeVisionAttachments`, route ~L11420) gives Normal `gemini → grok → claude` (Claude last), while
+     ROUTING_AND_BILLING's agent × tier table says Normal vision = Gemini → Grok. Changing it changes which models a tier may use, so it
+     is the admin's decision. Recommendation: follow the table (pass `noClaude` for Normal too), or amend the table if Claude-last is wanted.
+  2. That attachment read records NO cost at all (`describeVisionAttachments` returns text only), so its Gemini/Grok/Claude spend is
+     absent from the build's cost report and bill. Needs usage threaded out of `visionDescribe.ts` into the build ledger (the read runs
+     before `captureTurnUsage` exists in the route, so it needs a small helper of its own).
+  3. `runVisionChain` cannot express "user pays, cheap models only": `visionTier()` maps `allowClaude:false` to `'free'`, which also
+     reserves against the shared Free-tier daily cap (`vision-free`). So a Normal (or billed Weak) build's photo-judge Gemini call is
+     counted in NavBharatAI's free-user budget while also being on the user's bill, and is skipped when free users have exhausted the cap.
+     Needs a payer flag separate from the model allowance; which builds are "platform-paid" is the admin's call.
+  4. `glm-4.6v-flashx` (not on any chain) would match the `glm-4.7-flashx` row; no verified price for it is in the repo.
 ## 2026-12-05 — A chat answer cut by its length limit no longer says "interrupted, please try again"
 
 User report (AI reply flagged "False or misleading"): a Hindi answer about differentiation formulas stopped after its

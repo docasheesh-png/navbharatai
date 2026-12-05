@@ -67,6 +67,7 @@ export class NativeBuildFirestore {
             this.col(r.__col).set(r.__id, { ...cur, ...structuredClone(patch) }); this.bump(r.__col, r.__id);
           });
         },
+        delete: (r: any) => { writes.push(() => { this.col(r.__col).delete(r.__id); this.bump(r.__col, r.__id); }); },
         create: (r: any, v: Row) => {
           if (this.col(r.__col).has(r.__id)) throw new Error('ALREADY_EXISTS');
           writes.push(() => { this.col(r.__col).set(r.__id, structuredClone(v)); this.bump(r.__col, r.__id); });

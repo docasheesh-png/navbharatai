@@ -16,6 +16,7 @@ import { maskWalletForView, freeProgramPaused } from '../lib/freeProgram';
 import { verifyFirebaseToken, verifyFirebaseIdentity, deleteAuthAccount, rateLimiter } from '../lib/authMiddleware';
 import { proAttachmentStore } from '../lib/proAttachmentStore';
 import { getRetentionDb, deleteUserData } from '../lib/DataRetentionManager';
+import { accountErasureMarker } from '../lib/accountErasure';
 import { deleteUserDerivedIdData, LEGACY_HISTORY_ERASURE_LIMITATION, WORKSPACE_OWNERSHIP_ERASURE_LIMITATION } from '../lib/derivedIdErase';
 import { deleteUserWorkspaceData } from '../lib/workspaceDataErase';
 import { eraseUserSnapshots, liveSnapshotEraseDeps } from '../lib/snapshotErase';
@@ -294,12 +295,27 @@ export function registerProfileRoutes(app: Express): void {
     }
     const db = getRetentionDb();
     if (!db) return res.status(503).json({ error: 'Data store unavailable — please try again shortly.' });
+    // THE ERASURE MARKER GOES DOWN BEFORE ANYTHING IS ERASED (Q-3730). From here every new request from this
+    // account is refused (`readSessionCutoff`), and a user-scoped write already in flight from another tab is
+    // refused inside its own transaction (`refuseWriteIfAccountErasing`) — so nothing can re-create a row after
+    // the erasers below have swept it. If the marker cannot be written, nothing has been erased yet: say so.
+    const marker = accountErasureMarker();
+    try {
+      if (!marker) throw new Error('marker store unavailable');
+      await marker.mark(identity.uid, Date.now());
+    } catch {
+      return res.status(503).json({ ok: false, accountDeleted: false, error: 'Account deletion could not start safely. Nothing was removed — please try again.' });
+    }
+    // An early stop that KEEPS the account (so the owner can retry) lifts the marker again; best-effort, and a
+    // failure to lift it only keeps the account refusing writes, never erases anything.
+    const unmark = () => marker.clear(identity.uid).catch(() => undefined);
     try {
       // Originals must be removed before their metadata or sign-in. A failure keeps
       // the owner able to retry; the store fences new uploads during account erasure.
       try {
         await proAttachmentStore.erase(identity.uid);
       } catch {
+        await unmark();
         return res.status(503).json({
           ok: false, accountDeleted: false,
           error: 'Private attachment removal could not complete. Your sign-in is retained so you can retry account deletion.',
@@ -434,6 +450,8 @@ export function registerProfileRoutes(app: Express): void {
         listings,
       });
     } catch (err: any) {
+      // "Please try again" must stay true: lift the marker so the owner can sign in and retry.
+      await unmark();
       return sendSafeError(res, 500, 'Deletion failed. Please try again.', err, 'account deletion');
     }
   });

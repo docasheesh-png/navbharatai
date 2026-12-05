@@ -242,7 +242,8 @@ describe('the builder can really call this', () => {
 
   it('the dispatcher handles it and writes the files', () => {
     expect(dispatcher).toContain("case 'generate_game_runtime': {");
-    expect(dispatcher).toContain('generateGameRuntime(grInclude, { rules: grRec.rules, combat: grRec.combat })');
+    // The options object may carry more starter flags after combat (P3: rhythm / idle starters), so the closing brace is not required.
+    expect(dispatcher).toContain('generateGameRuntime(grInclude, { rules: grRec.rules, combat: grRec.combat');
     expect(dispatcher).toContain('await this.writeRecipeFiles(gr.files, agent)');
   });
 

@@ -418,6 +418,8 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
     try {
       // buildGameContract (not genreRegistry's buildGenreSpec): genreRegistry imports this file, so importing it back would be a cycle.
       if (turnIsGame(request) && buildGameContract(request).genre === 'platformer' && !gameKitWants3D(request)) return { platformerStarter: true };
+      // 🏃 THE 2D RUNNER STARTER (game-maker plan P3, E5 #5): a runner request drawn flat gets the ready side-view runner with the 2D kit.
+      if (turnIsGame(request) && buildGameContract(request).genre === 'runner' && !gameKitWants3D(request)) return { runner2DStarter: true };
     } catch { /* no reading: the 2D kit as before */ }
   }
   // 🎮 THE USER'S RULES, AS DATA (game factory, admin 2026-11-24): the runtime writes them to src/game/gameRules.ts and its

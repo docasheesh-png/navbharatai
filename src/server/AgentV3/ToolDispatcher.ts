@@ -10657,7 +10657,7 @@ export class ToolDispatcher {
         // a wall the player clips through at speed, a camera nailed to the player).
         const g2Rec = (input as Record<string, unknown>) || {};
         const g2Include = Array.isArray(g2Rec.include) ? g2Rec.include.filter((v): v is string => typeof v === 'string') : undefined;
-        const g2 = generateGame2D(g2Include, { platformerStarter: g2Rec.platformerStarter === true });
+        const g2 = generateGame2D(g2Include, { platformerStarter: g2Rec.platformerStarter === true, runner2DStarter: g2Rec.runner2DStarter === true });
         const g2Written = await this.writeRecipeFiles(g2.files, agent);
         const g2Layers = await this.addMissingRecipeLayers(g2.files, agent);
         this.scheduleCheckpoint('2d game kit');

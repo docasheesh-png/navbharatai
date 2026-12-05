@@ -31,6 +31,7 @@ import { GAME_PLAYER_BODY, GAME_PLAYER_BODY_PATH } from './GamePlayerBodyGenerat
 import { ZOMBIE_WAVES_STARTER, ZOMBIE_WAVES_STARTER_PATH } from './GameZombieWavesStarter';
 import { HORROR_STARTER, HORROR_STARTER_PATH } from './GameHorrorStarter';
 import { PHYSICS_SANDBOX_STARTER, PHYSICS_SANDBOX_STARTER_PATH } from './GamePhysicsSandboxStarter';
+import { DRIVING_SIM_STARTER, DRIVING_SIM_STARTER_PATH } from './GameDrivingSimStarter';
 import { FOOTBALL_STARTER, FOOTBALL_STARTER_PATH, BASKETBALL_STARTER, BASKETBALL_STARTER_PATH } from './GameSportsStarters';
 import { GAME_ACTIONS, GAME_ACTIONS_PATH } from './GameActionsGenerator';
 import { GAME_AIM, GAME_AIM_PATH } from './GameAimGenerator';
@@ -5390,7 +5391,7 @@ describe('the controls do what the keys say', () => {
  * `opts.zombieWavesStarter` / `opts.footballStarter` / `opts.basketballStarter` (game-maker plan P3): also write the ready 3D zombie-wave arena (GameZombieWavesStarter.ts) /
  * football match / basketball shooting game (GameSportsStarters.ts).
  */
-export function generateGameShell(include?: string[], opts: { zombieWavesStarter?: boolean; footballStarter?: boolean; basketballStarter?: boolean; physicsSandboxStarter?: boolean; horrorStarter?: boolean } = {}): GameShellResult {
+export function generateGameShell(include?: string[], opts: { zombieWavesStarter?: boolean; footballStarter?: boolean; basketballStarter?: boolean; physicsSandboxStarter?: boolean; horrorStarter?: boolean; busDrivingStarter?: boolean } = {}): GameShellResult {
   const wanted = Array.isArray(include) && include.length
     ? new Set(include.map((s) => String(s || '').trim().toLowerCase()).filter(Boolean))
     : null;
@@ -5439,6 +5440,8 @@ export function generateGameShell(include?: string[], opts: { zombieWavesStarter
   if (opts.physicsSandboxStarter) files[PHYSICS_SANDBOX_STARTER_PATH] = PHYSICS_SANDBOX_STARTER;
   // 🕯️ The horror starter rides with the shell, only when the request is a horror game (not 2D).
   if (opts.horrorStarter) files[HORROR_STARTER_PATH] = HORROR_STARTER;
+  // 🚌 The bus driving simulator starter rides with the shell, only when the request is a bus driving game (not 2D).
+  if (opts.busDrivingStarter) files[DRIVING_SIM_STARTER_PATH] = DRIVING_SIM_STARTER;
 
   return {
     files,
@@ -5586,6 +5589,11 @@ export function generateGameShell(include?: string[], opts: { zombieWavesStarter
           + '(F / click / Light), three fuses to find, an exit door that unlocks when they are in, and a stalker that hunts by sight (walls block it) and '
           + 'hears running. Render it once from src/App.tsx: <HorrorGame /> (props: title, subtitle, fuses, stalkerSpeed). '
           + 'Make it the user\'s game by editing it or its props; never write a second horror game beside it.'
+        : '')
+      + (opts.busDrivingStarter
+        ? '\n🚌 THE BUS DRIVING SIMULATOR ALREADY PLAYS ON DISK: src/game/BusDrivingGame.tsx — the kit bus on a road with a line of bus stops: stop in the '
+          + 'bay on the left kerb and press Use (E / Doors) to open the doors so the waiting passengers get on and the ones for this stop get off. '
+          + 'Render it once from src/App.tsx: <BusDrivingGame /> (props: title, subtitle, stops). Make it the user\'s game by editing it or its props; never write a second driving game beside it.'
         : '')
   };
 }

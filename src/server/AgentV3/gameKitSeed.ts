@@ -539,7 +539,6 @@ export function horrorStarterWanted(request: string | null | undefined): boolean
 }
 
 /**
-/**
  * 🚆 A TRAIN WORD ONLY ADDS THE TRAIN SIMULATOR TO A GAME OF NO OTHER NAMED KIND (game-maker plan P5, E5 #8). A train word
  * beside another named kind ("train racing game", "horror train game") keeps that kind's own build. Read from the user's
  * own words: the intent reader's line under them is not the user's words. PURE.

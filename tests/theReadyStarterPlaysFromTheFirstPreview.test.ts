@@ -11,6 +11,7 @@ import {
   starterMountsFromRecipeInputs, starterToMount, type StarterMountId,
 } from '../src/server/AgentV3/gameStarterMount';
 import { gameKitPlan, gameKitRecipeInput } from '../src/server/AgentV3/gameKitSeed';
+import { seedMountedAPlayableApp } from '../src/server/AgentV3/seedPreview';
 import { starterTemplates } from '../src/server/AgentV3/starterFragment';
 
 const mountsFor = (text: string) => {
@@ -32,6 +33,11 @@ describe('the ready starter is chosen for the first preview', () => {
     expect(mountsFor('3d football game')).toBe('football');
     expect(mountsFor('3d basketball game')).toBe('basketball');
     expect(mountsFor('physics sandbox game')).toBe('physics');
+    // The keyword-gap PR (#4689): plain sports / zombie games, English and Hindi.
+    expect(mountsFor('football game')).toBe('football');
+    expect(mountsFor('फुटबॉल गेम')).toBe('football');
+    expect(mountsFor('zombie game')).toBe('zombie');
+    expect(mountsFor('zombie game open world')).toBeNull();
   });
 
   it('several starters, another kind of ready starter, the open world, or no starter: nothing is mounted', () => {
@@ -110,5 +116,14 @@ describe('the route mounts the starter inside the kit seed, before the seed snap
     expect(recipes).toBeGreaterThan(0);
     expect(mount).toBeGreaterThan(recipes);
     expect(snapshot).toBeGreaterThan(mount);
+  });
+});
+
+describe('the preview comes up for a mounted starter too', () => {
+  it('a mounted wave-1 starter counts as a playable app; the open-world rule is unchanged', () => {
+    expect(seedMountedAPlayableApp([])).toBe(false);
+    expect(seedMountedAPlayableApp(['generate_open_world'])).toBe(true);
+    expect(seedMountedAPlayableApp(['generate_game_shell'], true)).toBe(true);
+    expect(seedMountedAPlayableApp(['generate_game_shell'], false)).toBe(false);
   });
 });

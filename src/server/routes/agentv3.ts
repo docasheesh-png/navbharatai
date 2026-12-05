@@ -19792,7 +19792,7 @@ async function noteBuildOutcome(
                   buildPrompt = `${starterMountedHandoff(starterMounted)}\n\n${buildPrompt}`;
                 }
                 // 🖥️ The mounted game goes on screen NOW, before the builder's first call (seedPreview.ts, Q-3233).
-                const seedPreview = await startPreviewAfterSeed({ seeded: gameKitSeeded, alreadyUp: !!lastPreviewUrl, port: oneShotDevPort(framework),
+                const seedPreview = await startPreviewAfterSeed({ seeded: gameKitSeeded, starterMounted: starterMounted !== null, alreadyUp: !!lastPreviewUrl, port: oneShotDevPort(framework),
                   run: (command) => actuator.runCommand(workspaceId, command), portUrl: (port) => actuator.getPortUrl(workspaceId, port), record: (issue) => buildDiag.record(issue) });
                 if (seedPreview) { lastPreviewUrl = applyPreviewDomain(seedPreview.url); events.emit({ type: 'preview', url: lastPreviewUrl, ts: Date.now() }); buildPrompt = `${SEED_PREVIEW_HANDOFF}\n\n${buildPrompt}`; }
                 // A race whose course the request does not describe runs on the kit's endless 12-piece track

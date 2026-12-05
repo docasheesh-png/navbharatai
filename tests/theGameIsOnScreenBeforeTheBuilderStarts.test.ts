@@ -55,7 +55,7 @@ describe('🖥️ Q-3233: the mounted game is on screen before the builder\'s fi
   });
 
   it('the route does it right after the seed, publishes the address and tells the builder not to start another server', () => {
-    expect(route).toMatch(/const seedPreview = await startPreviewAfterSeed\(\{ seeded: gameKitSeeded, alreadyUp: !!lastPreviewUrl, port: oneShotDevPort\(framework\),/);
+    expect(route).toMatch(/const seedPreview = await startPreviewAfterSeed\(\{ seeded: gameKitSeeded, starterMounted: starterMounted !== null, alreadyUp: !!lastPreviewUrl, port: oneShotDevPort\(framework\),/);
     expect(route).toMatch(/if \(seedPreview\) \{ lastPreviewUrl = applyPreviewDomain\(seedPreview\.url\); events\.emit\(\{ type: 'preview', url: lastPreviewUrl, ts: Date\.now\(\) \}\); buildPrompt = `\$\{SEED_PREVIEW_HANDOFF\}/);
     expect(SEED_PREVIEW_HANDOFF).toMatch(/Do NOT start, restart or kill a dev server/);
     // Before the builder runs, not after.

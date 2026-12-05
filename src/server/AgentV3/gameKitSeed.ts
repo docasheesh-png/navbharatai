@@ -77,6 +77,7 @@ import { analyzeRequirementGaps } from '../lib/RequirementGapAnalyzer';
 import { gameLanguageForRequest, gameLanguageHandoff } from './gameLanguage';
 import { wantsSceneObjects, heroObjectContract, namesFlatGame } from '../lib/heroObjectSpec';
 import { namesPhysicsSandbox } from './physicsSandboxWords';
+import { namesHorror } from './horrorWords';
 import { world2dIntent } from './world2dIntent';
 import { ACTION_VISIBLE_RULE } from './actionVisibility';
 import { PLACES_LINE_PREFIX, placesLine, worldRegionsFor, worldSettingFrom, worldSettingRule } from './worldSetting';
@@ -199,7 +200,11 @@ export function gameKitPlan(prompt: string | null | undefined, framework?: strin
     // the game 3D, "zombie survival game" also got the big map and the on-foot open-world starter beside the walled zombie
     // arena. The arena is a small walled space; it gets no map unless the user asked for a big / open world.
     const zombieArena = zombieArenaFromZombieWord(text);
-    const map: GameKitRecipe[] = !physicsSandbox && !zombieArena && athreeMapEnabled() && athreeMapIntent({ prompt: text, seedKey: 'seed-plan' }).use ? ['generate_athree_map'] : [];
+    // 🕯️ A HORROR HOUSE IS NOT AN OPEN WORLD (game-maker plan P5, E5 #11): "horror survival game" read as a big map with the
+    // on-foot starter beside the house. A horror request that gets the horror starter gets no map and no on-foot starter.
+    // A horror request that asks for a big / open world in the user's own words keeps the big map, like the zombie arena.
+    const horrorHouse = horrorStarterWanted(text) && !largeWorldIntent(requestOwnWords(text)).wants;
+    const map: GameKitRecipe[] = !horrorHouse && !physicsSandbox && !zombieArena && athreeMapEnabled() && athreeMapIntent({ prompt: text, seedKey: 'seed-plan' }).use ? ['generate_athree_map'] : [];
     // 🧍 AND THE PLAYER IS PUT ON IT (failedbr #2485, 2026-11-21 — "map aya hi nahi, bas ek character … hawa me move kar raha
     // hai"). The map and the shell were laid side by side with nothing joining them, and the join was left to the builder.
     // A game played on foot on the big map gets the open-world starter after the shell: a player standing on the map,
@@ -434,6 +439,9 @@ export function gameKitWants3D(prompt: string | null | undefined): boolean {
   // starters for these (the 3D football match, the 3D basketball shooting game, the zombie-wave arena) are 3D, so a plain
   // "football game" / "basketball game" / "zombie game" — and Hindi "फुटबॉल गेम" — got the flat kit and no starter.
   if (starterSportOrZombieGame(text)) return !sportOrZombieDrawnFlat(text);
+  // 🕯️ A HORROR GAME IS A DARK 3D HOUSE (game-maker plan P5, E5 #11): first-person corridors, fog and a flashlight
+  // need the 3D shell; a horror request got the flat kit and the builder wrote the house by hand. 3D unless it says 2D.
+  if (namesHorror(text)) return !namesFlatGame(text);
   if (!wantsSceneObjects(text)) return false;
   // A royale is drawn in 3D — the ONE royale reader (failedbr #2475: the private list here had no "bgmi").
   if (SAYS_3D.test(text) || DRAWN_IN_3D.test(text) || asksForBattleRoyale(text)) return true;
@@ -487,6 +495,13 @@ const IDLE_WORDS = /\bidle\b|\btycoon\b|\bclicker\b|\bincremental\s+game\b|आ�
 export function physicsSandboxWanted(request: string | null | undefined): boolean {
   const text = String(request ?? '');
   if (!namesPhysicsSandbox(text)) return false;
+  try { return turnIsGame(text) && !namesFlatGame(text); } catch { return false; }
+}
+
+/** Does the request get the ready horror starter? Only a game the words call horror / scary / haunted, never one it says is 2D. PURE. */
+export function horrorStarterWanted(request: string | null | undefined): boolean {
+  const text = String(request ?? '');
+  if (!namesHorror(text)) return false;
   try { return turnIsGame(text) && !namesFlatGame(text); } catch { return false; }
 }
 
@@ -587,6 +602,10 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
     // 🧱 THE PHYSICS SANDBOX STARTER (game-maker plan P5, E5 #12): a physics sandbox request gets the ready sandbox (crates,
     // balls, ragdolls, blasts on the kit's rigid-body physics) with the shell.
     const physicsSandbox = physicsSandboxWanted(request);
+    // 🕯️ THE HORROR STARTER (game-maker plan P5, E5 #11): a horror request gets the ready first-person dark house (flashlight,
+    // fuses, a stalker, an exit) with the shell.
+    // A horror request that asks for a big / open world keeps the open-world starter only (one starter per game).
+    const horror = horrorStarterWanted(request) && !largeWorldIntent(requestOwnWords(request)).wants;
     // 🧭 ONE STARTER PER GAME (owner t421u): the intent reader may append a canonical genre phrase ("[intent: first person
     // shooter game 3d]") under the user's own words ("फुटबॉल गेम"). When the two name different genres, the shell must not
     // carry two starters: the user's own words win, and the intent line only fills a gap when those words chose no starter.
@@ -609,18 +628,23 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
         const ownInclude = include.filter((m) => { const st = GAME_STARTERS.find((x) => x.module === m); return !st || st.genre === 'unknown'; });
         return { include: ownInclude, ...(zombieOnly ? { zombieWavesStarter: true } : {}) };
       }
+      // The user's own horror word chose the horror house: the intent line does not bring in another starter, so the shell
+      // carries one starter (game-maker plan P5, E5 #11).
+      if (namesHorror(own) && !namesFlatGame(own) && horror) return { include, horrorStarter: true };
       // The user's own words chose no starter: the intent line fills the gap with ONE starter: a sport,
-      // then the physics sandbox, then the zombie arena.
+      // then the physics sandbox, then the zombie arena, then the horror house.
       if (sports.footballStarter) return { include, footballStarter: true };
       if (sports.basketballStarter) return { include, basketballStarter: true };
       if (physicsSandbox) return { include, physicsSandboxStarter: true };
+      if (horror) return { include, horrorStarter: true };
     }
     // ⚽🧟 ONE STARTER PER GAME, also for the user's own mixed words ("zombie football game"): a sport starter wins over the
     // zombie arena, so the shell never carries two starters.
     // The physics sandbox starter wins over the zombie arena too, the same order the intent-line rule uses (sport, then the
     // physics sandbox, then the zombie arena).
-    const zombieOnly = zombie && !sports.footballStarter && !sports.basketballStarter && !physicsSandbox;
-    return { include, ...(zombieOnly ? { zombieWavesStarter: true } : {}), ...sports, ...(physicsSandbox ? { physicsSandboxStarter: true } : {}) };
+    const zombieOnly = zombie && !sports.footballStarter && !sports.basketballStarter && !physicsSandbox && !horror;
+    const horrorOnly = horror && !sports.footballStarter && !sports.basketballStarter && !physicsSandbox;
+    return { include, ...(zombieOnly ? { zombieWavesStarter: true } : {}), ...sports, ...(physicsSandbox ? { physicsSandboxStarter: true } : {}), ...(horrorOnly ? { horrorStarter: true } : {}) };
   }
   return undefined;
 }

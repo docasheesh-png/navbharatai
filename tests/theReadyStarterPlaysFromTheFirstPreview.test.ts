@@ -38,6 +38,10 @@ describe('the ready starter is chosen for the first preview', () => {
     expect(mountsFor('फुटबॉल गेम')).toBe('football');
     expect(mountsFor('zombie game')).toBe('zombie');
     expect(mountsFor('zombie game open world')).toBeNull();
+    // The horror starter (P5, E5 #11) is mounted the same way.
+    expect(mountsFor('horror game')).toBe('horror');
+    expect(mountsFor('भूतिया गेम')).toBe('horror');
+    expect(mountsFor('horror game open world')).toBeNull();
   });
 
   it('several starters, another kind of ready starter, the open world, or no starter: nothing is mounted', () => {
@@ -94,7 +98,7 @@ describe('the mounted App source', () => {
   });
 
   it('3D starters are rendered as React components', () => {
-    for (const [id, c] of [['zombie', 'ZombieWavesGame'], ['football', 'FootballGame'], ['basketball', 'BasketballGame'], ['physics', 'PhysicsSandboxGame']] as Array<[StarterMountId, string]>) {
+    for (const [id, c] of [['zombie', 'ZombieWavesGame'], ['football', 'FootballGame'], ['basketball', 'BasketballGame'], ['physics', 'PhysicsSandboxGame'], ['horror', 'HorrorGame']] as Array<[StarterMountId, string]>) {
       const src = starterMountedAppSource(id);
       expect(src, id).toContain(`import { ${c} } from './game/${c}';`);
       expect(src, id).toContain(`return <${c} />;`);

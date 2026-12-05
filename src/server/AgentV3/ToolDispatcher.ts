@@ -105,6 +105,7 @@ import { lintGateVerdict, type LintGateVerdict } from './LintGate';
 import { analyzePackageHealth, packageHealthSummary } from './packageHealth';
 import { assessFullRewrite } from './rewriteRisk';
 import { isOurStarterFile, starterTemplates } from './starterFragment';
+import { STARTER_MOUNTS, appIsUntouchedStarter, gameStarterAutoMountEnabled, starterMountedAppSource, starterToMount, type StarterMountId } from './gameStarterMount';
 import { applyStrictTrial } from './strictTrial';
 import { analyzeToolchain } from './toolchainPins';
 import { planAppDefaults, defaultAssetPath, upgradeGeneratedServiceWorker, SERVICE_WORKER_FILE, viteAppOnDisk } from './appDefaults';
@@ -4204,6 +4205,34 @@ export class ToolDispatcher {
     this.state?.recordFileChange({ path: GAME_SEED_FILE_PATH, kind: written.kind }, agent);
     getWorkspaceMemory(this.workspaceId).indexFile(GAME_SEED_FILE_PATH, written.content);
     return true;
+  }
+
+  /**
+   * ▶️ THE READY STARTER PLAYS FROM THE FIRST PREVIEW (owner priority 3a, gameStarterMount.ts). After the kit seed has run its
+   * recipes, the ONE starter it laid down is mounted in src/App.tsx — only while src/App.tsx is still our untouched starter,
+   * only when every starter file is really on disk, and never over a game already mounted there. Returns the starter
+   * mounted, or null when nothing was changed. Never throws.
+   */
+  async mountSeededStarter(candidates: readonly StarterMountId[], shellInclude: readonly string[] | undefined, shellInPlan = true): Promise<StarterMountId | null> {
+    try {
+      if (!gameStarterAutoMountEnabled()) return null;
+      const id = starterToMount(candidates, shellInclude, shellInPlan);
+      if (!id) return null;
+      const entry = STARTER_MOUNTS[id];
+      let starter: string | null = null;
+      try { starter = await this.actuator.readFile(this.workspaceId, entry.path); }
+      catch (error) { if (!isNotFoundError(error)) return null; }
+      if (typeof starter !== 'string' || !starter.trim()) return null;
+      let app: string | null = null;
+      try { app = await this.actuator.readFile(this.workspaceId, 'src/App.tsx'); }
+      catch (error) { if (!isNotFoundError(error)) return null; }
+      if (!appIsUntouchedStarter(app)) return null;
+      const source = starterMountedAppSource(id);
+      const wrote = await this.guardedWrite('src/App.tsx', source, { agent: 'architect', source: 'game-starter-mount', allowOverwrite: true });
+      this.state?.recordFileChange({ path: 'src/App.tsx', kind: wrote.kind }, 'architect');
+      getWorkspaceMemory(this.workspaceId).indexFile('src/App.tsx', wrote.content);
+      return id;
+    } catch { return null; }
   }
 
   private async writeRecipeFiles(files: Record<string, string>, agent: AgentRole, additiveOnly = false, exclusiveCreate = false): Promise<string[]> {

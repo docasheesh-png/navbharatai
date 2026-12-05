@@ -5521,3 +5521,14 @@ FILLS a gap: a family the keywords already named is never overridden, and a requ
 (an app) is never asked and never made a game. A failure, a 4 s timeout, or an answer outside the registry leaves the
 keyword reading exactly as before. At most one call per build turn, recorded in the build's llmCalls ledger. `off`
 switches it off (no call).
+
+### AGENTV3_GAME_STARTER_AUTOMOUNT (code default: ON; not set in Cloud Run) — 2026-12-05
+
+Owner priority 3a (2026-12-05): the ready wave-1 starter (platformer, 2D runner, puzzle pack, rhythm, idle, zombie-wave
+arena, football, basketball, physics sandbox) that the kit seed laid down is mounted by the platform in `src/App.tsx`
+(`src/server/AgentV3/gameStarterMount.ts`, after the seed's recipes), so the built game plays from the first preview
+instead of waiting for the builder to mount it. Only when exactly ONE starter was laid down for the game (a plain
+"puzzle game" gets sudoku, 2048 and tetris to pick from, so none is mounted; the racing road / 3D lane runner modules and
+the open-world starter are never mounted over), only when the starter file is on disk, and only while `src/App.tsx` is
+still our untouched starter. A flat starter is mounted in a `useEffect` into a full-size div and disposed on unmount. `off`
+switches it off (App.tsx as before).

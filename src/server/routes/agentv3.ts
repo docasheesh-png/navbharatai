@@ -573,6 +573,7 @@ import { withStopSignal } from '../AgentV3/stopSignal';
 import { withAnswerNotDeliberation } from '../AgentV3/answerNotDeliberate';
 import { AIRouterManager } from '../AI/AIRouterManager';
 import { kitIntentFor, kitIntentMessage, type KitIntent } from '../AgentV3/gameIntentReader';
+import { STARTER_MOUNTS, starterMountedHandoff, starterMountsFromRecipeInputs, type StarterMountId } from '../AgentV3/gameStarterMount';
 import { buildGenreSpec } from '../AgentV3/genreRegistry';
 import { buildDocumentContext } from '../lib/attachmentText';
 import { redactPII, redactEventForUser } from '../AgentV3/SourceSecretRedactor';
@@ -19706,11 +19707,17 @@ async function noteBuildOutcome(
               let kitAssetsStatus = '';
               let kitMediaDetail = ' · 3D assets not prepared';
               platformSeedInFlight = true;
+              // ▶️ The starters the seed asks its recipes for, and the shell's module list (gameStarterMount.ts).
+              const kitStarterInputs: Array<Record<string, unknown> | undefined> = [];
+              let kitShellInclude: string[] | undefined;
+              let starterMounted: StarterMountId | null = null;
               try {
                 for (const recipe of kitPlan) {
                   if (abort.signal.aborted) break;
                   // A 2D plan takes the effects layer's SOUND half only — its particles would install three.js.
                   const recipeInput = gameKitRecipeInput(recipe, kitPlan, kitRequest);
+                  kitStarterInputs.push(recipeInput);
+                  if (recipe === 'generate_game_shell' && Array.isArray(recipeInput?.include)) kitShellInclude = (recipeInput!.include as unknown[]).filter((v): v is string => typeof v === 'string');
                   const recipeStartedAt = Date.now();
                   const r = await dispatcher.dispatch({ id: `game-kit-${recipe}`, name: 'run_recipe', input: { name: recipe, ...(recipeInput ? { input: recipeInput } : {}) } }, 'architect', { signal: abort.signal });
                   kitResults.push({ recipe, ok: !r.is_error, content: String(r.content ?? ''), ms: Date.now() - recipeStartedAt });
@@ -19723,6 +19730,15 @@ async function noteBuildOutcome(
                 // unless at least as many files landed as recipes that said they succeeded.
                 const recipeFiles = [...writtenFiles].filter(([p, c]) => writtenBeforeKit.get(p) !== c).length;
                 downgradeEmptyKitSeedSuccesses(kitResults, recipeFiles);
+                // ▶️ THE READY STARTER PLAYS FROM THE FIRST PREVIEW (owner priority 3a): the ONE wave-1 starter the seed laid down is
+                // mounted in src/App.tsx while that file is still our untouched starter — inside the seed, so the write is the
+                // platform's (preseededGolden / kitSeededFiles), never billed or counted as the builder's. Kill switch
+                // AGENTV3_GAME_STARTER_AUTOMOUNT=off.
+                try {
+                  if (kitResults.some((r) => r.ok) && !abort.signal.aborted) {
+                    starterMounted = await dispatcher.mountSeededStarter(starterMountsFromRecipeInputs(kitStarterInputs), kitShellInclude, kitPlan.includes('generate_game_shell'));
+                  }
+                } catch { starterMounted = null; }
                 // 🎧🧊 The 3D assets and the recorded sounds are prepared SIDE BY SIDE (seedMedia.ts, Q-3471 — failedbr #2523 ran
                 // them one after the other: 21.4 s + 13.8 s). Both still wait for the recipes: the assets need the 3D layer and
                 // starter player file, the sounds the kit's audio module. Each part keeps its floor: a failed asset step leaves
@@ -19770,8 +19786,13 @@ async function noteBuildOutcome(
                 buildDiag.record({ phase: 'build', severity: 'info', code: 'GAME_KIT_SEEDED', autoResolved: true, message: gameKitSeededMessage(kitResults, kitFiles, Date.now() - kitStartedAt),
                   detail: `recipes ${(kitRecipesMs / 1000).toFixed(1)} s (${seedRecipeTimes(kitResults)})` + kitMediaDetail });
                 if (localGameAssetHandoff) buildPrompt = `${localGameAssetHandoff}\n\n${buildPrompt}`;
+                if (starterMounted) {
+                  buildDiag.record({ phase: 'build', severity: 'info', code: 'GAME_STARTER_MOUNTED', autoResolved: true,
+                    message: `The ready ${STARTER_MOUNTS[starterMounted].label} starter is mounted in src/App.tsx, so the game plays from the first preview.` });
+                  buildPrompt = `${starterMountedHandoff(starterMounted)}\n\n${buildPrompt}`;
+                }
                 // 🖥️ The mounted game goes on screen NOW, before the builder's first call (seedPreview.ts, Q-3233).
-                const seedPreview = await startPreviewAfterSeed({ seeded: gameKitSeeded, alreadyUp: !!lastPreviewUrl, port: oneShotDevPort(framework),
+                const seedPreview = await startPreviewAfterSeed({ seeded: gameKitSeeded, starterMounted: starterMounted !== null, alreadyUp: !!lastPreviewUrl, port: oneShotDevPort(framework),
                   run: (command) => actuator.runCommand(workspaceId, command), portUrl: (port) => actuator.getPortUrl(workspaceId, port), record: (issue) => buildDiag.record(issue) });
                 if (seedPreview) { lastPreviewUrl = applyPreviewDomain(seedPreview.url); events.emit({ type: 'preview', url: lastPreviewUrl, ts: Date.now() }); buildPrompt = `${SEED_PREVIEW_HANDOFF}\n\n${buildPrompt}`; }
                 // A race whose course the request does not describe runs on the kit's endless 12-piece track

@@ -1,7 +1,7 @@
 /**
  * 🎮🔧 Game-maker plan P4 (E6) — ONE bounded in-build repair for MEASURED game defects on a short allow-list and the
  * genre bot's checks that did not hold, using the placeholder repair's byte-exact backup → one file-tools pass → replay
- * → keep only if strictly better rule. ON by default; AGENTV3_GAME_DEFECT_REPAIR=off switches it off.
+ * → keep only if strictly better rule. OFF unless AGENTV3_GAME_DEFECT_REPAIR=on.
  */
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -37,30 +37,13 @@ describe('scope and switch', () => {
     expect(moved).toEqual([]);
   });
 
-  it('is ON by default; only AGENTV3_GAME_DEFECT_REPAIR=off switches it off', () => {
+  it('is OFF unless AGENTV3_GAME_DEFECT_REPAIR=on', () => {
     delete process.env.AGENTV3_GAME_DEFECT_REPAIR;
-    expect(defectRepairEnabled()).toBe(true);
+    expect(defectRepairEnabled()).toBe(false);
     process.env.AGENTV3_GAME_DEFECT_REPAIR = 'off';
     expect(defectRepairEnabled()).toBe(false);
     process.env.AGENTV3_GAME_DEFECT_REPAIR = 'on';
     expect(defectRepairEnabled()).toBe(true);
-  });
-
-  it('the other game-maker switches are ON by default too (kill switch =off)', async () => {
-    const { playtestVirtualClockEnabled } = await import('../src/server/AgentV3/gamePlaytest');
-    const { gameWorldGlitchDefectEnabled } = await import('../src/server/AgentV3/gameGeometryProbe');
-    const { genreBotForRequest } = await import('../src/server/AgentV3/gamePlaytest');
-    for (const k of ['AGENTV3_GAME_PLAYTEST_CLOCK', 'AGENTV3_GAME_WORLD_GLITCH_DEFECT', 'AGENTV3_GAME_GENRE_BOT']) delete process.env[k];
-    expect(playtestVirtualClockEnabled()).toBe(true);
-    expect(gameWorldGlitchDefectEnabled()).toBe(true);
-    process.env.AGENTV3_GAME_PLAYTEST_CLOCK = 'off';
-    expect(playtestVirtualClockEnabled()).toBe(false);
-    process.env.AGENTV3_GAME_WORLD_GLITCH_DEFECT = 'off';
-    expect(gameWorldGlitchDefectEnabled()).toBe(false);
-    expect(genreBotForRequest('a platformer game')).not.toBeNull();
-    process.env.AGENTV3_GAME_GENRE_BOT = 'off';
-    expect(genreBotForRequest('a platformer game')).toBeNull();
-    for (const k of ['AGENTV3_GAME_PLAYTEST_CLOCK', 'AGENTV3_GAME_WORLD_GLITCH_DEFECT', 'AGENTV3_GAME_GENRE_BOT']) delete process.env[k];
   });
 
   it('the prompt names each target and the file-tools-only rule', () => {

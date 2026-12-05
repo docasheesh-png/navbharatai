@@ -174,8 +174,7 @@ export async function runApprovedMitrifyChain(options: {
     if (typeof text === 'string') { content += text; await options.onChunk?.(text); }
     const u = data?.usage;
     if (Number.isSafeInteger(u?.prompt_tokens) && u.prompt_tokens >= 0 && Number.isSafeInteger(u?.completion_tokens) && u.completion_tokens >= 0) usage = { inputTokens: u.prompt_tokens, outputTokens: u.completion_tokens };
-    // The answer reached max_tokens: a complete transport, an incomplete answer (FreeChain/lengthLimit.ts).
-    if (choice?.finish_reason === 'length') throw new MitrifyError('MITRIFY_LENGTH_LIMIT', 0, !!content);
+    if (choice?.finish_reason === 'length') throw new MitrifyError('MITRIFY_INCOMPLETE_STREAM', 0, !!content);
   };
   try {
     signal.throwIfAborted();

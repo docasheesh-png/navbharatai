@@ -49,8 +49,6 @@ export interface StreamOutcome {
    * that treats every non-empty `reason` as an error would report a partially-answered turn as broken.
    */
   reason?: 'aborted' | 'no-provider' | 'all-failed' | 'stalled';
-  /** With `stalled`: the answer stopped at its length limit, not because a provider went quiet (FreeChain/lengthLimit.ts). */
-  truncated?: boolean;
 }
 
 // P1.3 — per-provider state is now backed by a real CircuitBreaker (CLOSED / OPEN /

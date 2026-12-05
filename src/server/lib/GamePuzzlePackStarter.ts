@@ -875,16 +875,11 @@ function rotateCells(p: Piece, cells: Array<[number, number]>, cw: boolean): Arr
   return cells.map(([r, c]) => (cw ? [c, n - 1 - r] : [n - 1 - c, r]) as [number, number]);
 }
 
-const SHAPE_CACHE = new Map<string, Array<[number, number]>>();
-/** The cells of a piece in rotation state 0..3 (0 = spawn). */
+/** The cells of a piece in rotation state 0..3 (0 = spawn). A fresh copy every call, so a caller may move it. */
 export function pieceCells(p: Piece, rot: number): Array<[number, number]> {
-  const key = p + rot;
-  const hit = SHAPE_CACHE.get(key);
-  if (hit) return hit.map((c) => [...c] as [number, number]);
   let cells = SHAPES[p].map((c) => [...c] as [number, number]);
   for (let i = 0; i < ((rot % 4) + 4) % 4; i++) cells = rotateCells(p, cells, true);
-  SHAPE_CACHE.set(key, cells);
-  return cells.map((c) => [...c] as [number, number]);
+  return cells;
 }
 
 /** SRS wall kicks for turning from rotation from to to (screen rows grow downward, so the y is flipped). */

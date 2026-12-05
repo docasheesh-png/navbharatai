@@ -36,7 +36,7 @@ export type GenreFamily =
   | 'sports-football' | 'sports-cricket' | 'sports-basketball'
   | 'archery' | 'hide-seek';
 
-export type StarterId = 'racing-road' | 'lane-runner' | 'open-world' | 'platformer-2d' | 'football-3d' | 'basketball-3d' | 'puzzle-pack';
+export type StarterId = 'racing-road' | 'lane-runner' | 'open-world' | 'platformer-2d' | 'zombie-waves' | 'football-3d' | 'basketball-3d' | 'puzzle-pack';
 export type RulesKitId = 'india-games-pack' | 'fighting' | 'tower-defense';
 /** The same names as gameDesignDocument's PlaytestAdapter (kept here so the registry imports no design-doc code). */
 export type RegistryPlaytestAdapter = 'canvas-2d' | 'three-3d' | 'dom' | 'board' | 'puzzle' | 'racing' | 'shooter' | 'fighting';
@@ -62,9 +62,9 @@ export const GENRE_REGISTRY: readonly GenreRegistryRow[] = [
   row({ family: 'runner', starter: 'lane-runner', rulesKit: null, playtestAdapter: 'three-3d', defaultControls: ['lane-change', 'jump', 'slide'], assetSubjects: ['runner', 'obstacle', 'coin'], missing: 'the lane runner is laid only when the kit draws the runner in 3D; a 2D runner starter for the flat dino runner' }),
   row({ family: 'rpg', starter: 'open-world', rulesKit: null, playtestAdapter: 'three-3d', defaultControls: ['joystick', 'action'], assetSubjects: ['character', 'house', 'tree'], missing: 'the open-world starter is laid only on a big map played on foot (spec.plan says)' }),
   row({ family: 'battle-royale', starter: 'open-world', rulesKit: null, playtestAdapter: 'shooter', defaultControls: ['joystick', 'aim', 'fire'], assetSubjects: ['soldier', 'parachute'], missing: 'the royale loop (drop plane, bots, shrinking zone) is behind a flag that is off' }),
-  row({ family: 'shooter', starter: null, rulesKit: null, playtestAdapter: 'shooter', defaultControls: ['joystick', 'aim', 'fire', 'reload'], assetSubjects: ['soldier', 'gun'], missing: 'an arena / wave starter' }),
-  row({ family: 'fps', starter: null, rulesKit: null, playtestAdapter: 'shooter', defaultControls: ['joystick', 'look', 'fire', 'aim'], assetSubjects: ['gun', 'enemy'], missing: 'an FPS arena / zombie-wave starter' }),
-  row({ family: 'tps', starter: null, rulesKit: null, playtestAdapter: 'shooter', defaultControls: ['joystick', 'look', 'fire', 'aim'], assetSubjects: ['soldier', 'gun', 'cover'], missing: 'a TPS arena / zombie-wave starter' }),
+  row({ family: 'shooter', starter: 'zombie-waves', rulesKit: null, playtestAdapter: 'shooter', defaultControls: ['joystick', 'aim', 'fire', 'reload'], assetSubjects: ['soldier', 'gun'], missing: 'a 2D shooter starter (the zombie-wave arena is 3D, laid with the shell only for a request drawn in 3D)' }),
+  row({ family: 'fps', starter: 'zombie-waves', rulesKit: null, playtestAdapter: 'shooter', defaultControls: ['joystick', 'look', 'fire', 'aim'], assetSubjects: ['gun', 'enemy'], missing: 'a 2D shooter starter (the zombie-wave arena is 3D, laid with the shell only for a request drawn in 3D)' }),
+  row({ family: 'tps', starter: 'zombie-waves', rulesKit: null, playtestAdapter: 'shooter', defaultControls: ['joystick', 'look', 'fire', 'aim'], assetSubjects: ['soldier', 'gun', 'cover'], missing: 'a 2D shooter starter (the zombie-wave arena is 3D, laid with the shell only for a request drawn in 3D)' }),
   row({ family: 'fighting', starter: null, rulesKit: 'fighting', playtestAdapter: 'fighting', defaultControls: ['direction', 'attack', 'block'], assetSubjects: ['fighter', 'stage'], missing: 'a drawn, playable fight' }),
   row({ family: 'tower-defense', starter: null, rulesKit: 'tower-defense', playtestAdapter: 'canvas-2d', defaultControls: ['tap-place', 'start-wave'], assetSubjects: ['tower', 'enemy', 'path'], missing: 'a drawn, playable tower-defense map' }),
   row({ family: 'rts', starter: null, rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['select', 'move-order', 'build'], assetSubjects: ['base', 'unit'], missing: 'unit selection, orders, build menu, production, simple AI' }),

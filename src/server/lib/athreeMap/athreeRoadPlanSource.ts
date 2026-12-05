@@ -35,7 +35,7 @@ export const PLAN_MAX_SIDE = 25000;
 export const PLAN_BELOW: { loop: number; bounded: number } = { loop: 20000, bounded: 6000 };
 /** The steepest a planned road climbs (the same 7 percent as every other road). */
 export const PLAN_MAX_GRADE = 0.07;
-/** Passes that round the planned profile's grade breaks into vertical curves (Q-3769). */
+/** Passes that round the planned profile's grade breaks into vertical curves (Q-3773). */
 export const PLAN_VCURVE_PASSES = 6;
 
 export type PlannedKind = 'highway' | 'main' | 'street' | 'lane';
@@ -221,6 +221,8 @@ export interface PlanWater {
   riverNear(px: number, pz: number, qx: number, qz: number, half: number): number | null;
   /** A lake (or pond) within reach (half metres) of a point. */
   lakeNear(x: number, z: number, half: number): boolean;
+  /** Metres from a point to the nearest river bank or lake shore (0 on the water), at most max (Q-3768: where a road's verge ends). */
+  waterDistance(x: number, z: number, max: number): number;
 }
 
 /**
@@ -270,6 +272,17 @@ export function planWaterIndex(bodies: { rivers: Array<{ points: Array<{ x: numb
       return hit;
     },
     lakeNear: (x, z, half) => lakes.some((l) => Math.hypot(l.x - x, l.z - z) < l.radius + half + 2),
+    waterDistance(x, z, max) {
+      // Every 100 m cell within max of the point: a cell lists the rivers within 50 m of it, so these hold every river within max.
+      let d = max;
+      for (let gx = Math.floor((x - max) / 100); gx <= Math.floor((x + max) / 100); gx++) {
+        for (let gz = Math.floor((z - max) / 100); gz <= Math.floor((z + max) / 100); gz++) {
+          for (const sg of cells.get((gx + 50000) * 100003 + (gz + 50000)) ?? []) d = Math.min(d, Math.max(0, pt(x, z, sg.ax, sg.az, sg.bx, sg.bz) - sg.half));
+        }
+      }
+      for (const l of lakes) d = Math.min(d, Math.max(0, Math.hypot(l.x - x, l.z - z) - l.radius));
+      return d;
+    },
   };
 }
 
@@ -827,7 +840,7 @@ export function* planRoadNetworkSteps(o: PlanInput): Steps<PlanOutput> {
       }
     };
     limitGrade();
-    // ROUNDED GRADE BREAKS (Q-3769): the grade limit leaves corners (a 0.5 m V between points 10 m apart, a 7 per cent grade meeting a
+    // ROUNDED GRADE BREAKS (Q-3773): the grade limit leaves corners (a 0.5 m V between points 10 m apart, a 7 per cent grade meeting a
     // flat pad), and a drawn terrain cell is straight, so it chords over a sag and stands above the asphalt. Each free point is drawn
     // towards the line between its neighbours (a vertical curve, as a real road is built); the grade limit is applied once, after.
     for (let pass = 0; pass < PLAN_VCURVE_PASSES; pass++) {

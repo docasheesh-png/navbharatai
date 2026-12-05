@@ -1,4 +1,4 @@
-// 🛣️ A PLANNED ROAD HAS NO SHARP SAG (Q-3769, found fixing Q-3768). The planned profile was the ground averaged along the road, then
+// 🛣️ A PLANNED ROAD HAS NO SHARP SAG (Q-3773, found fixing Q-3768). The planned profile was the ground averaged along the road, then
 // clamped to the 7 per cent grade limit — and a clamp leaves corners: a road could fall at 7 per cent into a point and climb out of it
 // at 7 per cent (a V of 0.5 m between points 10 m apart), or run at full grade straight into a flat pad. A drawn terrain cell is
 // straight, so it chords over such a corner and the land stands over the asphalt (and a car feels the bump). The profile is now rounded

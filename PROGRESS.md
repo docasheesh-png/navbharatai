@@ -7238,9 +7238,9 @@ The admin picked a car from the game library. It showed in the preview, but once
 - **Fix:** a verge for every road, plaza and junction pad. It is a per-point length that fades to 0 at bridges, circuits and runways, and ends, together with its shoulder, before water. A switch-shaped verge failed the cliff tests with a 4 m wall at a river's edge; that is why it fades instead.
 - **Result:** phone tier, hill / grid / organic towns: 1,142 / 2,244 / 1,553 points → 220 / 96 / 95. Worst 3.74 → 0.82 m.
 - **Lock:** `tests/theLandNeverRisesThroughTheRoad.test.ts`, with three towns at every tier. With the fix reverted, all three fail.
-- **Open:** the residue is Q-3769: road legs too close at different heights, grade breaks in the profile, and land height taken from the wrong part of a bend.
+- **Open:** the residue is Q-3773 (first written as Q-3769, an ID another session took on `main` first): road legs too close at different heights, grade breaks in the profile, and land height taken from the wrong part of a bend.
 
-## 2026-12-05 — Q-3769 (part): planned profiles round their grade breaks; a colony plot is always read on its full grid
+## 2026-12-05 — Q-3773 (part): planned profiles round their grade breaks; a colony plot is always read on its full grid
 
 - **Problem:** after the verge (Q-3768), land still stood up to 0.82 m over town roads at the phone tier.
 - **Root cause, first part:** the planned profile was clamped to the 7% grade. Clamping leaves corners, such as a full descent straight into a full climb (a 14% grade change in one point) or a full grade running into a flat pad. A straight drawn cell chords over such a corner and stands above the asphalt.
@@ -7248,4 +7248,49 @@ The admin picked a car from the game library. It showed in the preview, but once
 - **Sibling found:** the colony planner read 9 of a plot's 25 points unless those 9 already cut deep. The verge's cut slope can sit between them (a plains plot at 3.59 m against a 3.5 m limit), so every plot is now read on its full grid.
 - **Result:** phone tier 220 / 96 / 95 → 146 / 24 / 44 points; worst 0.82 → 0.49 m.
 - **Lock:** `tests/aPlannedRoadHasNoSharpSag.test.ts` (new) and the tightened `tests/theLandNeverRisesThroughTheRoad.test.ts`. Both fail when the fix is reverted.
-- **Open in Q-3769:** the ledge between two road legs that sit too close at different heights (needs a planner clearance), and the bend error.
+- **Open in Q-3773:** the ledge between two road legs that sit too close at different heights (needs a planner clearance), and the bend error.
+
+### 2026-12-05 — Q-3730: a write that began before account deletion cannot land after it
+- One marker, `accountErasureStartedAt` on `session_revocations/{uid}`, written by DELETE /api/profile before any eraser
+  (`src/server/lib/accountErasure.ts`). New requests from that account are refused centrally (`readSessionCutoff`);
+  in-flight signing-key saves and native build creates re-read it inside their transaction and answer 410.
+- Signing-key events (save, export, delete, sign) now commit in the same transaction as the key row they describe.
+- Lock: `tests/aWriteCannotOutliveItsAccount.test.ts` (race, routes, order, census), proven by reversion.
+- Open limit: other user-scoped stores rely on the central refusal only (a request already past its identity check when
+  deletion starts). Extending the in-transaction check to them is the next step for this class.
+## 2026-12-05 — A chat answer cut by its length limit no longer says "interrupted, please try again"
+
+User report (AI reply flagged "False or misleading"): a Hindi answer about differentiation formulas stopped after its
+heading and `\frac{d}{dx}f(x`, then said "The response was interrupted. Please try again."
+
+- **Root (class):** a stop at max_tokens (finish_reason "length") was reported like a silent provider. Mitrify threw
+  `MITRIFY_INCOMPLETE_STREAM`, Qubax `QUBAX_INCOMPLETE_STREAM`, and the chain's rung path wrote the same "interrupted"
+  sentence. The streaming route said "the engine went quiet… ask again". Asking again sends the same question under the
+  same cap, so the advice could not work.
+- **Condition behind it:** Mitrify and Qubax pick their model at run time and may reason first, yet got the bare
+  250-token reply cap (`FREE_CHAIN_REPLY_MAX_TOKENS`) that the fixed reasoning rungs were exempted from. The admin Test
+  Chat Bot sent Mitrify the same cap.
+- **Fix:** `src/server/AI/FreeChain/lengthLimit.ts` (one notice, one supplier budget, one set of length codes). Both
+  suppliers raise `*_LENGTH_LIMIT`; the chain marks `truncated` and both paths say "reached its length limit… type
+  “continue”". Mitrify and Qubax get `runtimePickedSupplierMaxTokens` (≥ 1024); the test bot uses the same function.
+- **Locked:** `tests/aLengthLimitIsNotAnInterruption.test.ts` (census) plus updated `runtime.test.ts`,
+  `tieredChain.test.ts`, `testChatBot.test.ts`, `adminTestChatDoesNotChangeUserChat.test.ts`. Reverted, 5 tests failed.
+- **Open:** Q-3771 (the 250 default is a money decision for the admin; recommended 1024) and Q-3772 (this turn's exact
+  cause needs its usage log; the sentence comes only from the non-streaming path, which the web client never uses).
+## 2026-12-05 — queue housekeeping: seven rows whose fixes merged on 2026-11-26 are closed
+
+Q-3462, Q-3465, Q-3466, Q-3467, Q-3468 (fixed in #4570, merged 2026-11-26) and Q-3463, Q-3470 (fixed in #4575,
+merged 2026-11-26) were still listed as "FIX IN PR" in `BUILD_REPORT_QUEUE.md`. Each fix is in `main` with its
+test (ledger above, 2026-11-26). The rows are removed from the open table and their IDs appended to
+`docs/claude/BUILD_REPORT_QUEUE_CLOSED.txt`. Still open from failedbr #2523/#2525: Q-3461 and Q-3469, both
+🟡 BLOCKED on an admin decision.
+
+## 2026-12-05 — #4682 CI red: the road verge cost the build-time robot check its 8 s
+
+- **Problem:** CI failed three time-budget tests. One was the battle-royale island's build-time robot check, which must finish within 8 s in a worker.
+- **Root cause:** the verge's first form sampled water up to 40 times per road point when building a region, and asked the water again on every carve call as a guard. The 8 km island's in-thread check went from 3.6 s to 5.0 s.
+- **Fix:**
+  - The rivers and lakes' own geometry (`planWaterIndex.waterDistance`) says whether any water is within a point's reach. A dry point is neither sampled nor guarded. A pad uses the exact distance. Without that geometry, the old sampling and the guard remain.
+  - `eachCandidate` skips segments and pads beyond the verge plus the widest shoulder, and reuses one candidate object instead of allocating one per candidate.
+- **Result:** answers are identical to the bit (hashes of heightAt/roadAt over four worlds, and the verges of six). The island's check is back to 3.6 s, the same as `main`. A planned town's heightAt is still about 1.5× `main`, because the verge genuinely adds candidates within reach.
+- **Lock:** `tests/theRoadVergeDoesNotReadTheWaterEverywhere.test.ts`. With the fix reverted, 2 of its 3 tests fail.

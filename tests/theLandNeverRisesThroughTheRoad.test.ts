@@ -79,7 +79,7 @@ describe('🛣️ the drawn land never stands above a game highway', () => {
 });
 
 /**
- * The map's own roads (Q-3768: the verge; Q-3769: the planned profile's grade breaks rounded into vertical curves, so a straight drawn
+ * The map's own roads (Q-3768: the verge; Q-3773: the planned profile's grade breaks rounded into vertical curves, so a straight drawn
  * cell no longer chords over a V-shaped sag). What is left is mostly two legs of a hill road closer than one drawn cell at different
  * heights. Measured after both: at most 2.6 per cent of asphalt points, worst 0.49 m; with the verge reverted 11 to 16 per cent, and
  * with only the vertical curves reverted the hill town is past these bounds again.

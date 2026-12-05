@@ -406,7 +406,7 @@ export function* planColonySteps(input: ColonyInput): Steps<ColonyPlan> {
     if (y < input.landLine + 0.5) return 'water';
     // A plot that passed every test above is read at the other 16 points of the 5 x 5 grid: a bump or a road's fill between the nine
     // points must not hide a cut or fill past the limit (a hill town's ground is not a plane). ALWAYS, not only when the nine already
-    // cut deep (Q-3769): every plot fronts a road, and beside a road the ground is carved — flat at the road's height for ROAD_VERGE,
+    // cut deep (Q-3773): every plot fronts a road, and beside a road the ground is carved — flat at the road's height for ROAD_VERGE,
     // then a cut slope as steep as 1.3 m across per metre of height back to the land. That slope can sit between two of the nine
     // points (a plains town: 3.6 m above the pad at a point the nine never read). The 25-point test in AthreeColonies.test.ts holds
     // this on six kinds of town.

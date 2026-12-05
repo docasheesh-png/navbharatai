@@ -420,6 +420,16 @@ export function rhythmStarterWanted(request: string | null | undefined): boolean
   try { return turnIsGame(text) && !gameKitWants3D(text); } catch { return false; }
 }
 
+// 💰 The idle family's words — the same list the genre registry reads for its idle row (genreRegistry.ts).
+const IDLE_WORDS = /\bidle\b|\btycoon\b|\bclicker\b|\bincremental\s+game\b|आइडल|टाइकून/i;
+
+/** Does the request get the ready idle starter? Only a game the words call idle / tycoon / clicker, never one it says is 3D. PURE. */
+export function idleStarterWanted(request: string | null | undefined): boolean {
+  const text = String(request ?? '');
+  if (!text.trim() || !IDLE_WORDS.test(text)) return false;
+  try { return turnIsGame(text) && !gameKitWants3D(text); } catch { return false; }
+}
+
 export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKitRecipe[], request?: string | null): Record<string, unknown> | undefined {
   if (recipe === 'generate_game_vfx' && !plan.includes('generate_game_3d')) return { include: ['audio'] };
   // 🍄 THE 2D PLATFORMER STARTER (game-maker plan P3): a platformer request gets the ready, playable platformer with the
@@ -445,8 +455,11 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
     // 🥁 THE RHYTHM STARTER (game-maker plan P3, E5 #6): a rhythm / piano-tiles / music-game request gets the ready
     // four-lane rhythm game with the runtime (the runtime is the one layer every flat game gets).
     const rhythmStarter = rhythmStarterWanted(request);
-    return rules.length || hasCombat || puzzleStarters.length || rhythmStarter
-      ? { ...(rules.length ? { rules } : {}), ...(hasCombat ? { combat } : {}), ...(puzzleStarters.length ? { puzzleStarters } : {}), ...(rhythmStarter ? { rhythmStarter: true } : {}) }
+    // 💰 THE IDLE TYCOON STARTER (game-maker plan P3, E5 #7): an idle / tycoon / clicker request gets the ready idle game
+    // with the runtime (the runtime is the one layer every flat game gets, and it holds the economy).
+    const idleStarter = idleStarterWanted(request);
+    return rules.length || hasCombat || puzzleStarters.length || rhythmStarter || idleStarter
+      ? { ...(rules.length ? { rules } : {}), ...(hasCombat ? { combat } : {}), ...(puzzleStarters.length ? { puzzleStarters } : {}), ...(rhythmStarter ? { rhythmStarter: true } : {}), ...(idleStarter ? { idleStarter: true } : {}) }
       : undefined;
   }
   // The spawner imports the 3D world (gameRecipeLayers.ts); a 2D game takes every other system.

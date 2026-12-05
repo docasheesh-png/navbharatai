@@ -35,6 +35,7 @@ export interface GameRuntimeResult {
 import { puzzleStarterFiles, PUZZLE_STARTERS, type PuzzleStarterId } from './GamePuzzlePackStarter';
 import { INDIC_GAME_STRINGS, INDIC_GAME_LANGUAGES } from './gameStringsIndic';
 import { RHYTHM_STAGE_PATH, RHYTHM_STAGE, RHYTHM_STARTER_PATH, RHYTHM_STARTER } from './GameRhythmStarter';
+import { IDLE_STARTER_PATH, IDLE_STARTER } from './GameIdleStarter';
 
 /** The nine Indian-language tables, as TypeScript the kit's strings.ts compiles (JSON is valid TS; no backtick inside). */
 const INDIC_TABLES = INDIC_GAME_LANGUAGES.map((l) => '  ' + l + ': ' + JSON.stringify(INDIC_GAME_STRINGS[l]) + ',').join('\n');
@@ -3298,7 +3299,7 @@ function puzzleInstructions(ids: readonly PuzzleStarterId[]): string {
     + '\nMount the game the user asked for once from src/App.tsx. Make it the user\'s game by editing it or its options; never write a second copy of it.';
 }
 
-export function generateGameRuntime(include?: string[], opts: { rules?: unknown; combat?: unknown; puzzleStarters?: readonly PuzzleStarterId[]; rhythmStarter?: boolean } = {}): GameRuntimeResult {
+export function generateGameRuntime(include?: string[], opts: { rules?: unknown; combat?: unknown; puzzleStarters?: readonly PuzzleStarterId[]; rhythmStarter?: boolean; idleStarter?: boolean } = {}): GameRuntimeResult {
   const wanted = Array.isArray(include) && include.length
     ? new Set(include.map((s) => String(s || '').trim().toLowerCase()).filter(Boolean))
     : null;
@@ -3347,6 +3348,10 @@ export function generateGameRuntime(include?: string[], opts: { rules?: unknown;
   // runtime (the runtime is the one layer every flat game gets).
   const rhythm = opts.rhythmStarter === true;
   if (rhythm) { files[RHYTHM_STAGE_PATH] = RHYTHM_STAGE; files[RHYTHM_STARTER_PATH] = RHYTHM_STARTER; }
+  // 💰 THE IDLE TYCOON STARTER (game-maker plan P3, E5 #7): an idle / tycoon / clicker request gets the ready idle game
+  // with the runtime.
+  const idle = opts.idleStarter === true;
+  if (idle) files[IDLE_STARTER_PATH] = IDLE_STARTER;
 
   return {
     files,
@@ -3399,6 +3404,13 @@ export function generateGameRuntime(include?: string[], opts: { rules?: unknown;
           + 'latency calibration. Mount it once from src/App.tsx: import { mountRhythmGame } from \'./game/rhythm/RhythmGame\'; '
           + 'const game = mountRhythmGame(ref.current) in a useEffect on a full-size <div ref={ref} />, and game.dispose() on unmount. '
           + 'Make it the user\'s game by editing it or its options (songs, timing windows); never write a second rhythm game beside it.'
+        : '') +
+      (idle
+        ? '\n💰 THE IDLE TYCOON GAME ALREADY PLAYS ON DISK: src/game/idle/IdleGame.ts — tap the big coin, hire businesses that '
+          + 'earn every second, buy ×2 upgrades, and collect offline earnings on return (Welcome back → Collect). Mount it once from '
+          + 'src/App.tsx: import { mountIdleGame } from \'./game/idle/IdleGame\'; const game = mountIdleGame(ref.current) in a useEffect '
+          + 'on a full-size <div ref={ref} />, and game.dispose() on unmount. Make it the user\'s tycoon by editing IDLE_BUSINESSES '
+          + '(names, icons, prices, rates) or its options; never write a second idle game beside it.'
         : ''),
   };
 }

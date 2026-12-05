@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { kitIntentFor, INTENT_FAMILIES, gameIntentReaderEnabled, intentBuilderLine, intentEffectiveRequest, intentReaderPrompt, parseIntentReading, readGameIntent } from '../src/server/AgentV3/gameIntentReader';
 import { GENRE_REGISTRY } from '../src/server/AgentV3/genreRegistry';
@@ -137,5 +138,19 @@ describe('the intent reading picks the starter the user means', () => {
   it('the own-words helper strips the intent line', () => {
     expect(requestOwnWords('zombie game\n[intent: first person shooter game 3d]')).toBe('zombie game');
     expect(requestOwnWords('zombie game')).toBe('zombie game');
+  });
+});
+
+describe('the route asks the intent reader before the kit seed (source guard)', () => {
+  const route = readFileSync(new URL('../src/server/routes/agentv3.ts', import.meta.url), 'utf8');
+  it('uses the free router, records the call in the build ledger, and feeds kitRequest to the seed', () => {
+    const at = route.indexOf('const kitRequestRaw = gameTurnRequest(prompt, milestoneRequest);');
+    expect(at).toBeGreaterThan(-1);
+    const block = route.slice(at, route.indexOf('const kitPlan: GameKitRecipe[]', at));
+    expect(block).toContain("AIRouterManager.getRouter('free').route(p,");
+    expect(block).toContain('buildDiag.recordLlmCall(');
+    // Only a new build of a fresh workspace: the enclosing condition sits just above.
+    expect(route.slice(Math.max(0, at - 1500), at)).toContain("if (intent === 'new_build' && !projectModuleRef && !isImportTurn) {");
+    expect(route).toContain('gameKitRecipeInput(recipe, kitPlan, kitRequest)');
   });
 });

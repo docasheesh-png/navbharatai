@@ -38,6 +38,9 @@ describe('a train simulator game gets the ready train simulator starter', () => 
     expect(starters('bus driving game\n[intent: train simulator 3d]')).toEqual(['busDrivingStarter']);
     expect(starters('train simulator game\n[intent: bus driving simulator 3d]')).toEqual(['trainSimStarter']);
     expect(starters('bus train simulator game')).toEqual([]);
+    // The user's own train simulator words win over an intent line that names a sport (review of the train PR, 2026-12-05).
+    expect(starters('train simulator game\n[intent: football game 3d]')).toEqual(['trainSimStarter']);
+    expect(starters('train simulator game\n[intent: basketball game 3d]')).toEqual(['trainSimStarter']);
   });
 
   it('a big / open world wish drives on the big map, without the train starter', () => {

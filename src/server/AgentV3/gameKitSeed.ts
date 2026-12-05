@@ -705,6 +705,11 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
         const ownInclude = include.filter((m) => { const st = GAME_STARTERS.find((x) => x.module === m); return !st || st.genre === 'unknown'; });
         return { include: ownInclude, horrorStarter: true };
       }
+      // The user's own train simulator words chose the train simulator: the intent line does not bring in another starter.
+      if (trainSim && trainSimWanted(own)) {
+        const ownInclude = include.filter((m) => { const st = GAME_STARTERS.find((x) => x.module === m); return !st || st.genre === 'unknown'; });
+        return { include: ownInclude, trainSimStarter: true };
+      }
       // The user's own bus driving words chose the bus simulator: the intent line does not bring in another starter
       // (game-maker plan P5, E5 #8).
       if (busDriving && busDrivingWanted(own)) {
@@ -717,11 +722,6 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
       if (sports.basketballStarter) return { include, basketballStarter: true };
       if (physicsSandbox) return { include, physicsSandboxStarter: true };
       if (horror) return { include, horrorStarter: true };
-      // The user's own train simulator words chose the train simulator: the intent line does not bring in another starter.
-      if (trainSim && trainSimWanted(own)) {
-        const ownInclude = include.filter((m) => { const st = GAME_STARTERS.find((x) => x.module === m); return !st || st.genre === 'unknown'; });
-        return { include: ownInclude, trainSimStarter: true };
-      }
       // The user's own words named another kind that has a ready starter module in the shell (the racing road, the lane
       // runner): the intent line's train or bus simulator does not ride beside it (one starter per game).
       if (include.some((m) => { const st = GAME_STARTERS.find((x) => x.module === m); return !!st && st.genre !== 'unknown'; })) return { include };

@@ -15,7 +15,7 @@ export function gameStarterAutoMountEnabled(env: Record<string, string | undefin
   return String(env.AGENTV3_GAME_STARTER_AUTOMOUNT ?? '').trim().toLowerCase() !== 'off';
 }
 
-interface FlatStarter { kind: 'flat'; path: string; mount: string; dispose: boolean; label: string }
+interface FlatStarter { kind: 'flat'; path: string; mount: string; label: string }
 interface ReactStarter { kind: 'react'; path: string; component: string; label: string }
 type StarterEntry = FlatStarter | ReactStarter;
 
@@ -23,16 +23,16 @@ const PUZZLE_IDS = ['sudoku', '2048', 'tetris', 'snake', 'flappy', 'breakout'] a
 
 /** Where each starter lives in the user's project and how it is put on screen (its own recipe instructions say the same). */
 export const STARTER_MOUNTS: Readonly<Record<StarterMountId, StarterEntry>> = {
-  platformer: { kind: 'flat', path: 'src/game/2d/PlatformerGame.ts', mount: 'mountPlatformerGame', dispose: true, label: 'platformer' },
-  runner2d: { kind: 'flat', path: 'src/game/runner2d/Runner2DGame.ts', mount: 'mountRunner2DGame', dispose: true, label: '2D runner' },
-  rhythm: { kind: 'flat', path: 'src/game/rhythm/RhythmGame.ts', mount: 'mountRhythmGame', dispose: true, label: 'rhythm' },
-  idle: { kind: 'flat', path: 'src/game/idle/IdleGame.ts', mount: 'mountIdleGame', dispose: true, label: 'idle' },
-  sudoku: { kind: 'flat', path: 'src/game/puzzle/sudoku.ts', mount: 'mountSudokuGame', dispose: true, label: 'Sudoku' },
-  '2048': { kind: 'flat', path: 'src/game/puzzle/g2048.ts', mount: 'mountGame2048', dispose: true, label: '2048' },
-  tetris: { kind: 'flat', path: 'src/game/puzzle/tetris.ts', mount: 'mountTetrisGame', dispose: true, label: 'Tetris' },
-  snake: { kind: 'flat', path: 'src/game/puzzle/snake.ts', mount: 'mountSnakeGame', dispose: true, label: 'Snake' },
-  flappy: { kind: 'flat', path: 'src/game/puzzle/flappy.ts', mount: 'mountFlappyGame', dispose: true, label: 'Flappy' },
-  breakout: { kind: 'flat', path: 'src/game/puzzle/breakout.ts', mount: 'mountBreakoutGame', dispose: true, label: 'Breakout' },
+  platformer: { kind: 'flat', path: 'src/game/2d/PlatformerGame.ts', mount: 'mountPlatformerGame', label: 'platformer' },
+  runner2d: { kind: 'flat', path: 'src/game/runner2d/Runner2DGame.ts', mount: 'mountRunner2DGame', label: '2D runner' },
+  rhythm: { kind: 'flat', path: 'src/game/rhythm/RhythmGame.ts', mount: 'mountRhythmGame', label: 'rhythm' },
+  idle: { kind: 'flat', path: 'src/game/idle/IdleGame.ts', mount: 'mountIdleGame', label: 'idle' },
+  sudoku: { kind: 'flat', path: 'src/game/puzzle/sudoku.ts', mount: 'mountSudokuGame', label: 'Sudoku' },
+  '2048': { kind: 'flat', path: 'src/game/puzzle/g2048.ts', mount: 'mountGame2048', label: '2048' },
+  tetris: { kind: 'flat', path: 'src/game/puzzle/tetris.ts', mount: 'mountTetrisGame', label: 'Tetris' },
+  snake: { kind: 'flat', path: 'src/game/puzzle/snake.ts', mount: 'mountSnakeGame', label: 'Snake' },
+  flappy: { kind: 'flat', path: 'src/game/puzzle/flappy.ts', mount: 'mountFlappyGame', label: 'Flappy' },
+  breakout: { kind: 'flat', path: 'src/game/puzzle/breakout.ts', mount: 'mountBreakoutGame', label: 'Breakout' },
   zombie: { kind: 'react', path: 'src/game/ZombieWavesGame.tsx', component: 'ZombieWavesGame', label: 'zombie-wave arena' },
   football: { kind: 'react', path: 'src/game/FootballGame.tsx', component: 'FootballGame', label: '3D football' },
   basketball: { kind: 'react', path: 'src/game/BasketballGame.tsx', component: 'BasketballGame', label: '3D basketball' },

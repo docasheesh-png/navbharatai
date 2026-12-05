@@ -105,7 +105,9 @@ describe('admin test chat does not change user chat', () => {
     expect(read('src/server/AI/InferenceGateway/qubaxTransport.ts')).not.toContain('adminFallbackTries');
     expect(mitrify).toContain("env.MITRIFY_CHAIN_ENABLED !== '1'");
     expect(mitrify).toContain('runApprovedMitrifyChain');
-    expect(runtime).toContain('max_tokens: cfg.features.replyMaxTokens, stream: true');
+    // Main chat and the admin test bot send Mitrify the same run-time-picked supplier budget (FreeChain/lengthLimit.ts).
+    expect(runtime).toContain('max_tokens: runtimePickedSupplierMaxTokens(cfg), stream: true');
+    expect(impl).toContain('runtimePickedSupplierMaxTokens');
     expect(impl).toContain('mitrifyOutputTokens');
     expect(impl).toContain('max_tokens: maxTokens, stream: true');
     expect(impl).toContain('createMitrifyClient');

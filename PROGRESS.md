@@ -7240,6 +7240,25 @@ The admin picked a car from the game library. It showed in the preview, but once
 - Lock: `tests/aWriteCannotOutliveItsAccount.test.ts` (race, routes, order, census), proven by reversion.
 - Open limit: other user-scoped stores rely on the central refusal only (a request already past its identity check when
   deletion starts). Extending the in-transaction check to them is the next step for this class.
+## 2026-12-05 — A chat answer cut by its length limit no longer says "interrupted, please try again"
+
+User report (AI reply flagged "False or misleading"): a Hindi answer about differentiation formulas stopped after its
+heading and `\frac{d}{dx}f(x`, then said "The response was interrupted. Please try again."
+
+- **Root (class):** a stop at max_tokens (finish_reason "length") was reported like a silent provider. Mitrify threw
+  `MITRIFY_INCOMPLETE_STREAM`, Qubax `QUBAX_INCOMPLETE_STREAM`, and the chain's rung path wrote the same "interrupted"
+  sentence. The streaming route said "the engine went quiet… ask again". Asking again sends the same question under the
+  same cap, so the advice could not work.
+- **Condition behind it:** Mitrify and Qubax pick their model at run time and may reason first, yet got the bare
+  250-token reply cap (`FREE_CHAIN_REPLY_MAX_TOKENS`) that the fixed reasoning rungs were exempted from. The admin Test
+  Chat Bot sent Mitrify the same cap.
+- **Fix:** `src/server/AI/FreeChain/lengthLimit.ts` (one notice, one supplier budget, one set of length codes). Both
+  suppliers raise `*_LENGTH_LIMIT`; the chain marks `truncated` and both paths say "reached its length limit… type
+  “continue”". Mitrify and Qubax get `runtimePickedSupplierMaxTokens` (≥ 1024); the test bot uses the same function.
+- **Locked:** `tests/aLengthLimitIsNotAnInterruption.test.ts` (census) plus updated `runtime.test.ts`,
+  `tieredChain.test.ts`, `testChatBot.test.ts`, `adminTestChatDoesNotChangeUserChat.test.ts`. Reverted, 5 tests failed.
+- **Open:** Q-3771 (the 250 default is a money decision for the admin; recommended 1024) and Q-3772 (this turn's exact
+  cause needs its usage log; the sentence comes only from the non-streaming path, which the web client never uses).
 ## 2026-12-05 — queue housekeeping: seven rows whose fixes merged on 2026-11-26 are closed
 
 Q-3462, Q-3465, Q-3466, Q-3467, Q-3468 (fixed in #4570, merged 2026-11-26) and Q-3463, Q-3470 (fixed in #4575,

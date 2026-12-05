@@ -1,3 +1,4 @@
+import { PLATFORMER_STARTER, PLATFORMER_STARTER_PATH } from './GamePlatformerStarter';
 // THE 2D GAME KIT — sprites, sprite-sheet animation, a tilemap, platformer physics, a camera, parallax and particles
 // for a 2D canvas game (admin 2026-11-19 game-gap audit: "2D toolkit nahi hai").
 //
@@ -678,8 +679,11 @@ const EXAMPLE = [
   '}',
 ].join('\n');
 
-/** Generate the 2D kit (or a subset of it; physics brings the tilemap it moves through). PURE. */
-export function generateGame2D(include?: string[]): Game2DResult {
+/**
+ * Generate the 2D kit (or a subset of it; physics brings the tilemap it moves through). PURE.
+ * `opts.platformerStarter` (game-maker plan P3): also write the ready 2D platformer starter (GamePlatformerStarter.ts).
+ */
+export function generateGame2D(include?: string[], opts: { platformerStarter?: boolean } = {}): Game2DResult {
   const wanted = Array.isArray(include) && include.length
     ? new Set(include.map((s) => String(s || '').trim().toLowerCase()).filter(Boolean))
     : null;
@@ -696,6 +700,7 @@ export function generateGame2D(include?: string[]): Game2DResult {
     // The index re-exports every module, so a subset carries the full set or none of the index.
     if (Object.keys(files).length === Object.keys(FILES).length - 1) files[`${GAME_2D_DIR}/index.ts`] = INDEX;
   }
+  if (opts.platformerStarter) files[PLATFORMER_STARTER_PATH] = PLATFORMER_STARTER;
   return {
     files,
     dependencies: [],
@@ -708,6 +713,12 @@ export function generateGame2D(include?: string[]): Game2DResult {
       + 'Movement goes in the FIXED update; drawing in render (core/loop.ts). Draw the world between cam.begin and cam.end and the '
       + 'HUD after. Animate every character with Animator (idle / run / jump / hit at least) and flip it to face where it moves; '
       + 'until there is art, the placeholder draws a coloured body, never nothing. On a phone, mountTouchControls2D(stage, input) from src/game/2d/touch.ts gives the joystick and buttons that drive that same Input — never hand-roll touch buttons. '
-      + 'A big top-down map is the 2D world recipe (generate_world_2d), not this.',
+      + 'A big top-down map is the 2D world recipe (generate_world_2d), not this.'
+      + (opts.platformerStarter
+        ? '\n🍄 THE PLATFORMER ALREADY PLAYS ON DISK: src/game/2d/PlatformerGame.ts — three levels (text rows: coins, patrolling enemies, checkpoints, a goal flag), '
+          + 'double jump, lives, start / pause / game over with Play again, keyboard + touch. Mount it once from src/App.tsx: '
+          + "`const game = mountPlatformerGame(ref.current)` in a useEffect on a full-size <div ref={ref} />, and game.dispose() on unmount. "
+          + 'Make it the user\'s game by editing its LEVELS rows or passing { levels, title, lives }; never write a second platformer.'
+        : ''),
   };
 }

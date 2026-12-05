@@ -45,6 +45,13 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
   "src/game/2d/touch.ts": [
     "4e3b49aec25886b634d94a982f4ca68a7d2a8a11630784e5b16d92d4366b8b31"
   ],
+  "src/game/BasketballGame.tsx": [
+    "e78eb990f37d3e98e29ca9b934d6aea3471065a249bce7ac61d657aff22d2806",
+    "dca4a1ae060f3abe399ca5885d566a0dc4ebf602983d55a5056945372f33906d"
+  ],
+  "src/game/FootballGame.tsx": [
+    "8910452eba1ed2afdcdde800cd08df4a5ff16a7ef02fe360696df3e924a147e6"
+  ],
   "src/game/Game.ts": [
     "3b59382f3daf5d89b64a8be97aa634f7aa5445c831fd2f1f900199690d1f1483",
     "f7148517e4aa7560bd8ca4378c3819320784dd155a4ceec8fa632c93bccc30db",

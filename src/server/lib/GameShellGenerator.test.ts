@@ -326,7 +326,7 @@ describe('the builder can really call this', () => {
 
   it('the dispatcher handles it and writes the files', () => {
     expect(dispatcher).toContain("case 'generate_game_shell': {");
-    // The optional second argument carries the genre starter flags (zombie-wave arena, P3); the include list is still the first.
+    // The optional second argument carries the genre starter flags (zombie-wave arena, 3D football / basketball, P3); the include list is still the first.
     expect(dispatcher).toMatch(/generateGameShell\(gshInclude[,)]/);
   });
 

@@ -36,7 +36,7 @@ export type GenreFamily =
   | 'sports-football' | 'sports-cricket' | 'sports-basketball'
   | 'archery' | 'hide-seek';
 
-export type StarterId = 'racing-road' | 'lane-runner' | 'open-world' | 'platformer-2d' | 'zombie-waves';
+export type StarterId = 'racing-road' | 'lane-runner' | 'open-world' | 'platformer-2d' | 'zombie-waves' | 'football-3d' | 'basketball-3d';
 export type RulesKitId = 'india-games-pack' | 'fighting' | 'tower-defense';
 /** The same names as gameDesignDocument's PlaytestAdapter (kept here so the registry imports no design-doc code). */
 export type RegistryPlaytestAdapter = 'canvas-2d' | 'three-3d' | 'dom' | 'board' | 'puzzle' | 'racing' | 'shooter' | 'fighting';
@@ -73,8 +73,8 @@ export const GENRE_REGISTRY: readonly GenreRegistryRow[] = [
   row({ family: 'card', starter: null, rulesKit: 'india-games-pack', playtestAdapter: 'board', defaultControls: ['tap'], assetSubjects: ['cards'], missing: '' }),
   row({ family: 'sports', starter: null, rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['direction', 'action'], assetSubjects: ['ball'], missing: 'a sports starter' }),
   row({ family: 'sports-cricket', starter: null, rulesKit: 'india-games-pack', playtestAdapter: 'canvas-2d', defaultControls: ['direction', 'shot-timing'], assetSubjects: ['bat', 'ball', 'stumps'], missing: 'a drawn cricket starter' }),
-  row({ family: 'sports-football', starter: null, rulesKit: 'india-games-pack', playtestAdapter: 'canvas-2d', defaultControls: ['joystick', 'pass', 'shoot'], assetSubjects: ['football', 'goal', 'player'], missing: 'a drawn football starter (pitch, keeper AI)' }),
-  row({ family: 'sports-basketball', starter: null, rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['direction', 'shoot'], assetSubjects: ['basketball', 'hoop'], missing: 'shot arc, hoop trigger' }),
+  row({ family: 'sports-football', starter: 'football-3d', rulesKit: 'india-games-pack', playtestAdapter: 'canvas-2d', defaultControls: ['joystick', 'pass', 'shoot'], assetSubjects: ['football', 'goal', 'player'], missing: '' }),
+  row({ family: 'sports-basketball', starter: 'basketball-3d', rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['direction', 'shoot'], assetSubjects: ['basketball', 'hoop'], missing: '' }),
   row({ family: 'puzzle', starter: null, rulesKit: null, playtestAdapter: 'puzzle', defaultControls: ['tap', 'swipe'], assetSubjects: [], missing: 'a puzzle pack (sudoku, 2048, tetris); match-3 already gets the India games pack' }),
   row({ family: 'quiz', starter: null, rulesKit: null, playtestAdapter: 'dom', defaultControls: ['tap'], assetSubjects: [], missing: '' }),
   row({ family: 'snake', starter: null, rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['direction'], assetSubjects: ['snake'], missing: 'a snake starter' }),

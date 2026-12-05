@@ -29,6 +29,7 @@
 import { kitTypeContract } from './kitTypeContract';
 import { GAME_PLAYER_BODY, GAME_PLAYER_BODY_PATH } from './GamePlayerBodyGenerator';
 import { ZOMBIE_WAVES_STARTER, ZOMBIE_WAVES_STARTER_PATH } from './GameZombieWavesStarter';
+import { FOOTBALL_STARTER, FOOTBALL_STARTER_PATH, BASKETBALL_STARTER, BASKETBALL_STARTER_PATH } from './GameSportsStarters';
 import { GAME_ACTIONS, GAME_ACTIONS_PATH } from './GameActionsGenerator';
 import { GAME_AIM, GAME_AIM_PATH } from './GameAimGenerator';
 import { GAME_BULLET, GAME_BULLET_BIND, GAME_BULLET_PATH, GAME_BULLET_BIND_PATH } from './GameBulletCollisionGenerator';
@@ -5383,7 +5384,11 @@ describe('the controls do what the keys say', () => {
 });
 `;
 
-export function generateGameShell(include?: string[], opts: { zombieWavesStarter?: boolean } = {}): GameShellResult {
+/**
+ * `opts.zombieWavesStarter` / `opts.footballStarter` / `opts.basketballStarter` (game-maker plan P3): also write the ready 3D zombie-wave arena (GameZombieWavesStarter.ts) /
+ * football match / basketball shooting game (GameSportsStarters.ts).
+ */
+export function generateGameShell(include?: string[], opts: { zombieWavesStarter?: boolean; footballStarter?: boolean; basketballStarter?: boolean } = {}): GameShellResult {
   const wanted = Array.isArray(include) && include.length
     ? new Set(include.map((s) => String(s || '').trim().toLowerCase()).filter(Boolean))
     : null;
@@ -5425,6 +5430,9 @@ export function generateGameShell(include?: string[], opts: { zombieWavesStarter
   if (files['src/game/Game.ts']) files[GAME_CONTROLS_TEST_PATH] = GAME_CONTROLS_TEST;
   // 🧟 The zombie-wave arena starter rides with the shell, only when the request is a 3D shooter / zombie game.
   if (opts.zombieWavesStarter) files[ZOMBIE_WAVES_STARTER_PATH] = ZOMBIE_WAVES_STARTER;
+  // ⚽🏀 The sports starters ride with the shell, only for a request that asks for that sport drawn in 3D.
+  if (opts.footballStarter) files[FOOTBALL_STARTER_PATH] = FOOTBALL_STARTER;
+  if (opts.basketballStarter) files[BASKETBALL_STARTER_PATH] = BASKETBALL_STARTER;
 
   return {
     files,
@@ -5547,6 +5555,19 @@ export function generateGameShell(include?: string[], opts: { zombieWavesStarter
           + 'first-person by default (view="third-person" for over the shoulder). Render it once from src/App.tsx: <ZombieWavesGame /> '
           + '(props: title, subtitle, waves — 0 = endless, arena, pointsPerZombie). Make it the user\'s game by editing it or its props; '
           + 'never write a second shooter arena.'
+        : '')
+      + (opts.footballStarter
+        ? '\n⚽ THE 3D FOOTBALL MATCH ALREADY PLAYS ON DISK: src/game/FootballGame.tsx — a full-size pitch with markings and goals, '
+          + '5-a-side (players 5 / 7 / 11), you are a home player, team-mates and rivals keep their shape, keepers cover the angle, '
+          + 'Shoot (F / click) and Pass (E), throw-ins / corners / goal kicks, two halves on a match clock and full time. '
+          + 'Its rules are the India games pack\'s src/game/board/football.ts. Render it once from src/App.tsx: <FootballGame /> '
+          + '(props: title, subtitle, teams, players, minutesPerHalf). Make it the user\'s game by editing it or its props; never write a second football match.'
+        : '')
+      + (opts.basketballStarter
+        ? '\n🏀 THE 3D BASKETBALL GAME ALREADY PLAYS ON DISK: src/game/BasketballGame.tsx — a half court with markings and a hoop, '
+          + 'dribbling, hold Shoot (F / click) to charge and let go to shoot on an arc, 2 points (3 from behind the arc), a round clock '
+          + 'and a best score. Render it once from src/App.tsx: <BasketballGame /> (props: title, subtitle, seconds, target). '
+          + 'Make it the user\'s game by editing it or its props; never write a second basketball game.'
         : ''),
   };
 }

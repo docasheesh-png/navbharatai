@@ -25111,6 +25111,8 @@ async function noteBuildOutcome(
       // kept only if strictly better, else every byte is put back and verified. The platform pays it, kept or undone
       // (barrenPhases.add(PHASE_GAME_REPAIR)). A kept replay reaches the gate through applyGamePlayed, so GAME_PROOF and the
       // unverified-feature list describe the game that ships (Q-3365). Gate: a game still unplayable or missing features is RED.
+      // P4: the placeholder repair and the measured-defect repair share ONE free-tier allowance check per build.
+      let sharedRepairAllowance: Promise<{ ok: true } | { ok: false; reason: string }> | null = null;
       const gamePlaceholderRepairPorts = (): GamePlaceholderRepairPorts => ({
         first: gamePlayKeep.ports && gamePlayKeep.play ? { ports: gamePlayKeep.ports, result: gamePlayKeep.play } : null,
         canRun: result?.ok === true && !!lastPreviewUrl && !!actuator.runCommand && !abort.signal.aborted && !platformDoneRef.cur && !awaitsShellNow(),
@@ -25119,7 +25121,7 @@ async function noteBuildOutcome(
         buildSignal: abort.signal,
         filesNow: () => ({ ...(projectFilesAtTurnStart ?? {}), ...Object.fromEntries(writtenFiles) }),
         captured: writtenFiles,
-        allowed: async () => {
+        allowed: () => (sharedRepairAllowance ??= (async () => {
           // The free tier's platform-paid automatic repairs share ONE daily allowance (explorerRepairBudget.ts).
           const freeListed = isAgentV3FreeUser(userId, email);
           const weakAllowed = String(powerLevelReqEffective) === 'weak' && !freeListed ? await explorerRepairBudget.allowed().catch(() => null) : true;
@@ -25127,7 +25129,7 @@ async function noteBuildOutcome(
           if (!gate.attempt) return { ok: false, reason: gate.reason };
           if (gate.countAgainstWeakBudget) void explorerRepairBudget.record();
           return { ok: true };
-        },
+        })()),
         runCommand: (command) => withTimeout(actuator.runCommand!(workspaceId, command), 60_000, 'game-placeholder-backup'),
         repair: async (repairPrompt, ctl) => {
           barrenPhases.add(PHASE_GAME_REPAIR); // platform-paid, kept or undone — set BEFORE the first call (billingPhase.ts)

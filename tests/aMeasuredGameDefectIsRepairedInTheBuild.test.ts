@@ -178,6 +178,14 @@ describe('wiring (source guards)', () => {
   });
 });
 
+describe('the two in-build repairs share one free-tier allowance check', () => {
+  it('the route memoises the allowance promise, so a build is counted once', () => {
+    const route = readFileSync('src/server/routes/agentv3.ts', 'utf8');
+    expect(route).toContain('let sharedRepairAllowance');
+    expect(route).toContain('allowed: () => (sharedRepairAllowance ??= (async () => {');
+  });
+});
+
 describe('the report code is an engine fact, like the placeholder repair line', () => {
   it('GAME_DEFECT_REPAIR is listed beside GAME_PLACEHOLDER_REPAIR in the engine-fact lists', () => {
     for (const f of ['src/server/AgentV3/BuildDiagnostics.ts', 'src/server/AgentV3/buildFindingSuggestions.ts']) {

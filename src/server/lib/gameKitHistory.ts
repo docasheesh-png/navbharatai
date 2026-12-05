@@ -163,6 +163,10 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "b117c2f902d1eb08465c7bda9fccb0d48c1adc8a1b1d02b0630f531bd19a1d2c",
     "7dbaf6581560f40505111333b46a7e631980568269398f06101d46c1816ed652"
   ],
+  "src/game/PhysicsSandboxGame.tsx": [
+    "be3be35f0c1d16cf089fec7eaeebe9d4d5d695253d8299e63436f68fc80aaab3",
+    "9677571c53c1e9f0db61f3fdf855f2ea1349b9774bb1e29f231cce28d9c7b9a1"
+  ],
   "src/game/RacingRoadGame.tsx": [
     "70c45d59c19199ad2a09336ff9dc048bb8bcb30ce2b935662594292141e165e2",
     "b670d1ca7850c12b055c278dd20def90c1ea7a68fb832283009c4fe6b6b3529f",

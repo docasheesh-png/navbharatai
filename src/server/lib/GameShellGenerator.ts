@@ -29,6 +29,7 @@
 import { kitTypeContract } from './kitTypeContract';
 import { GAME_PLAYER_BODY, GAME_PLAYER_BODY_PATH } from './GamePlayerBodyGenerator';
 import { ZOMBIE_WAVES_STARTER, ZOMBIE_WAVES_STARTER_PATH } from './GameZombieWavesStarter';
+import { PHYSICS_SANDBOX_STARTER, PHYSICS_SANDBOX_STARTER_PATH } from './GamePhysicsSandboxStarter';
 import { FOOTBALL_STARTER, FOOTBALL_STARTER_PATH, BASKETBALL_STARTER, BASKETBALL_STARTER_PATH } from './GameSportsStarters';
 import { GAME_ACTIONS, GAME_ACTIONS_PATH } from './GameActionsGenerator';
 import { GAME_AIM, GAME_AIM_PATH } from './GameAimGenerator';
@@ -5442,7 +5443,7 @@ describe('the controls do what the keys say', () => {
  * `opts.zombieWavesStarter` / `opts.footballStarter` / `opts.basketballStarter` (game-maker plan P3): also write the ready 3D zombie-wave arena (GameZombieWavesStarter.ts) /
  * football match / basketball shooting game (GameSportsStarters.ts).
  */
-export function generateGameShell(include?: string[], opts: { zombieWavesStarter?: boolean; footballStarter?: boolean; basketballStarter?: boolean } = {}): GameShellResult {
+export function generateGameShell(include?: string[], opts: { zombieWavesStarter?: boolean; footballStarter?: boolean; basketballStarter?: boolean; physicsSandboxStarter?: boolean } = {}): GameShellResult {
   const wanted = Array.isArray(include) && include.length
     ? new Set(include.map((s) => String(s || '').trim().toLowerCase()).filter(Boolean))
     : null;
@@ -5487,6 +5488,8 @@ export function generateGameShell(include?: string[], opts: { zombieWavesStarter
   // ⚽🏀 The sports starters ride with the shell, only for a request that asks for that sport drawn in 3D.
   if (opts.footballStarter) files[FOOTBALL_STARTER_PATH] = FOOTBALL_STARTER;
   if (opts.basketballStarter) files[BASKETBALL_STARTER_PATH] = BASKETBALL_STARTER;
+  // 🧱 The physics sandbox starter rides with the shell, only when the request is a physics sandbox game.
+  if (opts.physicsSandboxStarter) files[PHYSICS_SANDBOX_STARTER_PATH] = PHYSICS_SANDBOX_STARTER;
 
   return {
     files,
@@ -5622,6 +5625,12 @@ export function generateGameShell(include?: string[], opts: { zombieWavesStarter
           + 'dribbling, hold Shoot (F / click) to charge and let go to shoot on an arc, 2 points (3 from behind the arc), a round clock '
           + 'and a best score. Render it once from src/App.tsx: <BasketballGame /> (props: title, subtitle, seconds, target). '
           + 'Make it the user\'s game by editing it or its props; never write a second basketball game.'
+        : '')
+      + (opts.physicsSandboxStarter
+        ? '\n🧱 THE PHYSICS SANDBOX ALREADY PLAYS ON DISK: src/game/PhysicsSandboxGame.tsx — a walled yard where the player picks a tool '
+          + '(Crate, Ball, Ragdoll, Blast, Clear) and taps the ground to drop it or set off a blast, on the kit\'s real rigid-body physics '
+          + '(src/game/three/physics.ts, cannon-es). Render it once from src/App.tsx: <PhysicsSandboxGame /> (props: title, subtitle, maxProps). '
+          + 'Make it the user\'s game by editing it or its props; never write a second physics sandbox beside it.'
         : ''),
   };
 }

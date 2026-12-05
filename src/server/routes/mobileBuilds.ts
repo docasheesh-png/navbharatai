@@ -27,6 +27,7 @@ import {
   advanceNativeBuild, decodeKeystore, defaultRunnerDeps, expireIfDue, startNativeBuild, startNativeBuildSweeper, verifyKeystoreInSandbox,
 } from '../lib/mobileBuild/nativeBuildRunner';
 import { isSafeAlias } from '../lib/mobileBuild/nativeSigning';
+import { ACCOUNT_ERASURE_ANSWER, isAccountErasureError } from '../lib/accountErasure';
 import { CONTENT_TYPE } from '../lib/mobileBuild/nativeArtifactStore';
 
 /** An Android application id Play accepts: two or more dot-separated segments, each starting with a letter. */
@@ -48,6 +49,20 @@ async function identity(req: Request, res: Response): Promise<{ uid: string; ema
   const id = await verifyFirebaseIdentity(req);
   if (!id?.uid) { res.status(401).json({ error: 'Please sign in first.' }); return null; }
   return id;
+}
+
+/**
+ * Run a key save and answer the two failures it can have: the account is being deleted (410, Q-3730 — the request
+ * began before DELETE /api/profile) or the store failed (502, nothing saved). `null` means the answer is sent.
+ */
+async function saveKeyOrAnswer<T>(res: Response, save: () => Promise<T>): Promise<T | null> {
+  try {
+    return await save();
+  } catch (e) {
+    if (isAccountErasureError(e)) res.status(410).json({ ...ACCOUNT_ERASURE_ANSWER });
+    else res.status(502).json({ error: 'Your key could not be saved right now. Nothing was saved — please try again.', code: 'save-unavailable' });
+    return null;
+  }
 }
 
 export function registerMobileBuildRoutes(app: Express, limiter?: RequestHandler): void {
@@ -151,6 +166,7 @@ export function registerMobileBuildRoutes(app: Express, limiter?: RequestHandler
     try {
       out = await exportKey(id.uid, appId);
     } catch {
+      // Not an erasure case: an export creates nothing, and an erased account no longer passes `identity`.
       return res.status(502).json({ error: 'Your signing key could not be opened right now. It is still saved — please try again.', code: 'export-unavailable' });
     }
     if (!out) return res.status(404).json({ error: 'No saved key for that app.' });
@@ -198,7 +214,8 @@ export function registerMobileBuildRoutes(app: Express, limiter?: RequestHandler
       return res.status(502).json({ error: 'The key could not be checked right now. Nothing was saved — please try again.', code: 'verify-unavailable' });
     }
     if (!verified.ok) return res.status(422).json({ error: `${verified.detail}. Nothing was saved.`, code: verified.code.toLowerCase() });
-    const saved = await saveKey(id.uid, b.appId, { keystore: ks, storePassword, keyPassword, alias, certSha256: verified.certSha256, source: 'imported' }, { replace: b.replace === true });
+    const saved = await saveKeyOrAnswer(res, () => saveKey(id.uid, b.appId as string, { keystore: ks, storePassword, keyPassword, alias, certSha256: verified.certSha256, source: 'imported' }, { replace: b.replace === true }));
+    if (!saved) return;
     if (!saved.ok) return res.status(409).json({ error: 'This app already has a saved upload key.', code: 'key-exists' });
     res.json({ key: saved.meta });
   });
@@ -221,10 +238,11 @@ export function registerMobileBuildRoutes(app: Express, limiter?: RequestHandler
     const existing = await getKeyRecord(id.uid, b.appId).catch(() => null);
     if (existing) return res.status(409).json({ error: 'This app already has a saved upload key.', code: 'key-exists', key: keyMeta(existing) });
     const k = generateUploadKeystore(appNameFrom(b.appName));
-    const saved = await saveKey(id.uid, b.appId, {
+    const saved = await saveKeyOrAnswer(res, () => saveKey(id.uid, b.appId as string, {
       keystore: Buffer.from(k.base64, 'base64'), storePassword: k.storePassword, keyPassword: k.storePassword,
       alias: k.keyAlias, certSha256: k.sha256Fingerprint, source: 'generated',
-    }, { replace: false });
+    }, { replace: false }));
+    if (!saved) return;
     if (!saved.ok) return res.status(409).json({ error: 'This app already has a saved upload key.', code: 'key-exists' });
     res.json({
       key: saved.meta,

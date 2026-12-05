@@ -340,8 +340,8 @@ function createRts(props: RtsGameProps) {
     if (!sel.length) { prompt = 'Select your soldiers first (tap one, or drag a box around them).'; notify(); return; }
     // An enemy soldier or building under the tap: attack it.
     let foe: Unit | Building | null = null, fd = 2;
-    for (const u of units) { if (u.team !== 1) continue; const d = Math.hypot(u.x - g.x, u.z - g.z); if (d < fd) { fd = d; foe = u; } }
-    for (const b of buildings) { if (b.team !== 1) continue; const d = Math.hypot(b.x - g.x, b.z - g.z); if (d < b.r + 1.2 && d < fd + b.r) { fd = d; foe = b; } }
+    for (const u of units) { if (u.team !== 1 || !u.root.visible) continue; const d = Math.hypot(u.x - g.x, u.z - g.z); if (d < fd) { fd = d; foe = u; } }
+    for (const b of buildings) { if (b.team !== 1 || !b.root.visible) continue; const d = Math.hypot(b.x - g.x, b.z - g.z); if (d < b.r + 1.2 && d < fd + b.r) { fd = d; foe = b; } }
     if (foe) {
       for (const u of sel) orderAttack(u, foe);
       prompt = 'Attacking!';

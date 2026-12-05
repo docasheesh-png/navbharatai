@@ -7231,3 +7231,14 @@ The admin picked a car from the game library. It showed in the preview, but once
 ### 2026-12-04 — Q-3756 closed: #4652 merged
 - The game-highway verge (`ROAD_VERGE`, `tests/theLandNeverRisesThroughTheRoad.test.ts`) is on `main`. Watch the next phone build for any
   land sliver over a highway near the player. Its sibling in the map's own road network stays open as Q-3768.
+
+### 2026-12-05 — Library display names lose their batch codes (PR #4618 "Still open")
+- 76 of 1022 library rows were shown as "Q6 Car Sedan", "Q7 Ranger Man", "K8 Bow" (codes q6, q7, q9, q10, q11, q16, k8) on the
+  library screen, in @-mention expansion, in the builder handoff and in the "Done" message. Root cause: the pack-prefix list in
+  `libraryThumbnails.ts` was an enumeration of codes seen so far. A batch code (one letter + digits) is now stripped by shape.
+- `pickerOnlyRequest` accepts every name the screen has ever generated (`libraryDisplayNamesEverShown`), so the failedbr #2496
+  request ("Q7 Villager Man") and old saved instructions still finish without the builder. Locked by
+  `tests/libraryNamesCarryNoBatchCode.test.ts` (census over the real catalogue) and the extended
+  `tests/aRequestThePlatformFinishedRunsNoBuilder.test.ts`.
+- Known side effect: 5 names now repeat across packs ("Car Sedan", "Car Taxi", "Car Police", "Car Hatchback", "Cow"); the tiles
+  differ by picture and every instruction carries the library id, so nothing resolves to the wrong model.

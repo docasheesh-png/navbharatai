@@ -601,6 +601,9 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
   "src/game/genres/towerDefense.ts": [
     "6fc5ad77463c27b2c76f5e7fa87c707847a11e1623fda8f1f0724eb3def482b2"
   ],
+  "src/game/idle/IdleGame.ts": [
+    "17cb085b761a4d80d9c7315736aaf7b39f6d49225cb00708bf1e49fb5d1fa908"
+  ],
   "src/game/play/actions.ts": [
     "6d2cc3446adc5c8fcc69b5545002a31494f65d7dc7cde6604d1b001acca790e3",
     "91e33f58029996a590cc262212f9df9e0f18d6fee04f5dee4e485407cf0faf8a"

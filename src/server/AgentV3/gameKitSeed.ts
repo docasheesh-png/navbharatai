@@ -378,6 +378,16 @@ export function wantsSceneDetail(prompt: string | null | undefined): boolean {
  * `audio.ts` and the `synth.ts` voices it needs, which import nothing. If the builder later adds the 3D
  * shell, the shell's missing-layer adder writes the particles it imports.
  */
+// 💰 The idle family's words — the same list the genre registry reads for its idle row (genreRegistry.ts).
+const IDLE_WORDS = /\bidle\b|\btycoon\b|\bclicker\b|\bincremental\s+game\b|आइडल|टाइकून/i;
+
+/** Does the request get the ready idle starter? Only a game the words call idle / tycoon / clicker, never one it says is 3D. PURE. */
+export function idleStarterWanted(request: string | null | undefined): boolean {
+  const text = String(request ?? '');
+  if (!text.trim() || !IDLE_WORDS.test(text)) return false;
+  try { return turnIsGame(text) && !gameKitWants3D(text); } catch { return false; }
+}
+
 export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKitRecipe[], request?: string | null): Record<string, unknown> | undefined {
   if (recipe === 'generate_game_vfx' && !plan.includes('generate_game_3d')) return { include: ['audio'] };
   // 🍄 THE 2D PLATFORMER STARTER (game-maker plan P3): a platformer request gets the ready, playable platformer with the
@@ -394,7 +404,12 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
     const rules = gameRuleData(gameRulesFrom(request));
     const combat = gameCombatFrom(request);
     const hasCombat = Object.keys(combat).length > 0;
-    return rules.length || hasCombat ? { ...(rules.length ? { rules } : {}), ...(hasCombat ? { combat } : {}) } : undefined;
+    // 💰 THE IDLE TYCOON STARTER (game-maker plan P3, E5 #7): an idle / tycoon / clicker request gets the ready idle game
+    // with the runtime (the runtime is the one layer every flat game gets, and it holds the economy).
+    const idleStarter = idleStarterWanted(request);
+    return rules.length || hasCombat || idleStarter
+      ? { ...(rules.length ? { rules } : {}), ...(hasCombat ? { combat } : {}), ...(idleStarter ? { idleStarter: true } : {}) }
+      : undefined;
   }
   // The spawner imports the 3D world (gameRecipeLayers.ts); a 2D game takes every other system.
   if (recipe === 'generate_game_systems' && !plan.includes('generate_game_3d')) return { include: ['combat', 'ai', 'nav', 'projectile', 'weapon', 'director', 'grenade', 'aimassist'] };

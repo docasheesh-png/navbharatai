@@ -33,6 +33,7 @@ export interface GameRuntimeResult {
 }
 
 import { INDIC_GAME_STRINGS, INDIC_GAME_LANGUAGES } from './gameStringsIndic';
+import { IDLE_STARTER_PATH, IDLE_STARTER } from './GameIdleStarter';
 
 /** The nine Indian-language tables, as TypeScript the kit's strings.ts compiles (JSON is valid TS; no backtick inside). */
 const INDIC_TABLES = INDIC_GAME_LANGUAGES.map((l) => '  ' + l + ': ' + JSON.stringify(INDIC_GAME_STRINGS[l]) + ',').join('\n');
@@ -3283,7 +3284,7 @@ export function gameRulesFileText(rules: readonly GameRuleData[], combat: Combat
   ].join('\n');
 }
 
-export function generateGameRuntime(include?: string[], opts: { rules?: unknown; combat?: unknown } = {}): GameRuntimeResult {
+export function generateGameRuntime(include?: string[], opts: { rules?: unknown; combat?: unknown; idleStarter?: boolean } = {}): GameRuntimeResult {
   const wanted = Array.isArray(include) && include.length
     ? new Set(include.map((s) => String(s || '').trim().toLowerCase()).filter(Boolean))
     : null;
@@ -3324,6 +3325,10 @@ export function generateGameRuntime(include?: string[], opts: { rules?: unknown;
   const rules = cleanGameRules(opts.rules);
   const combat = cleanCombatData(opts.combat);
   if ((rules.length || Object.keys(combat).length) && files['src/game/core/rules.ts']) files[GAME_RULES_FILE] = gameRulesFileText(rules, combat);
+  // 💰 THE IDLE TYCOON STARTER (game-maker plan P3, E5 #7): an idle / tycoon / clicker request gets the ready idle game
+  // with the runtime.
+  const idle = opts.idleStarter === true;
+  if (idle) files[IDLE_STARTER_PATH] = IDLE_STARTER;
 
   return {
     files,
@@ -3369,6 +3374,13 @@ export function generateGameRuntime(include?: string[], opts: { rules?: unknown;
       '- const run = new LaneRunner({ lanes: 3 }); in update: for (const ev of run.update(dt, runnerInput(input))) react to\n' +
       "  'crash' (game over), 'coin', 'jump', 'slide'. Draw the player at (run.x, run.y, run.distance) and each obstacle at\n" +
       '  (run.laneX(o.lane), 0, o.z). Every row leaves a reachable free lane; hits are swept, so no speed tunnels through.\n' +
-      '- A side-scroller (one line, jump and duck) is new LaneRunner({ lanes: 1 }) with z drawn across the screen.',
+      '- A side-scroller (one line, jump and duck) is new LaneRunner({ lanes: 1 }) with z drawn across the screen.' +
+      (idle
+        ? '\n💰 THE IDLE TYCOON GAME ALREADY PLAYS ON DISK: src/game/idle/IdleGame.ts — tap the big coin, hire businesses that '
+          + 'earn every second, buy ×2 upgrades, and collect offline earnings on return (Welcome back → Collect). Mount it once from '
+          + 'src/App.tsx: import { mountIdleGame } from \'./game/idle/IdleGame\'; const game = mountIdleGame(ref.current) in a useEffect '
+          + 'on a full-size <div ref={ref} />, and game.dispose() on unmount. Make it the user\'s tycoon by editing IDLE_BUSINESSES '
+          + '(names, icons, prices, rates) or its options; never write a second idle game beside it.'
+        : ''),
   };
 }

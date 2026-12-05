@@ -441,7 +441,7 @@ export function gameKitWants3D(prompt: string | null | undefined): boolean {
   if (starterSportOrZombieGame(text)) return !sportOrZombieDrawnFlat(text);
   // 🕯️ A HORROR GAME IS A DARK 3D HOUSE (game-maker plan P5, E5 #11): first-person corridors, fog and a flashlight
   // need the 3D shell; a horror request got the flat kit and the builder wrote the house by hand. 3D unless it says 2D.
-  if (namesHorror(text)) return !namesFlatGame(text);
+  if (horrorWordAddsHouse(text)) return !namesFlatGame(text);
   if (!wantsSceneObjects(text)) return false;
   // A royale is drawn in 3D — the ONE royale reader (failedbr #2475: the private list here had no "bgmi").
   if (SAYS_3D.test(text) || DRAWN_IN_3D.test(text) || asksForBattleRoyale(text)) return true;
@@ -498,10 +498,25 @@ export function physicsSandboxWanted(request: string | null | undefined): boolea
   try { return turnIsGame(text) && !namesFlatGame(text); } catch { return false; }
 }
 
+/**
+ * 🕯️ A HORROR WORD ONLY ADDS THE HORROR HOUSE TO A GAME OF NO OTHER NAMED KIND (independent review of the horror PR,
+ * 2026-12-05). "horror tower defense game", "horror racing game", "horror platformer game", "scary runner game" and
+ * "horror idle game" name another kind of game and keep that kind's own build, as on main. Read from the user's own
+ * words: the intent reader's line under them is not the user's words. PURE.
+ */
+const HORROR_OTHER_KIND_WORDS = /\b(?:rts|real[\s-]?time\s+strategy|tower\s*defen[cs]e|voxel|archery|rhythm|idle|tycoon|clicker|hide\s*(?:and|&|n)\s*seek|racing|race|runner|running|platformer|platform|puzzles?|board\s*game|chess|ludo|carrom|quiz|trivia|match[\s-]?3)\b|टॉवर\s*डिफेंस|रेसिंग|दौड़|प्लेटफॉर्मर|पहेली/i;
+function horrorWordAddsHouse(request: string): boolean {
+  if (!namesHorror(request)) return false;
+  const own = requestOwnWords(request);
+  if (namesPhysicsSandbox(own)) return false;
+  if (HORROR_OTHER_KIND_WORDS.test(own) || CRICKET.test(own) || FOOTBALL.test(own) || BASKETBALL.test(own)) return false;
+  try { const g = buildGameContract(own).genre; return g === 'unknown' || g === 'shooter'; } catch { return false; }
+}
+
 /** Does the request get the ready horror starter? Only a game the words call horror / scary / haunted, never one it says is 2D. PURE. */
 export function horrorStarterWanted(request: string | null | undefined): boolean {
   const text = String(request ?? '');
-  if (!namesHorror(text)) return false;
+  if (!horrorWordAddsHouse(text)) return false;
   try { return turnIsGame(text) && !namesFlatGame(text); } catch { return false; }
 }
 
@@ -630,7 +645,10 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
       }
       // The user's own horror word chose the horror house: the intent line does not bring in another starter, so the shell
       // carries one starter (game-maker plan P5, E5 #11).
-      if (namesHorror(own) && !namesFlatGame(own) && horror) return { include, horrorStarter: true };
+      if (horror && horrorWordAddsHouse(own) && !namesFlatGame(own)) {
+        const ownInclude = include.filter((m) => { const st = GAME_STARTERS.find((x) => x.module === m); return !st || st.genre === 'unknown'; });
+        return { include: ownInclude, horrorStarter: true };
+      }
       // The user's own words chose no starter: the intent line fills the gap with ONE starter: a sport,
       // then the physics sandbox, then the zombie arena, then the horror house.
       if (sports.footballStarter) return { include, footballStarter: true };

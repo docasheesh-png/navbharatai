@@ -40,6 +40,20 @@ describe('a horror game gets the ready horror starter', () => {
     expect(starters('game banao\n[intent: horror game 3d]')).toEqual(['horrorStarter']);
   });
 
+  it('a horror word beside another kind of game keeps that kind\'s build (no horror house)', () => {
+    for (const t of ['horror tower defense game', 'horror racing game 3d', 'horror platformer game', 'scary runner game', 'horror idle game', 'horror puzzle game']) {
+      expect(starters(t), t).toEqual([]);
+    }
+  });
+
+  it('the user\'s own horror words keep the racing road / lane runner modules out when an intent line names racing', () => {
+    const x = 'horror game\n[intent: racing game 3d]';
+    const shell = gameKitRecipeInput('generate_game_shell', gameKitPlan(x), x) as { include?: string[]; horrorStarter?: boolean };
+    expect(shell.horrorStarter).toBe(true);
+    expect(shell.include).not.toContain('racingroadgame');
+    expect(shell.include).not.toContain('lanerunnergame');
+  });
+
   it('a horror request that asks for a big / open world keeps the big world and no horror house', () => {
     expect(bigWorld('horror game open world')).toBe(true);
     expect(starters('horror game open world')).toEqual([]);

@@ -32,6 +32,7 @@ export interface GameRuntimeResult {
   instructions: string;
 }
 
+import { puzzleStarterFiles, PUZZLE_STARTERS, type PuzzleStarterId } from './GamePuzzlePackStarter';
 import { INDIC_GAME_STRINGS, INDIC_GAME_LANGUAGES } from './gameStringsIndic';
 import { RHYTHM_STAGE_PATH, RHYTHM_STAGE, RHYTHM_STARTER_PATH, RHYTHM_STARTER } from './GameRhythmStarter';
 
@@ -3284,7 +3285,20 @@ export function gameRulesFileText(rules: readonly GameRuleData[], combat: Combat
   ].join('\n');
 }
 
-export function generateGameRuntime(include?: string[], opts: { rules?: unknown; combat?: unknown; rhythmStarter?: boolean } = {}): GameRuntimeResult {
+/** 🧩 What the builder is told about the puzzle-pack games laid down with the runtime. */
+function puzzleInstructions(ids: readonly PuzzleStarterId[]): string {
+  if (!ids.length) return '';
+  const lines = ids.map((id) => {
+    const s = PUZZLE_STARTERS[id];
+    return '  - ' + s.label + ': ' + s.path + ' — import { ' + s.mount + " } from './game/puzzle/" + s.path.split('/').pop()!.replace(/\.ts$/, '') + "'; "
+      + 'const game = ' + s.mount + "(ref.current) in a useEffect on a full-size <div ref={ref} />, and game.dispose() on unmount.";
+  });
+  return '\n🧩 THE PUZZLE PACK ALREADY PLAYS ON DISK (start / pause / game over with Play again, keyboard + swipe + tap):\n'
+    + lines.join('\n')
+    + '\nMount the game the user asked for once from src/App.tsx. Make it the user\'s game by editing it or its options; never write a second copy of it.';
+}
+
+export function generateGameRuntime(include?: string[], opts: { rules?: unknown; combat?: unknown; puzzleStarters?: readonly PuzzleStarterId[]; rhythmStarter?: boolean } = {}): GameRuntimeResult {
   const wanted = Array.isArray(include) && include.length
     ? new Set(include.map((s) => String(s || '').trim().toLowerCase()).filter(Boolean))
     : null;
@@ -3325,6 +3339,10 @@ export function generateGameRuntime(include?: string[], opts: { rules?: unknown;
   const rules = cleanGameRules(opts.rules);
   const combat = cleanCombatData(opts.combat);
   if ((rules.length || Object.keys(combat).length) && files['src/game/core/rules.ts']) files[GAME_RULES_FILE] = gameRulesFileText(rules, combat);
+  // 🧩 THE PUZZLE PACK (game-maker plan P3, E5 #4): a puzzle / snake / flappy / breakout request gets the ready games
+  // with the runtime (the runtime is the one layer every flat game gets).
+  const puzzleIds = (opts.puzzleStarters ?? []).filter((id) => Object.prototype.hasOwnProperty.call(PUZZLE_STARTERS, id));
+  if (puzzleIds.length) Object.assign(files, puzzleStarterFiles(puzzleIds));
   // 🥁 THE RHYTHM STARTER (game-maker plan P3, E5 #6): a rhythm request gets the ready four-lane rhythm game with the
   // runtime (the runtime is the one layer every flat game gets).
   const rhythm = opts.rhythmStarter === true;
@@ -3374,7 +3392,7 @@ export function generateGameRuntime(include?: string[], opts: { rules?: unknown;
       '- const run = new LaneRunner({ lanes: 3 }); in update: for (const ev of run.update(dt, runnerInput(input))) react to\n' +
       "  'crash' (game over), 'coin', 'jump', 'slide'. Draw the player at (run.x, run.y, run.distance) and each obstacle at\n" +
       '  (run.laneX(o.lane), 0, o.z). Every row leaves a reachable free lane; hits are swept, so no speed tunnels through.\n' +
-      '- A side-scroller (one line, jump and duck) is new LaneRunner({ lanes: 1 }) with z drawn across the screen.' +
+      '- A side-scroller (one line, jump and duck) is new LaneRunner({ lanes: 1 }) with z drawn across the screen.' + puzzleInstructions(puzzleIds) +
       (rhythm
         ? '\n🥁 THE RHYTHM GAME ALREADY PLAYS ON DISK: src/game/rhythm/RhythmGame.ts (on src/game/rhythm/canvasStage.ts) — four lanes, '
           + 'notes timed on the audio clock, perfect / good / miss, combo, accuracy and grade, three songs as step charts, and "Time the beat" '

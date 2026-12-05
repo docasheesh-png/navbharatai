@@ -732,12 +732,34 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "512ecf0defea0ea57ee1796d3c4c1714246aaa57e239abc4e77dcc2329bc8c3d",
     "819734a97f318dd3efb0530b1d21e05e24051827732c97c25997d78fd03259c1"
   ],
+  "src/game/puzzle/breakout.ts": [
+    "b7aaa4ed11fe6967859327f9aadae7d8fbde2cd032a191a572b868511342109b"
+  ],
+  "src/game/puzzle/flappy.ts": [
+    "04bf1b1b5ef6da2d8e16f84d6cc2bb997284ad20738510f045386d17434e9c71"
+  ],
+  "src/game/puzzle/g2048.ts": [
+    "19b64b93c011ff229b6862a270e4b01265768d8eb3522fa8caf09d66ae19f816"
+  ],
+  "src/game/puzzle/puzzleBase.ts": [
+    "23bc1e72860cc36981a1c92d0f98fc12850177d7b4fcee7d26a551335cba6f3d",
+    "f47c7e7b497c80a757fdb6cbc59b7ef755487f5aaac44538caf303d5f65a98ec"
+  ],
+  "src/game/puzzle/snake.ts": [
+    "efef7672b5130ea0086b47058399d68e2475bed58f24dae5084b72bbf1f82460"
+  ],
+  "src/game/puzzle/sudoku.ts": [
+    "fd8fca681201bf56d5eb0cb5a95a13d2efe6351a1d41c45165050206560f3ad4",
+    "85fa1e087ddc27c0dec97f2d87f20e02d8eac384dc4bb695747678e1c6bfbb48"
+  ],
+  "src/game/puzzle/tetris.ts": [
+    "83498a84016bacd76511a27ec007ad2bcbe638b755b9ef94bd0d45dd76182a45",
+    "9c2614198051acbb7fbeb049d1de252469875f3964364280675837cf8c151061"
+  ],
   "src/game/rhythm/RhythmGame.ts": [
-    "f0c1b01a41e43ed5899b77bd15c2e9c4a5d32df4393b851e098b61c4d63ba15a",
     "f7a95e3f2fa55b1417a998050e947c0656b6e33a2d5698db2fc44aa6ae4d49cf"
   ],
   "src/game/rhythm/canvasStage.ts": [
-    "f697fa9fb246d47af9883f079e570f223d23047d485846e7931f885c5d4ba247",
     "6f5056fae6b47ee17fd3196ed5a5548c301f9b77e3fd58af48c3452d5c727191"
   ],
   "src/game/royale/onlineClient.ts": [

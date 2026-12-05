@@ -183,6 +183,7 @@ export async function runDefectRepair<R>(
   const abort = passAbort(input.buildSignal);
   let finished = false;
   let timedOut = false;
+  const clockPoll: unknown[] = [];
   try {
     const run = io.repair(defectRepairPrompt(input.userPrompt, input.targets), { signal: abort.signal, stop: () => abort.abort('repair-budget') });
     let handle: unknown;
@@ -191,7 +192,6 @@ export async function runDefectRepair<R>(
     try { base = spent ? spent() : 0; } catch { base = 0; }
     // The pass is also judged on the build's own clock (read every second), so the timer is only the backstop: the pass
     // must end at the earlier of the two.
-    const clockPoll: unknown[] = [];
     const buildClock = new Promise<'timeout'>((res) => {
       if (!spent) return;
       const tick = (): void => {
@@ -214,8 +214,8 @@ export async function runDefectRepair<R>(
     } else {
       finished = outcome === 'ok' && !abort.signal.aborted;
     }
-    for (const h of clockPoll) clearInterval(h as ReturnType<typeof setInterval>);
   } finally {
+    for (const h of clockPoll) clearInterval(h as ReturnType<typeof setInterval>);
     abort.dispose();
     abort.abort('repair-budget');
   }

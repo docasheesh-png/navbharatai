@@ -95,7 +95,7 @@ export function parseIntentReading(raw: string | null | undefined): GameIntentRe
   const dim = typeof o.dimension === 'string' ? o.dimension.trim().toLowerCase() : 'unspecified';
   const dimension: GameIntentReading['dimension'] = dim === '2d' || dim === '3d' ? dim : 'unspecified';
   const features = Array.isArray(o.features)
-    ? o.features.filter((x): x is string => typeof x === 'string').map((x) => x.trim().slice(0, 80)).filter(Boolean).slice(0, 8)
+    ? o.features.filter((x): x is string => typeof x === 'string').map((x) => x.replace(/[\r\n\[\]{}`]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80)).filter(Boolean).slice(0, 8)
     : [];
   return { isGame: o.isGame, family: o.isGame ? family : null, dimension, features: o.isGame ? features : [] };
 }

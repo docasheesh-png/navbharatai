@@ -177,3 +177,11 @@ describe('wiring (source guards)', () => {
     expect(route).toContain("backupId: 'd-' + gamePlaceholderRepairPorts().backupId");
   });
 });
+
+describe('the report code is an engine fact, like the placeholder repair line', () => {
+  it('GAME_DEFECT_REPAIR is listed beside GAME_PLACEHOLDER_REPAIR in the engine-fact lists', () => {
+    for (const f of ['src/server/AgentV3/BuildDiagnostics.ts', 'src/server/AgentV3/buildFindingSuggestions.ts']) {
+      expect(readFileSync(f, 'utf8')).toContain("'GAME_PLACEHOLDER_REPAIR', 'GAME_DEFECT_REPAIR'");
+    }
+  });
+});

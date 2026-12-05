@@ -267,7 +267,8 @@ describe('it is wired into the build', () => {
 
   it('the audit runs against the real measured facts, not defaults', () => {
     expect(routes).toContain('auditSummaryClaims(result.summary');
-    expect(routes).toContain('consoleCaptured: runtimeCaptureAvailable');
+    // Q-3760: the console facts come from the ledger EVERY console reader writes to, not one loop's flag.
+    expect(routes).toContain('consoleCaptured: consoleReads.facts().consoleCaptured,');
     expect(routes).toContain("screenshotTaken: buildDiag.toolWasUsed('screenshot')");
   });
 

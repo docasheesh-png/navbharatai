@@ -237,8 +237,6 @@ export async function runApprovedQubaxChat(options: QubaxChatOptions, env: Env =
       const choice = value.choices[0]; const msg = body.stream === true ? choice?.delta : choice?.message;
       if (choice && choice.index !== undefined && choice.index !== 0) throw new QubaxError('QUBAX_INVALID_RESPONSE');
       if (msg?.tool_calls || msg?.function_call || msg?.refusal || ['content_filter', 'safety', 'sensitive'].includes(choice?.finish_reason)) throw new QubaxError('QUBAX_POLICY_BLOCKED');
-      // max_tokens reached is named apart from a dropped stream (FreeChain/lengthLimit.ts).
-      if (choice?.finish_reason === 'length') throw new QubaxError('QUBAX_LENGTH_LIMIT');
       if (choice?.finish_reason && choice.finish_reason !== 'stop') throw new QubaxError('QUBAX_INCOMPLETE_STREAM');
       const text = msg?.content;
       if (text !== undefined && text !== null && typeof text !== 'string') throw new QubaxError('QUBAX_INVALID_RESPONSE');

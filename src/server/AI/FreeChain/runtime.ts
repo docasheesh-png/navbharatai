@@ -19,7 +19,6 @@ import { persistFreeChainSample } from './eventSample';
 export { shouldPersistFreeChainEvent } from './eventSample';
 import { sanitizeText } from '../../../lib/observability/sanitize';
 import { isEntryAdmission } from './entryAdmission';
-import { LENGTH_LIMIT_CODES, LENGTH_LIMIT_NOTICE, runtimePickedSupplierMaxTokens } from './lengthLimit';
 import { admissionPayloadBytes, freeChainAdmissionQueue } from './admissionQueue';
 import { randomUUID } from 'node:crypto';
 import { freeChainConfig, isPaidRung, type FreeChainConfig, type ProviderId, type RungConfig } from './config';
@@ -48,10 +47,7 @@ import type { RoutedCall } from '../UniversalAIRouter';
 import type { AIProviderResponse } from '../Router/ProviderTypes';
 import { FreeChainConfigurationError, readFreeChainBudgetAction, type FreeChainBudgetAction, type FreeChainBudgetResponse, FREE_CHAIN_METRICS_SCAN_LIMIT, FREE_CHAIN_PROVIDER_IDS, type FreeChainAdminMetrics, type FreeChainAdminView, type FreeChainControlAction } from '../../../lib/freeChatChainView';
 export interface FreeChainInput { message: string; history: unknown[]; systemPrompt?: string; signal?: AbortSignal; onChunk?: (text: string, source?: 'notice') => void; context: FreeChainContext }
-/** `truncated`: the answer stopped at its length limit, not because a provider went quiet (lengthLimit.ts). */
-export type FreeChainResult = RoutedCall & { reason?: 'aborted' | 'no-provider' | 'all-failed' | 'stalled'; truncated?: boolean; freeChain?: FreeChainTelemetry };
-/** A provider that went quiet mid-answer. Asking again can help, unlike a length-limit stop. */
-const INTERRUPTED_NOTICE = 'The response was interrupted. Please try again.';
+export type FreeChainResult = RoutedCall & { reason?: 'aborted' | 'no-provider' | 'all-failed' | 'stalled'; freeChain?: FreeChainTelemetry };
 /** Compatibility export: exhausted fallbacks are neutral, not evidence of traffic overload. */
 export function busyMessage(message?: string, history?: unknown, replyLanguage?: unknown): string {
   return chatAvailabilityMessage('temporary', { message, history, replyLanguage });
@@ -267,7 +263,7 @@ export function buildFreeChainRouter(db: Firestore, cfg: FreeChainConfig = freeC
         try {
           const result = await runApprovedMitrifyChain({ db, uid: input.context.uid, requestId: `${requestId}:mitrify`,
             privateTurn: input.context.privateTurn, healthTurn: input.context.healthTurn, signal, maxHttpAttempts: SINGLE_USE_SUPPLIER_HTTP_ATTEMPTS, defaultOn: true,
-            body: { messages: [{ role: 'system', content: prepared.systemPrompt }, { role: 'user', content: prepared.prompt }], max_tokens: runtimePickedSupplierMaxTokens(cfg), stream: true },
+            body: { messages: [{ role: 'system', content: prepared.systemPrompt }, { role: 'user', content: prepared.prompt }], max_tokens: cfg.features.replyMaxTokens, stream: true },
             beforeHttpDispatch: () => { signal.throwIfAborted(); if (fixedChat) attempt.entered = true; },
             onChunk: value => {
               if (signal.aborted) return;
@@ -304,7 +300,7 @@ export function buildFreeChainRouter(db: Firestore, cfg: FreeChainConfig = freeC
           attempt.reason = error instanceof MitrifyError ? error.code.toLowerCase() : 'mitrify-admission-unavailable';
           // Caller cancellation and committed output never open a fallback (no mixed replies).
           if (input.signal?.aborted) return done({ ...empty('aborted'), content: '' });
-          if (content) { const truncated = error instanceof MitrifyError && LENGTH_LIMIT_CODES.has(error.code); trace.rung = 'mitrify'; return done({ content: input.onChunk ? content : `${content}\n\n${truncated ? LENGTH_LIMIT_NOTICE : INTERRUPTED_NOTICE}`, provider: 'MITRIFY', model: attempt.model, ok: true, reason: 'stalled', ...(truncated ? { truncated } : {}), latencyMs: 0 }); }
+          if (content) { trace.rung = 'mitrify'; return done({ content: input.onChunk ? content : `${content}\n\nThe response was interrupted. Please try again.`, provider: 'MITRIFY', model: attempt.model, ok: true, reason: 'stalled', latencyMs: 0 }); }
           // Owner t357u: nothing was shown, so the next provider answers. A dispatched call keeps its
           // conservative hold (never released), so this fallthrough cannot understate spend.
           continue;
@@ -328,7 +324,7 @@ export function buildFreeChainRouter(db: Firestore, cfg: FreeChainConfig = freeC
         try {
           const result = await runApprovedQubaxChat({ db, uid: input.context.uid, requestId: `${requestId}:qubax`,
             privateTurn: input.context.privateTurn, healthTurn: input.context.healthTurn, signal,
-            body: { messages: [{ role: 'system', content: prepared.systemPrompt }, { role: 'user', content: prepared.prompt }], max_tokens: runtimePickedSupplierMaxTokens(cfg), stream: true },
+            body: { messages: [{ role: 'system', content: prepared.systemPrompt }, { role: 'user', content: prepared.prompt }], max_tokens: cfg.features.replyMaxTokens, stream: true },
             beforeHttpDispatch: () => { signal.throwIfAborted(); attempt.entered = true; },
             onChunk: value => {
               if (signal.aborted) return;
@@ -360,7 +356,7 @@ export function buildFreeChainRouter(db: Firestore, cfg: FreeChainConfig = freeC
           attempt.reason = error instanceof QubaxError ? error.code.toLowerCase() : 'qubax-admission-unavailable';
           // Unknown liability, caller cancellation, or committed output never opens a direct fallback.
           if (input.signal?.aborted) return done({ ...empty('aborted'), content: '' });
-          if (content) { const truncated = error instanceof QubaxError && LENGTH_LIMIT_CODES.has(error.code); trace.rung = 'qubax'; return done({ content: input.onChunk ? content : `${content}\n\n${truncated ? LENGTH_LIMIT_NOTICE : INTERRUPTED_NOTICE}`, provider: 'QUBAX', model: attempt.model, ok: true, reason: 'stalled', ...(truncated ? { truncated } : {}), latencyMs: 0 }); }
+          if (content) { trace.rung = 'qubax'; return done({ content: input.onChunk ? content : `${content}\n\nThe response was interrupted. Please try again.`, provider: 'QUBAX', model: attempt.model, ok: true, reason: 'stalled', latencyMs: 0 }); }
           // Nothing was shown. A timeout, a bad reply, or a missing model must not end the turn.
           continue;
         } finally { clearTimeout(timer); controller.abort(); }
@@ -522,9 +518,8 @@ export function buildFreeChainRouter(db: Firestore, cfg: FreeChainConfig = freeC
         // charges above, never cache it or mix another provider into already committed text.
         if (response.finishReason === 'length') {
           attempt.reason = 'truncated';
-          // Asking again under the same cap stops at the same place: say what happened (lengthLimit.ts).
-          if (!input.onChunk) content += `\n\n${LENGTH_LIMIT_NOTICE}`;
-          return done({ ...response, content, ok: true, reason: 'stalled', truncated: true });
+          if (!input.onChunk) content += '\n\nThe response was interrupted. Please try again.';
+          return done({ ...response, content, ok: true, reason: 'stalled' });
         }
         attempt.reason = 'served';
         if (cacheKey && id !== 'openrouter') await new FreeChainCache(db).put(cacheKey, { content, provider: response.provider, model: response.model }, cfg.cacheTtlS).catch(() => {});
@@ -557,7 +552,7 @@ export function buildFreeChainRouter(db: Firestore, cfg: FreeChainConfig = freeC
         // Cancellation is final, not an outage notice, breaker failure or a fallback.
         if (input.signal?.aborted) return done({ ...empty('aborted'), content: '' });
         // Never release an uncertain paid hold, and never mix replies after text commitment.
-        if (partial || content) { trace.rung = id; if (!input.onChunk) content += `\n\n${INTERRUPTED_NOTICE}`; return done({ content, provider: names[id], model: response?.model ?? rung.model, latencyMs: 0, ok: true, reason: 'stalled' }); }
+        if (partial || content) { trace.rung = id; if (!input.onChunk) content += '\n\nThe response was interrupted. Please try again.'; return done({ content, provider: names[id], model: response?.model ?? rung.model, latencyMs: 0, ok: true, reason: 'stalled' }); }
         if (cfg.fixedOrder && reservation?.mayDispatch && attempt.entered && failedCharge === null) break;
         if (safe?.code === 'SAFETY_REFUSAL' || safe?.code === 'INVALID_REQUEST' || safe?.code === 'POLICY_BLOCKED' || safe?.code === 'ABORTED' || input.signal?.aborted) break;
       } finally {

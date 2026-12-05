@@ -481,7 +481,7 @@ export function defectMeasure(r: GamePlaytestResult): DefectMeasure {
  * a phone's touch does nothing, start shows no game, camera wrong, vehicle stalled, Play again broken) and the genre bot's
  * checks that did NOT hold — the same backup → one file-tools pass → replay → keep only if strictly better rule as the
  * placeholder repair (gameDefectRepair.ts). Returns the REPLAY's result when kept, null otherwise. One
- * GAME_DEFECT_REPAIR line per attempt. Never throws. ON by default; off with AGENTV3_GAME_DEFECT_REPAIR=off.
+ * GAME_DEFECT_REPAIR line per attempt. Never throws. OFF unless AGENTV3_GAME_DEFECT_REPAIR=on.
  */
 export async function runGameDefectRepairPhase(r: GamePlaceholderRepairPorts): Promise<GamePlaytestResult | null> {
   try {

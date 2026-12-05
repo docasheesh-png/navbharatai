@@ -14,7 +14,7 @@
  *
  * THE RULE is the placeholder repair's, step for step (backup → one file-tools pass inside a time and token cap → replay
  * → keep only if strictly better → otherwise every byte put back and verified). Kill switch:
- * AGENTV3_GAME_DEFECT_REPAIR=off — DEFAULT ON (owner decision 2026-12-05). PURE except the env read.
+ * AGENTV3_GAME_DEFECT_REPAIR — DEFAULT OFF until reviewed (the plan: "default off until reviewed"). PURE except the env read.
  */
 import type { GameDefect, GameDefectCode, GenreBotRun } from './gamePlaytest';
 import { judgeGenreBot, type GenreBot } from './genrePlaytestBot';
@@ -43,9 +43,9 @@ const DEFECT_FIX: Partial<Record<GameDefectCode, string>> = {
 /** One thing to fix, as the pass is told it. */
 export interface DefectTarget { kind: string; evidence: string; fix: string }
 
-/** ON by default (owner decision 2026-12-05: turn every game-maker switch on); `AGENTV3_GAME_DEFECT_REPAIR=off` is the kill switch. */
+/** OFF unless AGENTV3_GAME_DEFECT_REPAIR=on (default off until reviewed). */
 export function defectRepairEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  return String(env.AGENTV3_GAME_DEFECT_REPAIR ?? '').trim().toLowerCase() !== 'off';
+  return String(env.AGENTV3_GAME_DEFECT_REPAIR ?? '').trim().toLowerCase() === 'on';
 }
 
 /** The genre bot's checks that did NOT hold ("not-verified" is never a failure). PURE. */
@@ -170,7 +170,7 @@ export async function runDefectRepair<R>(
   const kinds = [...new Set(input.targets.map((t) => t.kind))];
   const base = { kinds, before: input.targets.length, after: null as number | null, touched: [] as string[], timedOut: false, tokenCapped: false, repairMs: input.repairMs };
   const skipped = (reason: string): DefectRepairOutcome<R> => ({ ...base, attempted: false, kept: false, state: 'skipped', reason });
-  if (input.enabled === false) return skipped('switched off (AGENTV3_GAME_DEFECT_REPAIR=off)');
+  if (input.enabled === false) return skipped('switched off (AGENTV3_GAME_DEFECT_REPAIR is not on)');
   if (!input.targets.length) return skipped('no measured defect on the repair allow-list');
   if (input.repairMs <= 0) return skipped('not enough build time left for a repair, its replay and a way back');
   if (input.buildSignal.aborted) return skipped('the build was stopped');

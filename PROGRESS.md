@@ -7238,7 +7238,7 @@ The admin picked a car from the game library. It showed in the preview, but once
 - **Fix:** a verge for every road, plaza and junction pad. It is a per-point length that fades to 0 at bridges, circuits and runways, and ends, together with its shoulder, before water. A switch-shaped verge failed the cliff tests with a 4 m wall at a river's edge; that is why it fades instead.
 - **Result:** phone tier, hill / grid / organic towns: 1,142 / 2,244 / 1,553 points → 220 / 96 / 95. Worst 3.74 → 0.82 m.
 - **Lock:** `tests/theLandNeverRisesThroughTheRoad.test.ts`, with three towns at every tier. With the fix reverted, all three fail.
-- **Open:** the residue is Q-3769: road legs too close at different heights, grade breaks in the profile, and land height taken from the wrong part of a bend.
+- **Open:** the residue is Q-3773 (first written as Q-3769, an ID another session took on `main` first): road legs too close at different heights, grade breaks in the profile, and land height taken from the wrong part of a bend.
 
 ### 2026-12-05 — Q-3730: a write that began before account deletion cannot land after it
 - One marker, `accountErasureStartedAt` on `session_revocations/{uid}`, written by DELETE /api/profile before any eraser

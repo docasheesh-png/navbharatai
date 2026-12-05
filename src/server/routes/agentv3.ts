@@ -19775,7 +19775,7 @@ async function noteBuildOutcome(
                 if (seedPreview) { lastPreviewUrl = applyPreviewDomain(seedPreview.url); events.emit({ type: 'preview', url: lastPreviewUrl, ts: Date.now() }); buildPrompt = `${SEED_PREVIEW_HANDOFF}\n\n${buildPrompt}`; }
                 // A race whose course the request does not describe runs on the kit's endless 12-piece track
                 // (endlessRaceCourse.ts, owner 2026-11-18): said in the handoff, and the builder's code is checked for it.
-                const endlessRace = gameKitSeeded.includes('generate_game_3d') && wantsEndlessRaceCourse(gameTurnRequest(prompt, milestoneRequest));
+                const endlessRace = gameKitSeeded.includes('generate_game_3d') && wantsEndlessRaceCourse(kitRequest);
                 if (endlessRace) {
                   dispatcher.requireEndlessRaceCourse();
                   buildDiag.record({ phase: 'build', severity: 'info', code: 'RACE_COURSE_ENDLESS', autoResolved: true,

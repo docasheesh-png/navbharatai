@@ -19710,6 +19710,7 @@ async function noteBuildOutcome(
               // ▶️ The starters the seed asks its recipes for, and the shell's module list (gameStarterMount.ts).
               const kitStarterInputs: Array<Record<string, unknown> | undefined> = [];
               let kitShellInclude: string[] | undefined;
+              let starterMounted: StarterMountId | null = null;
               try {
                 for (const recipe of kitPlan) {
                   if (abort.signal.aborted) break;
@@ -19729,6 +19730,15 @@ async function noteBuildOutcome(
                 // unless at least as many files landed as recipes that said they succeeded.
                 const recipeFiles = [...writtenFiles].filter(([p, c]) => writtenBeforeKit.get(p) !== c).length;
                 downgradeEmptyKitSeedSuccesses(kitResults, recipeFiles);
+                // ▶️ THE READY STARTER PLAYS FROM THE FIRST PREVIEW (owner priority 3a): the ONE wave-1 starter the seed laid down is
+                // mounted in src/App.tsx while that file is still our untouched starter — inside the seed, so the write is the
+                // platform's (preseededGolden / kitSeededFiles), never billed or counted as the builder's. Kill switch
+                // AGENTV3_GAME_STARTER_AUTOMOUNT=off.
+                try {
+                  if (kitResults.some((r) => r.ok) && !abort.signal.aborted) {
+                    starterMounted = await dispatcher.mountSeededStarter(starterMountsFromRecipeInputs(kitStarterInputs), kitShellInclude, kitPlan.includes('generate_game_shell'));
+                  }
+                } catch { starterMounted = null; }
                 // 🎧🧊 The 3D assets and the recorded sounds are prepared SIDE BY SIDE (seedMedia.ts, Q-3471 — failedbr #2523 ran
                 // them one after the other: 21.4 s + 13.8 s). Both still wait for the recipes: the assets need the 3D layer and
                 // starter player file, the sounds the kit's audio module. Each part keeps its floor: a failed asset step leaves
@@ -19776,14 +19786,6 @@ async function noteBuildOutcome(
                 buildDiag.record({ phase: 'build', severity: 'info', code: 'GAME_KIT_SEEDED', autoResolved: true, message: gameKitSeededMessage(kitResults, kitFiles, Date.now() - kitStartedAt),
                   detail: `recipes ${(kitRecipesMs / 1000).toFixed(1)} s (${seedRecipeTimes(kitResults)})` + kitMediaDetail });
                 if (localGameAssetHandoff) buildPrompt = `${localGameAssetHandoff}\n\n${buildPrompt}`;
-                // ▶️ THE READY STARTER PLAYS FROM THE FIRST PREVIEW (owner priority 3a): the ONE wave-1 starter the seed laid down is
-                // mounted in src/App.tsx while that file is still our untouched starter. Kill switch AGENTV3_GAME_STARTER_AUTOMOUNT=off.
-                let starterMounted: StarterMountId | null = null;
-                try {
-                  if (kitResults.some((r) => r.ok) && !abort.signal.aborted) {
-                    starterMounted = await dispatcher.mountSeededStarter(starterMountsFromRecipeInputs(kitStarterInputs), kitShellInclude, kitPlan.includes('generate_game_shell'));
-                  }
-                } catch { starterMounted = null; }
                 if (starterMounted) {
                   buildDiag.record({ phase: 'build', severity: 'info', code: 'GAME_STARTER_MOUNTED', autoResolved: true,
                     message: `The ready ${STARTER_MOUNTS[starterMounted].label} starter is mounted in src/App.tsx, so the game plays from the first preview.` });

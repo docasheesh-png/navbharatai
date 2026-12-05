@@ -4,6 +4,8 @@
  * untouched starter, and only when the starter file is really on disk. Kill switch AGENTV3_GAME_STARTER_AUTOMOUNT=off.
  */
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   STARTER_MOUNTS, appIsUntouchedStarter, gameStarterAutoMountEnabled, starterMountedAppSource, starterMountedHandoff,
   starterMountsFromRecipeInputs, starterToMount, type StarterMountId,
@@ -96,5 +98,17 @@ describe('the mounted App source', () => {
   it('the builder is told the game already plays and not to mount it twice', () => {
     expect(starterMountedHandoff('platformer')).toMatch(/ALREADY PLAYS/);
     expect(starterMountedHandoff('platformer')).toMatch(/Do not mount it a second time/);
+  });
+});
+
+describe('the route mounts the starter inside the kit seed, before the seed snapshot', () => {
+  it('the mount call sits between the recipes and the preseededGolden / kitSeededFiles snapshot', () => {
+    const route = readFileSync(join(__dirname, '../src/server/routes/agentv3.ts'), 'utf8');
+    const recipes = route.indexOf('downgradeEmptyKitSeedSuccesses(kitResults, recipeFiles);');
+    const mount = route.indexOf('starterMounted = await dispatcher.mountSeededStarter(');
+    const snapshot = route.indexOf('for (const [kp, kc] of writtenFiles) {', recipes);
+    expect(recipes).toBeGreaterThan(0);
+    expect(mount).toBeGreaterThan(recipes);
+    expect(snapshot).toBeGreaterThan(mount);
   });
 });

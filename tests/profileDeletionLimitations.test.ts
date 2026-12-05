@@ -6,6 +6,11 @@ const state = vi.hoisted(() => ({
   eraseOriginals: vi.fn(),
   deleteDerived: vi.fn(),
 }));
+// Q-3730: the route writes the account-erasure marker first; these tests are about what is erased after it.
+vi.mock('../src/server/lib/accountErasure', async (original) => ({
+  ...(await original<typeof import('../src/server/lib/accountErasure')>()),
+  accountErasureMarker: () => ({ mark: async () => {}, clear: async () => {} }),
+}));
 vi.mock('../src/server/lib/proAttachmentStore', () => ({ proAttachmentStore: { erase: state.eraseOriginals } }));
 vi.mock('../src/server/lib/authMiddleware', async (original) => ({
   ...await original<typeof import('../src/server/lib/authMiddleware')>(),

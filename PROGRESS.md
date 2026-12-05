@@ -7231,3 +7231,12 @@ The admin picked a car from the game library. It showed in the preview, but once
 ### 2026-12-04 — Q-3756 closed: #4652 merged
 - The game-highway verge (`ROAD_VERGE`, `tests/theLandNeverRisesThroughTheRoad.test.ts`) is on `main`. Watch the next phone build for any
   land sliver over a highway near the player. Its sibling in the map's own road network stays open as Q-3768.
+
+### 2026-12-05 — Q-3730: a write that began before account deletion cannot land after it
+- One marker, `accountErasureStartedAt` on `session_revocations/{uid}`, written by DELETE /api/profile before any eraser
+  (`src/server/lib/accountErasure.ts`). New requests from that account are refused centrally (`readSessionCutoff`);
+  in-flight signing-key saves and native build creates re-read it inside their transaction and answer 410.
+- Signing-key events (save, export, delete, sign) now commit in the same transaction as the key row they describe.
+- Lock: `tests/aWriteCannotOutliveItsAccount.test.ts` (race, routes, order, census), proven by reversion.
+- Open limit: other user-scoped stores rely on the central refusal only (a request already past its identity check when
+  deletion starts). Extending the in-transaction check to them is the next step for this class.

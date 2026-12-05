@@ -7231,6 +7231,14 @@ The admin picked a car from the game library. It showed in the preview, but once
 ### 2026-12-04 — Q-3756 closed: #4652 merged
 - The game-highway verge (`ROAD_VERGE`, `tests/theLandNeverRisesThroughTheRoad.test.ts`) is on `main`. Watch the next phone build for any
   land sliver over a highway near the player. Its sibling in the map's own road network stays open as Q-3768.
+## 2026-12-04 — Q-3768: the map's own roads keep a flat verge (local until #4658 merges)
+
+- **Problem:** land drawn over the asphalt of every planned town (failedbr #2558–#2561 class, found fixing Q-3756). On the phone tier: 1,142 of 5,212 asphalt points in a hill town (worst 1.90 m) and 3.74 m at a grid town's junction.
+- **Root cause:** the terrain is drawn on a grid, and the carve sloped from the kerb, so triangles with one corner on the slope were drawn over the road. This is the same class as Q-3756, here in the sibling carve (`roads.ts`).
+- **Fix:** a verge for every road, plaza and junction pad. It is a per-point length that fades to 0 at bridges, circuits and runways, and ends, together with its shoulder, before water. A switch-shaped verge failed the cliff tests with a 4 m wall at a river's edge; that is why it fades instead.
+- **Result:** phone tier, hill / grid / organic towns: 1,142 / 2,244 / 1,553 points → 220 / 96 / 95. Worst 3.74 → 0.82 m.
+- **Lock:** `tests/theLandNeverRisesThroughTheRoad.test.ts`, with three towns at every tier. With the fix reverted, all three fail.
+- **Open:** the residue is Q-3769: road legs too close at different heights, grade breaks in the profile, and land height taken from the wrong part of a bend.
 
 ## 2026-12-05 — queue housekeeping: seven rows whose fixes merged on 2026-11-26 are closed
 

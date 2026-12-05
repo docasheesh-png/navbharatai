@@ -4,9 +4,10 @@
 // The cause, measured: the ground was flat only out to the asphalt's edge and began to slope at once, but the terrain is DRAWN on
 // a grid. A phone's near chunk has an 8 m cell (11.3 m across its diagonal), so a triangle touching the road's edge had a corner
 // out on the slope and drew itself, straight, over the asphalt. The fix: config ROAD_VERGE — the land stays flat one full near
-// cell diagonal past the asphalt, for the game's highways (world.addRoad). The map's own planned road network (roads.ts carve)
-// has the same shape and is Q-3768: a verge there also fills the river under a bridge and the water beside older roads, so it
-// needs a water-aware verge first.
+// cell diagonal past the asphalt, for the game's highways (world.addRoad). The map's own road network (roads.ts carve) had the
+// same shape (Q-3768: 1,142 of 5,212 asphalt points of a phone's hill town, worst 1.90 m; 3.74 m at a grid town's junction); every
+// road, plaza and junction pad there now keeps a verge too, a LENGTH that fades along the road before a bridge and ends, with its
+// shoulder, before water (a switch was a 4 m wall at a river's edge).
 //
 // These tests draw the REAL chunk geometry (buildChunkGeometry, the mesh the game draws) at every tier's near resolution and
 // measure, at points on the asphalt, how far the drawn land stands above the asphalt's own height.
@@ -75,4 +76,30 @@ describe('🛣️ the drawn land never stands above a game highway', () => {
     const coarsest = Math.max(...Object.values(A.QUALITY as Record<string, { chunkSize: number; nearRes: number }>).map((t) => t.chunkSize / t.nearRes));
     expect(A.ROAD_VERGE).toBeGreaterThanOrEqual(coarsest * Math.SQRT2);
   });
+});
+
+/**
+ * The map's own roads (Q-3768). What is left is not the verge's: two legs of a hill road closer than one drawn cell at different heights,
+ * and the road profile's own grade breaks (a V-shaped sag, a grade ending flat at a pad), which a straight cell chords over. Those are
+ * the open part of Q-3768; this locks the verge (with it reverted this test fails: land over 11 to 16 per cent of the asphalt on the phone grid).
+ */
+describe('🛣️ the drawn land stands over almost none of the map\'s own roads', () => {
+  for (const [seed, style] of [[5, 'hill'], [3, 'grid'], [8, 'organic']] as const) {
+    it(`🔴 the ${style} town (seed ${seed}): at every tier, land over under 6% of the asphalt, never a metre`, () => {
+      const w = A.createAthreeWorld({ seed, ...mapOptionsFor({ archetype: 'hills', sizeKm: 2.2 }), roadStyle: style });
+      const pts: Array<[number, number, number]> = [];
+      for (let x = -1100; x <= 1100; x += 4) for (let z = -1100; z <= 1100; z += 4) {
+        const hit = w.roadAt(x, z);
+        if (hit && !hit.bridge) pts.push([x, z, w.heightAt(x, z)]);
+      }
+      expect(pts.length).toBeGreaterThan(2500);
+      for (const res of RES) {
+        const drawn = drawnAt(w, res, new Map());
+        let n = 0, under = 0, worst = 0;
+        for (const [x, z, road] of pts) { const g = drawn(x, z); if (g === null) continue; n++; const d = g - road; if (d > SAG) under++; worst = Math.max(worst, d); }
+        expect(under / n, `res ${res}: ${under} of ${n} asphalt points have land drawn over them`).toBeLessThan(0.06);
+        expect(worst, `res ${res}: worst ${worst.toFixed(2)} m`).toBeLessThan(1);
+      }
+    }, 300_000);
+  }
 });

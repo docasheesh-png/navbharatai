@@ -24920,6 +24920,8 @@ async function noteBuildOutcome(
       const gamePlayedRef: { cur: GamePlayed | null } = { cur: null };
       // The first play's ports and result, kept for the one bounded placeholder repair's replay (Q-3374/Q-3365).
       const gamePlayKeep: { ports?: GamePlaytestPorts; play?: GamePlaytestResult } = {};
+      // P4: the placeholder repair and the measured-defect repair share ONE free-tier allowance check per build.
+      const gameRepairAllowance: { p?: Promise<{ ok: true } | { ok: false; reason: string }> } = {};
       // ONE place a play's answer reaches the release gate — the first play and a kept repair's replay alike (Q-3365).
       const applyGamePlayed = (played: GamePlaytestResult): void => {
         gameProof = played.proof;
@@ -25111,8 +25113,6 @@ async function noteBuildOutcome(
       // kept only if strictly better, else every byte is put back and verified. The platform pays it, kept or undone
       // (barrenPhases.add(PHASE_GAME_REPAIR)). A kept replay reaches the gate through applyGamePlayed, so GAME_PROOF and the
       // unverified-feature list describe the game that ships (Q-3365). Gate: a game still unplayable or missing features is RED.
-      // P4: the placeholder repair and the measured-defect repair share ONE free-tier allowance check per build.
-      let sharedRepairAllowance: Promise<{ ok: true } | { ok: false; reason: string }> | null = null;
       const gamePlaceholderRepairPorts = (): GamePlaceholderRepairPorts => ({
         first: gamePlayKeep.ports && gamePlayKeep.play ? { ports: gamePlayKeep.ports, result: gamePlayKeep.play } : null,
         canRun: result?.ok === true && !!lastPreviewUrl && !!actuator.runCommand && !abort.signal.aborted && !platformDoneRef.cur && !awaitsShellNow(),
@@ -25121,7 +25121,7 @@ async function noteBuildOutcome(
         buildSignal: abort.signal,
         filesNow: () => ({ ...(projectFilesAtTurnStart ?? {}), ...Object.fromEntries(writtenFiles) }),
         captured: writtenFiles,
-        allowed: () => (sharedRepairAllowance ??= (async () => {
+        allowed: () => (gameRepairAllowance.p ??= (async () => {
           // The free tier's platform-paid automatic repairs share ONE daily allowance (explorerRepairBudget.ts).
           const freeListed = isAgentV3FreeUser(userId, email);
           const weakAllowed = String(powerLevelReqEffective) === 'weak' && !freeListed ? await explorerRepairBudget.allowed().catch(() => null) : true;
@@ -25151,13 +25151,6 @@ async function noteBuildOutcome(
       });
       const repairedPlay = await runGamePlaceholderRepairPhase(gamePlaceholderRepairPorts());
       if (repairedPlay) applyGamePlayed(repairedPlay);
-      if (repairedPlay) gamePlayKeep.play = repairedPlay; // the kept replay is what ships: the defect repair below reads it
-      // 🎮🔧 GAME-MAKER PLAN P4 (E6): ONE bounded in-build repair for measured defects on a short allow-list and genre-bot
-      // failures that did NOT hold — the placeholder repair's own byte-exact backup, file-tools-only pass, replay and
-      // keep-only-if-strictly-better rule (gameDefectRepair.ts). OFF unless AGENTV3_GAME_DEFECT_REPAIR=on (default off until
-      // reviewed). Its own backup id, so it never shares a backup directory with the placeholder repair.
-      const defectRepairedPlay = await runGameDefectRepairPhase({ ...gamePlaceholderRepairPorts(), backupId: 'd-' + gamePlaceholderRepairPorts().backupId, headroomLeft: roomLeftMs });
-      if (defectRepairedPlay) applyGamePlayed(defectRepairedPlay);
       const gamePlayed = gamePlayedRef.cur;
       if (gamePlayed && (gamePlayed.defects.length > 0 || gamePlayed.scopeMissing.length > 0) && !abort.signal.aborted) {
         if (!gameAutoRepairEnabled()) {
@@ -25172,6 +25165,22 @@ async function noteBuildOutcome(
             }
           } catch { /* the gate is best-effort and never touches the build */ }
         }
+      }
+      if (repairedPlay) gamePlayKeep.play = repairedPlay; // the kept replay is what ships: the defect repair after the completion gate reads it
+      // 🎮🔧 GAME-MAKER PLAN P4 (E6): ONE bounded in-build repair for measured defects on a short allow-list and genre-bot
+      // failures that did NOT hold — the placeholder repair's own byte-exact backup, file-tools-only pass, replay and
+      // keep-only-if-strictly-better rule (gameDefectRepair.ts). OFF unless AGENTV3_GAME_DEFECT_REPAIR=on (default off until
+      // reviewed). Its own backup id, so it never shares a backup directory with the placeholder repair.
+      const defectRepairedPlay = await runGameDefectRepairPhase({ ...gamePlaceholderRepairPorts(), backupId: 'd-' + gamePlaceholderRepairPorts().backupId, headroomLeft: roomLeftMs });
+      if (defectRepairedPlay) applyGamePlayed(defectRepairedPlay);
+      // A kept replay is what ships: the completion gate set above from the earlier play is re-judged on it (never from a
+      // replay that was not played).
+      if (defectRepairedPlay?.played?.played === true && gameCompleteGateEnabled()) {
+        try {
+          const why = gameIncompleteReason(defectRepairedPlay.played.defects, defectRepairedPlay.played.scopeMissing, { played: true });
+          if (why) gateEvidence.gameIncomplete = why;
+          else delete gateEvidence.gameIncomplete;
+        } catch { /* the gate is best-effort and never touches the build */ }
       }
       // 🔴 THE CARD IS EMITTED WHERE ITS EVIDENCE IS FINAL, NOT HERE (buildProofCard.ts). At this point
       // in the route the app's own test suite has not run, the render proof has not been reconciled and

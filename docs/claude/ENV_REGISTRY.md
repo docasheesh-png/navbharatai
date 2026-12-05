@@ -5376,6 +5376,19 @@ The online Royale match service (`src/server/lib/royaleOnline/`, admin "sab karo
 
 The placeholder look (`src/server/AgentV3/gamePlaceholderProbe.ts`). During the game playtest it checks whether the page shows placeholder art (a plain stand-in shape where a real model should be) and reports it, so a placeholder is not called finished. Only `off` (any case) disables it; the playtest then does not run this check. The check is read-only and costs no model call.
 
+### AGENTV3_GAME_DEFECT_REPAIR (code default: OFF; not set in Cloud Run) — 2026-12-05
+
+Game-maker plan P4 (E6): ONE bounded in-build repair for MEASURED game defects on a short allow-list
+(`GAME_DEFECT_INPUT_IGNORED`, `GAME_DEFECT_NO_TOUCH`, `GAME_DEFECT_START_STUCK`, `GAME_DEFECT_CAMERA_WRONG`,
+`GAME_DEFECT_VEHICLE_STALLED`, `GAME_DEFECT_RESTART_BROKEN`) and the genre playtest bot's checks that did NOT hold
+(`src/server/AgentV3/gameDefectRepair.ts`, wired through `buildPhases/gamePlaytestPhase.ts` after the placeholder repair).
+It reuses the placeholder repair's way back: a byte-exact tar backup with a sha256 manifest, ONE pass with file tools only,
+time and token caps (also judged on the build's own clock), then the game is played again; it is KEPT only if the replay has
+fewer of those targets, no new measured defect, no new stand-in, no lost named feature and a score not lower; otherwise every
+file is put back and verified. **OFF unless set to `on`** — default off until reviewed. Off ⇒ nothing is recorded and
+nothing is touched. Platform-paid in billing phase `game-repair`; shares one free-tier allowance check per build with the
+placeholder repair.
+
 ### AGENTV3_GAME_PLACEHOLDER_REPAIR (code default: ON; not set in Cloud Run) — 2026-11-26
 
 The ONE bounded in-build game repair (Q-3374, admin-approved 2026-11-26: "baaki sab build karo";

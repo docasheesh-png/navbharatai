@@ -174,6 +174,10 @@ describe('wiring (source guards)', () => {
     expect(df).toBeGreaterThan(ph);
     expect(route).toContain('if (repairedPlay) gamePlayKeep.play = repairedPlay;');
     expect(route).toContain('if (defectRepairedPlay) applyGamePlayed(defectRepairedPlay);');
+    // The defect repair runs after the completion-gate block (so that block keeps its source guard), and re-judges the gate on a kept, played replay.
+    expect(route.indexOf('runGameDefectRepairPhase({')).toBeGreaterThan(route.indexOf("'GAME_COMPLETE_GATE_BLOCKED'"));
+    expect(route).toContain('if (defectRepairedPlay?.played?.played === true && gameCompleteGateEnabled()) {');
+    expect(route).toContain('else delete gateEvidence.gameIncomplete;');
     expect(route).toContain("backupId: 'd-' + gamePlaceholderRepairPorts().backupId");
   });
 });
@@ -181,8 +185,8 @@ describe('wiring (source guards)', () => {
 describe('the two in-build repairs share one free-tier allowance check', () => {
   it('the route memoises the allowance promise, so a build is counted once', () => {
     const route = readFileSync('src/server/routes/agentv3.ts', 'utf8');
-    expect(route).toContain('let sharedRepairAllowance');
-    expect(route).toContain('allowed: () => (sharedRepairAllowance ??= (async () => {');
+    expect(route).toContain('const gameRepairAllowance');
+    expect(route).toContain('allowed: () => (gameRepairAllowance.p ??= (async () => {');
   });
 });
 

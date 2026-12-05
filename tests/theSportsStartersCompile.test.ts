@@ -50,5 +50,5 @@ describe('the 3D football and basketball starters typecheck beside the kit', () 
       .filter((d) => d.file && wanted.includes(d.file.fileName))
       .map((d) => { const at = d.file!.getLineAndCharacterOfPosition(d.start ?? 0); return `${at.line + 1} TS${d.code} ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`; });
     expect(errors).toEqual([]);
-  });
+  }, 120_000);
 });

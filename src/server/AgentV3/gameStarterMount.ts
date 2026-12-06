@@ -6,7 +6,7 @@
 import { isOurStarterFile, starterTemplates } from './starterFragment';
 
 export type StarterMountId =
-  | 'platformer' | 'runner2d' | 'rhythm' | 'idle' | 'quiz'
+  | 'platformer' | 'runner2d' | 'rhythm' | 'idle' | 'quiz' | 'spaceshooter'
   | 'sudoku' | '2048' | 'tetris' | 'snake' | 'flappy' | 'breakout'
   | 'zombie' | 'football' | 'basketball' | 'cricket' | 'physics' | 'horror' | 'busdriving' | 'trainsim' | 'flightsim' | 'voxel' | 'rts';
 
@@ -25,6 +25,7 @@ const PUZZLE_IDS = ['sudoku', '2048', 'tetris', 'snake', 'flappy', 'breakout'] a
 export const STARTER_MOUNTS: Readonly<Record<StarterMountId, StarterEntry>> = {
   platformer: { kind: 'flat', path: 'src/game/2d/PlatformerGame.ts', mount: 'mountPlatformerGame', label: 'platformer' },
   runner2d: { kind: 'flat', path: 'src/game/runner2d/Runner2DGame.ts', mount: 'mountRunner2DGame', label: '2D runner' },
+  spaceshooter: { kind: 'flat', path: 'src/game/spaceshooter/SpaceShooterGame.ts', mount: 'mountSpaceShooterGame', label: 'space shooter' },
   rhythm: { kind: 'flat', path: 'src/game/rhythm/RhythmGame.ts', mount: 'mountRhythmGame', label: 'rhythm' },
   idle: { kind: 'flat', path: 'src/game/idle/IdleGame.ts', mount: 'mountIdleGame', label: 'idle' },
   quiz: { kind: 'flat', path: 'src/game/quiz/QuizGame.ts', mount: 'mountQuizGame', label: 'quiz' },
@@ -57,6 +58,7 @@ export function starterMountsFromRecipeInputs(inputs: ReadonlyArray<Record<strin
     if (input.mount === true) return [];
     if (input.platformerStarter === true) add('platformer');
     if (input.runner2DStarter === true) add('runner2d');
+    if (input.spaceShooterStarter === true) add('spaceshooter');
     if (input.rhythmStarter === true) add('rhythm');
     if (input.idleStarter === true) add('idle');
     if (input.quizStarter === true) add('quiz');

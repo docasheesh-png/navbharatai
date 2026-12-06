@@ -96,17 +96,18 @@ export type GameKitRecipe = 'generate_game_runtime' | 'generate_game_3d' | 'gene
 /** Cricket is in the India games pack's rules engines, in English or Hindi. */
 /** A match-3 request in its usual words (it reads as genre 'puzzle'). */
 const MATCH3 = /\bmatch[-\s]?(?:3|three)\b|\bcandy\s*crush\b|\bbejewell?ed\b|\b(?:gems?|jewels?|candies|candy|tiles?)\b[^.!?\n]{0,40}\bmatch(?:ing)?\b|\bmatch(?:ing)?\b[^.!?\n]{0,40}\b(?:gems?|jewels?|candies|candy|tiles?)\b/i;
-const CRICKET = /\bcricket\b|क्रिकेट/i;
+// Roman-Hindi spellings of क्रिकेट: kriket, kiriket, crickat, criccket.
+const CRICKET = /\bcricket\b|\b(?:k|c)ri+c*ket\b|\bkiriket\b|\bcric+kat\b|क्रिकेट/i;
 /** The puzzle-pack games, by the words people use for them (English and Hindi). */
 const PUZZLE_WORDS: ReadonlyArray<[PuzzleStarterId, RegExp]> = [
   ['sudoku', /\bsudoku\b|सुडोकू/i],
   ['2048', /\b2048\b/],
   ['tetris', /\btetris\b|टेट्रिस/i],
-  ['snake', /\bsnake\b|साँप|सांप/i],
+  ['snake', /\bsnake\b|\bsa+n+p\b|साँप|सांप/i],
   ['flappy', /\bflappy\b|फ्लैपी|फ़्लैपी/i],
   ['breakout', /\bbreakout\b|\bbrick[\s-]?breaker\b/i],
 ];
-const SNAKE_LADDER = /\bsnake\s*(?:and|&|n)?\s*ladders?\b|साँप\s*(?:और\s*)?सीढ़ी|सांप\s*सीढ़ी/i;
+const SNAKE_LADDER = /\bsnake\s*(?:and|&|n)?\s*ladders?\b|\bsa+n+p\s*(?:aur\s*|or\s*|and\s*|&\s*)?(?:seedhi|sidhi|seerhi|sirhi)\b|साँप\s*(?:और\s*)?सीढ़ी|सांप\s*सीढ़ी/i;
 // Puzzles the pack does not hold: a plain "puzzle game" for one of them must not be handed sudoku, 2048 and tetris.
 const OTHER_PUZZLE = /\b(?:word|jigsaw|crosswords?|sliding|memory|water[\s-]?sort|hidden[\s-]?object|escape[\s-]?room|maze|logic|nonogram|picross|trivia|quiz)\b[^.!?\n]{0,20}\bpuzzles?\b|\bpuzzles?\b[^.!?\n]{0,20}\b(?:words?|jigsaw|crossword)\b|\b(?:crosswords?|jigsaw|nonogram|picross|minesweeper)\b/i;
 const BOARD_OR_MATCH3 = /\b(?:ludo|chess|carrom|monopoly|board\s*game)\b/i;
@@ -128,7 +129,7 @@ export function puzzleStartersFor(request: string | null | undefined): PuzzleSta
   } catch { return []; }
 }
 
-const FOOTBALL = /\b(?:football|soccer)\b|फुटबॉल|फ़ुटबॉल/i;
+const FOOTBALL = /\b(?:football|soccer|f[ou]+tb[oa]l)\b|फुटबॉल|फ़ुटबॉल/i;
 const BASKETBALL = /\bbasketball\b|बास्केटबॉल/i;
 /**
  * Does the request want the India games pack's SPORTS rules? Cricket and football are the two sports the pack has rules for
@@ -402,7 +403,7 @@ function runnerDrawnIn3D(text: string): boolean {
 
 /** A football, basketball or zombie GAME (English or Hindi), read from the user's words. PURE. */
 // "Plants vs Zombies" is a tower-defense title, not a zombie shooter.
-const ZOMBIE_WORDS = /(?<!plants\s{0,3}(?:vs\.?|versus)\s{0,3})\bzombies?\b|ज़ॉम्बी|जोम्बी|जॉम्बी|जॉंबी/i;
+const ZOMBIE_WORDS = /(?<!plants\s{0,3}(?:vs\.?|versus)\s{0,3})(?:\bzombies?\b|\bzombi\b)|ज़ॉम्बी|जोम्बी|जॉम्बी|जॉंबी/i;
 
 /**
  * 🧟 A ZOMBIE WORD ONLY ADDS THE ZOMBIE ARENA TO A GAME OF NO OTHER NAMED KIND (independent review of the keyword-gap PR,
@@ -682,7 +683,7 @@ export function rtsWanted(request: string | null | undefined): boolean {
 }
 
 // ❓ The quiz family's words: quiz, GK, trivia, question-answer, and Hindi क्विज़ / प्रश्नोत्तरी / सामान्य ज्ञान.
-const QUIZ_WORDS = /\bquiz\b|\bgk\b|\btrivia\b|\bquestion[\s-]?answer|क्विज़|क्विज|प्रश्नोत्तरी|सामान्य\s*ज्ञान/i;
+const QUIZ_WORDS = /\bquiz\b|\bgk\b|\btrivia\b|\bquestion[\s-]?answer|क्विज़|क्विज|प्रश्नोत्तरी|सामान्य\s*ज्ञान|\bs[ae]?wa+l[\s-]*j[ae]?wa+b\b|सवाल[\s-]*जवाब/i;
 
 /**
  * ❓ Kill switch for the ready quiz starter. Default ON (owner rule t420u); only the exact word "off" switches it off, and a
@@ -696,11 +697,32 @@ export function quizStarterEnabled(env: Record<string, string | undefined> = pro
 export function quizStarterWanted(request: string | null | undefined, env: Record<string, string | undefined> = process.env): boolean {
   const text = String(request ?? '');
   if (!text.trim() || !QUIZ_WORDS.test(text) || !quizStarterEnabled(env)) return false;
+  // One starter per game: "quiz idle game" names idle as its main noun and keeps the idle starter.
+  if (idleQuizMainNoun(text) === 'idle') return false;
   try { return turnIsGame(text) && !gameKitWants3D(text); } catch { return false; }
 }
 
+/**
+ * 🧭 ONE STARTER PER GAME BETWEEN IDLE AND QUIZ: the user's main noun wins. In "idle quiz game" the noun next to "game" is
+ * quiz, so the quiz starter; in "quiz idle game" it is idle, so the idle starter. The main noun is the last idle / quiz word
+ * before the word "game" (गेम / khel / खेल), or the last one when no game word follows. Read from the user's own words: an
+ * appended "[intent: …]" line is not the user (t421u). null = the words name only one of the two (or neither). PURE.
+ */
+function idleQuizMainNoun(request: string): 'idle' | 'quiz' | null {
+  const own = requestOwnWords(String(request ?? ''));
+  const hits: Array<{ at: number; noun: 'idle' | 'quiz' }> = [];
+  for (const m of own.matchAll(new RegExp(IDLE_WORDS.source, 'gi'))) hits.push({ at: m.index ?? 0, noun: 'idle' });
+  for (const m of own.matchAll(new RegExp(QUIZ_WORDS.source, 'gi'))) hits.push({ at: m.index ?? 0, noun: 'quiz' });
+  if (!hits.some((h) => h.noun === 'idle') || !hits.some((h) => h.noun === 'quiz')) return null;
+  hits.sort((a, b) => a.at - b.at);
+  const game = /\b(?:games?|khel)\b|गेम|खेल/i.exec(own);
+  const before = game ? hits.filter((h) => h.at < (game.index ?? 0)) : [];
+  const pick = before.length ? before : hits;
+  return pick[pick.length - 1].noun;
+}
+
 // 🌾 THE FARMING WORDS: farming, farm, kheti, kisan, Hindi खेती / किसान.
-const FARMING_WORDS = /\bfarming\b|\bfarm\s+(?:game|simulator|sim)\b|\bkheti\b|\bkisan\b|खेती|किसान/i;
+const FARMING_WORDS = /\bfarming\b|\bfarm\s+(?:game|simulator|sim)\b|\bkheti\b|\bkis+a+n\b|खेती|किसान/i;
 
 /**
  * 🌾 Kill switch for the ready farming starter. Default ON (owner rule t420u); only the exact word "off" switches it off, and a
@@ -719,7 +741,7 @@ export function farmingStarterWanted(request: string | null | undefined, env: Re
 }
 
 // 🙈 THE HIDE AND SEEK WORDS: hide and seek, hide & seek, hide-and-seek, lukka chhipi, Hindi लुका-छिपी / छुपन-छुपाई.
-const HIDE_SEEK_WORDS = /\bhide[\s-]*(?:and|&|n|\u2019n')[\s-]*seek\b|\blukka[\s-]*ch+i+pi\b|लुका[\s-]*छिपी|छुपन[\s-]*छुपाई/i;
+const HIDE_SEEK_WORDS = /\bhide[\s-]*(?:and|&|n|\u2019n')[\s-]*seek\b|\bl+[ou]+k+[ae]*[\s-]*ch+h?[ioua]+p+[iey]+\b|लुका[\s-]*छिपी|छुपन[\s-]*छुपाई/i;
 
 /**
  * 🙈 Kill switch for the ready hide-and-seek starter. Default ON (owner rule t420u); only the exact word "off" switches it off, and
@@ -780,6 +802,8 @@ export function archeryStarterWanted(request: string | null | undefined, env: Re
 export function idleStarterWanted(request: string | null | undefined): boolean {
   const text = String(request ?? '');
   if (!text.trim() || !IDLE_WORDS.test(text)) return false;
+  // One starter per game: "idle quiz game" names quiz as its main noun and keeps the quiz starter.
+  if (idleQuizMainNoun(text) === 'quiz') return false;
   try { return turnIsGame(text) && !gameKitWants3D(text); } catch { return false; }
 }
 

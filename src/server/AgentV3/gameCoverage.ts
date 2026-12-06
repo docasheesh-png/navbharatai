@@ -63,7 +63,7 @@ export const CANONICAL_GAMES: readonly CanonicalGame[] = [
   { id: 'fps', prompt: 'a first person shooter with enemies, health and a restart button', genre: 'shooter', coverage: 'starter' },
   { id: 'zombie', prompt: 'zombie shooting survival game banao, waves me zombie aaye', genre: 'shooter', coverage: 'starter' },
   { id: 'space-shooter', prompt: 'space shooter game with asteroids and a boss', genre: 'shooter', coverage: 'starter' },
-  { id: 'archery', prompt: 'archery game banao, teer se nishana lagao', genre: 'unknown', coverage: 'kit-only' },
+  { id: 'archery', prompt: 'archery game banao, teer se nishana lagao', genre: 'unknown', coverage: 'starter' },
   // Fighting and strategy
   { id: 'fighting-3d', prompt: 'tekken jaisa 3d fighting game banao', genre: 'fighting', coverage: 'genre-kit' },
   { id: 'boxing', prompt: 'a boxing game against a computer opponent', genre: 'fighting', coverage: 'genre-kit' },
@@ -93,15 +93,15 @@ export const CANONICAL_GAMES: readonly CanonicalGame[] = [
   { id: 'basketball', prompt: 'basketball shooting game', genre: 'sports', coverage: 'starter' },
   // Sandbox, survival, simulation, others
   { id: 'sandbox', prompt: 'minecraft jaisa block building sandbox game banao', genre: 'unknown', coverage: 'starter', note: 'the ready voxel starter (break and place blocks) is laid down with the shell, with no big map beside it (P5, E5 #9; Q-3485 closed)' },
-  { id: 'farming', prompt: 'farming simulator game banao, khet me fasal ugao', genre: 'simulator', coverage: 'kit-only' },
+  { id: 'farming', prompt: 'farming simulator game banao, khet me fasal ugao', genre: 'simulator', coverage: 'starter' },
   { id: 'horror', prompt: 'ek horror game banao, andhere ghar me bhoot', genre: 'unknown', coverage: 'starter' },
   { id: 'idle-tycoon', prompt: 'an idle tycoon game where I run a chai shop and upgrade it', genre: 'unknown', coverage: 'starter' },
   { id: 'rhythm', prompt: 'a rhythm game where you tap to the beat of the music', genre: 'unknown', coverage: 'starter' },
-  { id: 'hide-seek', prompt: 'hide and seek game banao bachon ke liye', genre: 'unknown', coverage: 'kit-only' },
+  { id: 'hide-seek', prompt: 'hide and seek game banao bachon ke liye', genre: 'unknown', coverage: 'starter' },
 ];
 
 /** The most canonical games that may be "kit-only" (the builder improvises). It may only ever go DOWN. */
-export const MAX_KIT_ONLY = 3; // the P3 / P5 ready starters (asked for through the seed's recipe inputs) are counted as starters since the scoreboard reads those inputs
+export const MAX_KIT_ONLY = 0; // the P3 / P5 ready starters (asked for through the seed's recipe inputs) are counted as starters since the scoreboard reads those inputs
 
 export interface CoverageRead {
   id: string;

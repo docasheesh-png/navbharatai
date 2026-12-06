@@ -223,6 +223,9 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "253c3d5c6e8344eed5313c9537730601aae8193145952a0cf00946ddcffe9dbe",
     "af665cc6403d24dbdb460cde58f305fb75621b09dcb49fa5e14ae97ac3660e9b"
   ],
+  "src/game/archery/ArcheryGame.ts": [
+    "0565550f5d21368c29c4a698d23ed88722de49e438ecef617c72805d0d45aa09"
+  ],
   "src/game/athree/boundary.ts": [
     "44aceb3f275111b245752b0c8f3f2411cf32f575d7a327d7a374dd42895735a3",
     "fb43049457dcf4399975e53590b430a442bdc4fc7ec5e9c4446ddcb963a12718",
@@ -580,6 +583,9 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "2708481f622e997e5e747fea0298b28a431d9f82d22001fe386c521b30f224cf",
     "1dfcf0013380119f767d8de6f0d6ebace39bf1c817a8fd2356439746d9ba0d99"
   ],
+  "src/game/farming/FarmingGame.ts": [
+    "4728f24f80e71ddebe1af170d04822b1cb250c01ef138db1632cfff4a03167f6"
+  ],
   "src/game/forge/behave.ts": [
     "a6a8751f2a3e0a244fcb606b7e1f558a0617c95e713a710205ebdabd7751ce7e",
     "ef706e2fd58806041271a2162e66d6986d1916cb4ee7fd1dbcad15d3f657081f",
@@ -636,6 +642,9 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
   ],
   "src/game/genres/towerDefense.ts": [
     "6fc5ad77463c27b2c76f5e7fa87c707847a11e1623fda8f1f0724eb3def482b2"
+  ],
+  "src/game/hideseek/HideSeekGame.ts": [
+    "2fa694a30281c025a5907757bb5d48f51f8d3b14cfaefe3b7645917bb7b265e1"
   ],
   "src/game/idle/IdleGame.ts": [
     "17cb085b761a4d80d9c7315736aaf7b39f6d49225cb00708bf1e49fb5d1fa908",

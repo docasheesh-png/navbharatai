@@ -10686,7 +10686,7 @@ export class ToolDispatcher {
         // a wall the player clips through at speed, a camera nailed to the player).
         const g2Rec = (input as Record<string, unknown>) || {};
         const g2Include = Array.isArray(g2Rec.include) ? g2Rec.include.filter((v): v is string => typeof v === 'string') : undefined;
-        const g2 = generateGame2D(g2Include, { platformerStarter: g2Rec.platformerStarter === true, runner2DStarter: g2Rec.runner2DStarter === true, spaceShooterStarter: g2Rec.spaceShooterStarter === true });
+        const g2 = generateGame2D(g2Include, { platformerStarter: g2Rec.platformerStarter === true, runner2DStarter: g2Rec.runner2DStarter === true, spaceShooterStarter: g2Rec.spaceShooterStarter === true, archeryStarter: g2Rec.archeryStarter === true, hideSeekStarter: g2Rec.hideSeekStarter === true });
         const g2Written = await this.writeRecipeFiles(g2.files, agent);
         const g2Layers = await this.addMissingRecipeLayers(g2.files, agent);
         this.scheduleCheckpoint('2d game kit');
@@ -11102,7 +11102,7 @@ export class ToolDispatcher {
           ? grRec.include.filter((v): v is string => typeof v === 'string')
           : undefined;
         // The rules the user named (gameRules.ts → gameKitRecipeInput) arrive as data and become src/game/gameRules.ts.
-        const gr = generateGameRuntime(grInclude, { rules: grRec.rules, combat: grRec.combat, puzzleStarters: Array.isArray(grRec.puzzleStarters) ? grRec.puzzleStarters.filter((v): v is PuzzleStarterId => typeof v === 'string' && Object.prototype.hasOwnProperty.call(PUZZLE_STARTERS, v)) : undefined, rhythmStarter: grRec.rhythmStarter === true, idleStarter: grRec.idleStarter === true, quizStarter: grRec.quizStarter === true });
+        const gr = generateGameRuntime(grInclude, { rules: grRec.rules, combat: grRec.combat, puzzleStarters: Array.isArray(grRec.puzzleStarters) ? grRec.puzzleStarters.filter((v): v is PuzzleStarterId => typeof v === 'string' && Object.prototype.hasOwnProperty.call(PUZZLE_STARTERS, v)) : undefined, rhythmStarter: grRec.rhythmStarter === true, idleStarter: grRec.idleStarter === true, quizStarter: grRec.quizStarter === true, farmingStarter: grRec.farmingStarter === true });
         const grWritten = await this.writeRecipeFiles(gr.files, agent);
         const grLayers = await this.addMissingRecipeLayers(gr.files, agent);
         this.scheduleCheckpoint('game runtime');

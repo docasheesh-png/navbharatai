@@ -1,5 +1,7 @@
 import { CANVAS_STAGE, CANVAS_STAGE_PATH, RUNNER_2D_STARTER, RUNNER_2D_STARTER_PATH } from './GameRunner2DStarter';
 import { SPACE_SHOOTER_STARTER, SPACE_SHOOTER_STARTER_PATH } from './GameSpaceShooterStarter';
+import { ARCHERY_STARTER, ARCHERY_STARTER_PATH } from './GameArcheryStarter';
+import { HIDE_SEEK_STARTER, HIDE_SEEK_STARTER_PATH } from './GameHideSeekStarter';
 import { PLATFORMER_STARTER, PLATFORMER_STARTER_PATH } from './GamePlatformerStarter';
 // THE 2D GAME KIT — sprites, sprite-sheet animation, a tilemap, platformer physics, a camera, parallax and particles
 // for a 2D canvas game (admin 2026-11-19 game-gap audit: "2D toolkit nahi hai").
@@ -685,7 +687,7 @@ const EXAMPLE = [
  * Generate the 2D kit (or a subset of it; physics brings the tilemap it moves through). PURE.
  * `opts.platformerStarter` (game-maker plan P3): also write the ready 2D platformer starter (GamePlatformerStarter.ts).
  */
-export function generateGame2D(include?: string[], opts: { platformerStarter?: boolean; runner2DStarter?: boolean; spaceShooterStarter?: boolean } = {}): Game2DResult {
+export function generateGame2D(include?: string[], opts: { platformerStarter?: boolean; runner2DStarter?: boolean; spaceShooterStarter?: boolean; archeryStarter?: boolean; hideSeekStarter?: boolean } = {}): Game2DResult {
   const wanted = Array.isArray(include) && include.length
     ? new Set(include.map((s) => String(s || '').trim().toLowerCase()).filter(Boolean))
     : null;
@@ -707,6 +709,10 @@ export function generateGame2D(include?: string[], opts: { platformerStarter?: b
   if (opts.runner2DStarter) { files[CANVAS_STAGE_PATH] = CANVAS_STAGE; files[RUNNER_2D_STARTER_PATH] = RUNNER_2D_STARTER; }
   // 🚀 The space shooter starter stands on the same 2D canvas stage, only for a space / spaceship shooter request drawn flat.
   if (opts.spaceShooterStarter) { files[CANVAS_STAGE_PATH] = CANVAS_STAGE; files[SPACE_SHOOTER_STARTER_PATH] = SPACE_SHOOTER_STARTER; }
+  // 🏹 The archery starter stands on the same 2D canvas stage, only for an archery / bow-and-arrow request drawn flat.
+  if (opts.archeryStarter) { files[CANVAS_STAGE_PATH] = CANVAS_STAGE; files[ARCHERY_STARTER_PATH] = ARCHERY_STARTER; }
+  // 🙈 The hide-and-seek starter stands on the same 2D canvas stage, only for a hide-and-seek / lukka-chhipi request drawn flat.
+  if (opts.hideSeekStarter) { files[CANVAS_STAGE_PATH] = CANVAS_STAGE; files[HIDE_SEEK_STARTER_PATH] = HIDE_SEEK_STARTER; }
   return {
     files,
     dependencies: [],
@@ -738,6 +744,20 @@ export function generateGame2D(include?: string[], opts: { platformerStarter?: b
           + 'double-shot and shield power-ups, three lives, score and best, start / pause / game over with Play again. '
           + "Mount it once from src/App.tsx: `const game = mountSpaceShooterGame(ref.current)` in a useEffect on a full-size <div ref={ref} />, and game.dispose() on unmount. "
           + 'Make it the user\'s game by editing it or its options (lives, seed, title); never write a second space shooter.'
+        : '')
+      + (opts.archeryStarter
+        ? '\n🏹 THE ARCHERY GAME ALREADY PLAYS ON DISK: src/game/archery/ArcheryGame.ts — drag back on the bow to aim and set the power, '
+          + 'release to shoot (or hold Space to draw and release); the target on the right moves up and down from round 2 and the wind grows '
+          + 'each round; 5 arrows a round, 5 rounds; bullseye 10, then 8 / 6 / 4 / 2 by ring; score and best, Play again. '
+          + "Mount it once from src/App.tsx: `const game = mountArcheryGame(ref.current)` in a useEffect on a full-size <div ref={ref} />, and game.dispose() on unmount. "
+          + 'Make it the user\'s game by editing it or its options (rounds, arrowsPerRound, seed, title); never write a second archery game.'
+        : '')
+      + (opts.hideSeekStarter
+        ? '\n🙈 THE HIDE AND SEEK GAME ALREADY PLAYS ON DISK: src/game/hideseek/HideSeekGame.ts — a playground seen from above: friends hide while you count, '
+          + 'then drag your seeker (or arrow keys) and tap a hiding spot next to you to look behind it; find every friend before the time runs out; '
+          + '3 levels; bilingual hints (English and Hindi); Play again. '
+          + "Mount it once from src/App.tsx: `const game = mountHideSeekGame(ref.current)` in a useEffect on a full-size <div ref={ref} />, and game.dispose() on unmount. "
+          + 'Make it the user\'s game by editing it or its options (levels, seed, title); never write a second hide-and-seek game.'
         : ''),
   };
 }

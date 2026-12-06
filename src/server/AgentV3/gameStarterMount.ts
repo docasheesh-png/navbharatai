@@ -6,7 +6,7 @@
 import { isOurStarterFile, starterTemplates } from './starterFragment';
 
 export type StarterMountId =
-  | 'platformer' | 'runner2d' | 'rhythm' | 'idle' | 'quiz' | 'spaceshooter'
+  | 'platformer' | 'runner2d' | 'rhythm' | 'idle' | 'quiz' | 'spaceshooter' | 'archery' | 'farming' | 'hideseek'
   | 'sudoku' | '2048' | 'tetris' | 'snake' | 'flappy' | 'breakout'
   | 'zombie' | 'football' | 'basketball' | 'cricket' | 'physics' | 'horror' | 'busdriving' | 'trainsim' | 'flightsim' | 'voxel' | 'rts';
 
@@ -26,9 +26,12 @@ export const STARTER_MOUNTS: Readonly<Record<StarterMountId, StarterEntry>> = {
   platformer: { kind: 'flat', path: 'src/game/2d/PlatformerGame.ts', mount: 'mountPlatformerGame', label: 'platformer' },
   runner2d: { kind: 'flat', path: 'src/game/runner2d/Runner2DGame.ts', mount: 'mountRunner2DGame', label: '2D runner' },
   spaceshooter: { kind: 'flat', path: 'src/game/spaceshooter/SpaceShooterGame.ts', mount: 'mountSpaceShooterGame', label: 'space shooter' },
+  archery: { kind: 'flat', path: 'src/game/archery/ArcheryGame.ts', mount: 'mountArcheryGame', label: 'archery' },
+  hideseek: { kind: 'flat', path: 'src/game/hideseek/HideSeekGame.ts', mount: 'mountHideSeekGame', label: 'hide and seek' },
   rhythm: { kind: 'flat', path: 'src/game/rhythm/RhythmGame.ts', mount: 'mountRhythmGame', label: 'rhythm' },
   idle: { kind: 'flat', path: 'src/game/idle/IdleGame.ts', mount: 'mountIdleGame', label: 'idle' },
   quiz: { kind: 'flat', path: 'src/game/quiz/QuizGame.ts', mount: 'mountQuizGame', label: 'quiz' },
+  farming: { kind: 'flat', path: 'src/game/farming/FarmingGame.ts', mount: 'mountFarmingGame', label: 'farming' },
   sudoku: { kind: 'flat', path: 'src/game/puzzle/sudoku.ts', mount: 'mountSudokuGame', label: 'Sudoku' },
   '2048': { kind: 'flat', path: 'src/game/puzzle/g2048.ts', mount: 'mountGame2048', label: '2048' },
   tetris: { kind: 'flat', path: 'src/game/puzzle/tetris.ts', mount: 'mountTetrisGame', label: 'Tetris' },
@@ -59,9 +62,12 @@ export function starterMountsFromRecipeInputs(inputs: ReadonlyArray<Record<strin
     if (input.platformerStarter === true) add('platformer');
     if (input.runner2DStarter === true) add('runner2d');
     if (input.spaceShooterStarter === true) add('spaceshooter');
+    if (input.archeryStarter === true) add('archery');
+    if (input.hideSeekStarter === true) add('hideseek');
     if (input.rhythmStarter === true) add('rhythm');
     if (input.idleStarter === true) add('idle');
     if (input.quizStarter === true) add('quiz');
+    if (input.farmingStarter === true) add('farming');
     if (Array.isArray(input.puzzleStarters)) for (const p of input.puzzleStarters) if ((PUZZLE_IDS as readonly string[]).includes(String(p))) add(String(p) as StarterMountId);
     if (input.zombieWavesStarter === true) add('zombie');
     if (input.footballStarter === true) add('football');

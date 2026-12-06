@@ -5557,6 +5557,30 @@ asteroids and enemy ships in waves, a boss every third wave, double-shot and shi
 Play again. The platform mounts it in `src/App.tsx` like the other ready starters. `off` switches it off: the request then gets
 the shared kit only, as before. A space shooter the user says is 3D keeps the 3D zombie-wave starter.
 
+### AGENTV3_ARCHERY_STARTER (code default: ON; not set in Cloud Run) — 2026-12-06
+
+An archery / bow-and-arrow request (Hindi तीरंदाज़ी / तीर से निशाना) that is not drawn in 3D gets the ready archery game
+`src/game/archery/ArcheryGame.ts` with the 2D kit (`src/server/lib/GameArcheryStarter.ts`, on the 2D canvas stage): drag back on
+the bow to aim and set the power, release to shoot; a moving target from round 2, wind that grows each round; 5 arrows a round,
+5 rounds; bullseye 10, then 8 / 6 / 4 / 2 by ring; score and best, Play again. The platform mounts it in `src/App.tsx` like the
+other ready starters. `off` switches it off: the request then gets the shared kit only, as before.
+
+### AGENTV3_FARMING_STARTER (code default: ON; not set in Cloud Run) — 2026-12-06
+
+A farming / kheti request (farming simulator, kheti, किसान, खेती) that is not drawn in 3D gets the ready farming game
+`src/game/farming/FarmingGame.ts` with the runtime (`src/server/lib/GameFarmingStarter.ts`): a field of plots, pick a seed, tap
+to plant (seeds cost coins), crops grow in real time (also while the game is closed), tap a ripe crop to harvest and sell, buy
+more plots; bilingual labels; play coins only, kept by the runtime's economy. The platform mounts it in `src/App.tsx` like the
+other ready starters. `off` switches it off: the request then gets the shared kit only, as before.
+
+### AGENTV3_HIDE_SEEK_STARTER (code default: ON; not set in Cloud Run) — 2026-12-06
+
+A hide-and-seek / lukka-chhipi request (Hindi लुका-छिपी) that is not drawn in 3D gets the ready hide-and-seek game
+`src/game/hideseek/HideSeekGame.ts` with the 2D kit (`src/server/lib/GameHideSeekStarter.ts`, on the 2D canvas stage): a
+playground seen from above; friends hide while you count; drag your seeker (or arrow keys) and tap a hiding spot next to you to
+look behind it; find every friend before the time runs out; 3 levels; bilingual hints; Play again. The platform mounts it in
+`src/App.tsx` like the other ready starters. `off` switches it off: the request then gets the shared kit only, as before.
+
 ### AGENTV3_GAME_STARTER_AUTOMOUNT (code default: ON; not set in Cloud Run) — 2026-12-05
 
 Owner priority 3a (2026-12-05): the ready wave-1 starter (platformer, 2D runner, puzzle pack, rhythm, idle, zombie-wave

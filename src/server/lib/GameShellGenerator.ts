@@ -5357,7 +5357,7 @@ const FILES: Record<string, string> = {
   [GAME_CINEMATICS_PATH]: GAME_CINEMATICS,
 };
 
-export const GAME_SHELL_MODULES: readonly string[] = ['game', 'gamecanvas', 'hud', 'touchcontrols', 'worldmap', 'features', 'playerbody', 'actions', 'aim', 'bulletcollision', 'bulletbind', 'boundary', 'cinematics', 'racingroadgame', 'racecustom', 'lanerunnergame'];
+export const GAME_SHELL_MODULES: readonly string[] = ['game', 'gamecanvas', 'hud', 'touchcontrols', 'worldmap', 'features', 'playerbody', 'actions', 'aim', 'bulletcollision', 'bulletbind', 'boundary', 'cinematics', 'racingroadgame', 'racecustom', 'lanerunnergame', 'touchlayoutchoice'];
 
 
 /**

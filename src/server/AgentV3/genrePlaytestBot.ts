@@ -166,3 +166,6 @@ export function judgeGenreBot(family: GenreFamily, before: GameStateSnapshot | n
   const verdict: BotVerdict = checks.some((c) => c.verdict === 'not-held') ? 'not-held' : checks.some((c) => c.verdict === 'held') ? 'held' : 'not-verified';
   return { family, verdict, checks };
 }
+
+// 📱 The per-genre touch layout plan (game-maker plan P6, E10) reads this registry's defaultControls; exported here so it is reachable.
+export * from './genreTouchPlan';

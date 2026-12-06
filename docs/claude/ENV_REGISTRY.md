@@ -5548,6 +5548,15 @@ four answers and a countdown, score and streak bonus, end screen with best score
 The platform mounts it in `src/App.tsx` like the other ready starters. `off` switches it off: a quiz request then gets the
 shared kit only, as before. Quiz apps / websites are not games and never get it.
 
+### AGENTV3_SPACE_SHOOTER_STARTER (code default: ON; not set in Cloud Run) — 2026-12-06
+
+A space / spaceship shooter request (space shooter, galaga, space invaders, rocket shooting game, Hindi स्पेस शूटर) that is not
+drawn in 3D gets the ready vertical space shooter `src/game/spaceshooter/SpaceShooterGame.ts` with the 2D kit
+(`src/server/lib/GameSpaceShooterStarter.ts`, on the 2D canvas stage): the ship fires by itself, drag or arrow keys to move,
+asteroids and enemy ships in waves, a boss every third wave, double-shot and shield power-ups, three lives, score and best,
+Play again. The platform mounts it in `src/App.tsx` like the other ready starters. `off` switches it off: the request then gets
+the shared kit only, as before. A space shooter the user says is 3D keeps the 3D zombie-wave starter.
+
 ### AGENTV3_GAME_STARTER_AUTOMOUNT (code default: ON; not set in Cloud Run) — 2026-12-05
 
 Owner priority 3a (2026-12-05): the ready wave-1 starter (platformer, 2D runner, puzzle pack, rhythm, idle, zombie-wave

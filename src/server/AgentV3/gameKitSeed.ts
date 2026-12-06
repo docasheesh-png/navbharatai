@@ -246,6 +246,9 @@ export function gameKitPlan(prompt: string | null | undefined, framework?: strin
   let genre = 'unknown';
   try { genre = buildGameContract(text).genre; } catch { /* no genre: the shared kit only */ }
   if (MOVING_2D_GENRES.has(genre)) flat.push('generate_game_2d');
+  // 🚀 The space shooter starter stands on the 2D canvas stage, so a space shooter the genre reader did not read as a moving 2D
+  // genre ("galaga jaisa game banao") gets the 2D kit too.
+  if (spaceShooterStarterWanted(text) && !flat.includes('generate_game_2d')) flat.push('generate_game_2d');
   // A match-3 is a 'puzzle' to the genre reader, and its rules engine lives in the same pack (2026-11-20).
   if (genre === 'board' || genre === 'card' || sportsRulesWanted(text) || (genre === 'puzzle' && MATCH3.test(text))) flat.push('generate_board_games');
   return flat;
@@ -693,6 +696,24 @@ export function quizStarterWanted(request: string | null | undefined, env: Recor
 }
 
 /** Does the request get the ready idle starter? Only a game the words call idle / tycoon / clicker, never one it says is 3D. PURE. */
+// 🚀 THE SPACE SHOOTER'S WORDS: space shooter, spaceship / rocket shooting, galaga / space invaders, and Hindi स्पेस शूटर.
+const SPACE_SHOOTER_WORDS = /\bspace[\s-]*shoot(?:er|ing)\b|\bspace[\s-]*invaders?\b|\bgalaga\b|\b(?:spaceship|space\s*ship|rocket)\s+(?:shoot(?:er|ing)|game)\b|स्पेस\s*शूटर/i;
+
+/**
+ * 🚀 Kill switch for the ready space shooter starter. Default ON (owner rule t420u); only the exact word "off" switches it off, and
+ * a space shooter request then gets the shared kit only, as before.
+ */
+export function spaceShooterStarterEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return String(env.AGENTV3_SPACE_SHOOTER_STARTER ?? '').trim().toLowerCase() !== 'off';
+}
+
+/** Does the request get the ready 2D space shooter starter? A game the words call a space shooter, never one it says is 3D. PURE. */
+export function spaceShooterStarterWanted(request: string | null | undefined, env: Record<string, string | undefined> = process.env): boolean {
+  const text = String(request ?? '');
+  if (!text.trim() || !SPACE_SHOOTER_WORDS.test(text) || !spaceShooterStarterEnabled(env)) return false;
+  try { return turnIsGame(text) && !gameKitWants3D(text); } catch { return false; }
+}
+
 export function idleStarterWanted(request: string | null | undefined): boolean {
   const text = String(request ?? '');
   if (!text.trim() || !IDLE_WORDS.test(text)) return false;
@@ -709,6 +730,8 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
       if (turnIsGame(request) && buildGameContract(request).genre === 'platformer' && !gameKitWants3D(request)) return { platformerStarter: true };
       // 🏃 THE 2D RUNNER STARTER (game-maker plan P3, E5 #5): a runner request drawn flat gets the ready side-view runner with the 2D kit.
       if (turnIsGame(request) && buildGameContract(request).genre === 'runner' && !gameKitWants3D(request)) return { runner2DStarter: true };
+      // 🚀 THE SPACE SHOOTER STARTER: a flat space / spaceship shooter request gets the ready vertical space shooter with the 2D kit.
+      if (spaceShooterStarterWanted(request)) return { spaceShooterStarter: true };
     } catch { /* no reading: the 2D kit as before */ }
   }
   // 🎮 THE USER'S RULES, AS DATA (game factory, admin 2026-11-24): the runtime writes them to src/game/gameRules.ts and its

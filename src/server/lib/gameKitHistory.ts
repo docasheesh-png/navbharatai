@@ -821,6 +821,9 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
   "src/game/runner2d/canvasStage.ts": [
     "9d61b058c587811557360d8dabfcc2b597aaed6cc651c5654b3db826dfba9718"
   ],
+  "src/game/spaceshooter/SpaceShooterGame.ts": [
+    "374975d2aaba07d5ecbb9286a76123306a0212c9aa6b60f4905db8935f0d98a7"
+  ],
   "src/game/systems/ai.ts": [
     "c4dbc016db9a13e81cad5847399bd37d21cc2fc248941739958c6f00bbe22db6",
     "7e916aab7186a35f9f061b4e4097b9ee6aa6cb3e104aa13b9c3b0ab5e6eab5a6",

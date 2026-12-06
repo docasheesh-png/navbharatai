@@ -1,4 +1,5 @@
 import { CANVAS_STAGE, CANVAS_STAGE_PATH, RUNNER_2D_STARTER, RUNNER_2D_STARTER_PATH } from './GameRunner2DStarter';
+import { SPACE_SHOOTER_STARTER, SPACE_SHOOTER_STARTER_PATH } from './GameSpaceShooterStarter';
 import { PLATFORMER_STARTER, PLATFORMER_STARTER_PATH } from './GamePlatformerStarter';
 // THE 2D GAME KIT — sprites, sprite-sheet animation, a tilemap, platformer physics, a camera, parallax and particles
 // for a 2D canvas game (admin 2026-11-19 game-gap audit: "2D toolkit nahi hai").
@@ -684,7 +685,7 @@ const EXAMPLE = [
  * Generate the 2D kit (or a subset of it; physics brings the tilemap it moves through). PURE.
  * `opts.platformerStarter` (game-maker plan P3): also write the ready 2D platformer starter (GamePlatformerStarter.ts).
  */
-export function generateGame2D(include?: string[], opts: { platformerStarter?: boolean; runner2DStarter?: boolean } = {}): Game2DResult {
+export function generateGame2D(include?: string[], opts: { platformerStarter?: boolean; runner2DStarter?: boolean; spaceShooterStarter?: boolean } = {}): Game2DResult {
   const wanted = Array.isArray(include) && include.length
     ? new Set(include.map((s) => String(s || '').trim().toLowerCase()).filter(Boolean))
     : null;
@@ -704,6 +705,8 @@ export function generateGame2D(include?: string[], opts: { platformerStarter?: b
   if (opts.platformerStarter) files[PLATFORMER_STARTER_PATH] = PLATFORMER_STARTER;
   // 🏃 The 2D runner starter rides with the 2D kit, only for a runner request drawn flat.
   if (opts.runner2DStarter) { files[CANVAS_STAGE_PATH] = CANVAS_STAGE; files[RUNNER_2D_STARTER_PATH] = RUNNER_2D_STARTER; }
+  // 🚀 The space shooter starter stands on the same 2D canvas stage, only for a space / spaceship shooter request drawn flat.
+  if (opts.spaceShooterStarter) { files[CANVAS_STAGE_PATH] = CANVAS_STAGE; files[SPACE_SHOOTER_STARTER_PATH] = SPACE_SHOOTER_STARTER; }
   return {
     files,
     dependencies: [],
@@ -728,6 +731,13 @@ export function generateGame2D(include?: string[], opts: { platformerStarter?: b
           + 'jump (Space / up / tap) over low blocks, duck (down / swipe down) under high birds, coins, score and best, start / game over with Play again. '
           + "Mount it once from src/App.tsx: `const game = mountRunner2DGame(ref.current)` in a useEffect on a full-size <div ref={ref} />, and game.dispose() on unmount. "
           + 'Make it the user\'s game by editing it or its options; never write a second runner.'
+        : '')
+      + (opts.spaceShooterStarter
+        ? '\n🚀 THE SPACE SHOOTER ALREADY PLAYS ON DISK: src/game/spaceshooter/SpaceShooterGame.ts — a vertical space shooter: your ship at the bottom fires '
+          + 'by itself, drag it (or arrow keys / A D W S) to move, asteroids and enemy ships come down in waves, every third wave a boss with a health bar, '
+          + 'double-shot and shield power-ups, three lives, score and best, start / pause / game over with Play again. '
+          + "Mount it once from src/App.tsx: `const game = mountSpaceShooterGame(ref.current)` in a useEffect on a full-size <div ref={ref} />, and game.dispose() on unmount. "
+          + 'Make it the user\'s game by editing it or its options (lives, seed, title); never write a second space shooter.'
         : ''),
   };
 }

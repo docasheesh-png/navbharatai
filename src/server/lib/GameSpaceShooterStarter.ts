@@ -27,6 +27,7 @@ export interface SpaceShooterGameOptions extends PuzzleBaseOptions {
 const VW = 480, VH = 800;          // virtual world, px (portrait, like a phone)
 const SHIP_R = 18;
 const BOSS_EVERY = 3;              // waves
+const FONT = 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
 
 type EnemyKind = 'asteroid' | 'fighter';
 interface Enemy { kind: EnemyKind; x: number; y: number; vx: number; vy: number; r: number; hp: number; t: number; fire: number; spin: number }

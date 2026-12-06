@@ -8,7 +8,7 @@
  *   • shooter, fps, tps, battle-royale, rpg, horror, voxel, football, snake (four ways) → joystick + the family's buttons;
  *   • a family the registry cannot place (unknown) keeps the kit's layout of today: joystick + Attack, Jump, Use, Run;
  *   • runner → Left / Right (lane change) + Jump / Slide;
- *   • tap families (puzzle, board, card, quiz, idle, strategy, tower defense, rhythm, rts, archery) → no movement control.
+ *   • tap families (puzzle, board, card, quiz, idle, strategy, tower defense, rhythm, rts) → no movement control.
  * A button is named by an ACTION the runtime already knows (jump, attack, aim, reload, interact, sprint, up, down…), so a
  * touch button drives the same action as the keyboard.
  *

@@ -583,6 +583,9 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "2708481f622e997e5e747fea0298b28a431d9f82d22001fe386c521b30f224cf",
     "1dfcf0013380119f767d8de6f0d6ebace39bf1c817a8fd2356439746d9ba0d99"
   ],
+  "src/game/farming/FarmingGame.ts": [
+    "4728f24f80e71ddebe1af170d04822b1cb250c01ef138db1632cfff4a03167f6"
+  ],
   "src/game/forge/behave.ts": [
     "a6a8751f2a3e0a244fcb606b7e1f558a0617c95e713a710205ebdabd7751ce7e",
     "ef706e2fd58806041271a2162e66d6986d1916cb4ee7fd1dbcad15d3f657081f",

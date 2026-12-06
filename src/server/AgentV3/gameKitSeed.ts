@@ -697,6 +697,24 @@ export function quizStarterWanted(request: string | null | undefined, env: Recor
   try { return turnIsGame(text) && !gameKitWants3D(text); } catch { return false; }
 }
 
+// 🌾 THE FARMING WORDS: farming, farm, kheti, kisan, Hindi खेती / किसान.
+const FARMING_WORDS = /\bfarming\b|\bfarm\s+(?:game|simulator|sim)\b|\bkheti\b|\bkisan\b|खेती|किसान/i;
+
+/**
+ * 🌾 Kill switch for the ready farming starter. Default ON (owner rule t420u); only the exact word "off" switches it off, and a
+ * farming request then gets the shared kit only, as before.
+ */
+export function farmingStarterEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return String(env.AGENTV3_FARMING_STARTER ?? '').trim().toLowerCase() !== 'off';
+}
+
+/** Does the request get the ready farming starter? A game the words call farming / kheti, never one it says is 3D. PURE. */
+export function farmingStarterWanted(request: string | null | undefined, env: Record<string, string | undefined> = process.env): boolean {
+  const text = String(request ?? '');
+  if (!text.trim() || !FARMING_WORDS.test(text) || !farmingStarterEnabled(env)) return false;
+  try { return turnIsGame(text) && !gameKitWants3D(text); } catch { return false; }
+}
+
 /** Does the request get the ready idle starter? Only a game the words call idle / tycoon / clicker, never one it says is 3D. PURE. */
 // 🚀 THE SPACE SHOOTER'S WORDS: space shooter, spaceship / rocket shooting, galaga / space invaders, and Hindi स्पेस शूटर.
 const SPACE_SHOOTER_WORDS = /\bspace[\s-]*shoot(?:er|ing)\b|\bspace[\s-]*invaders?\b|\bgalaga\b|\b(?:spaceship|space\s*ship|rocket)\s+(?:shoot(?:er|ing)|game)\b|स्पेस\s*शूटर/i;
@@ -774,8 +792,10 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
     const idleStarter = idleStarterWanted(request);
     // ❓ THE QUIZ STARTER: a quiz / GK / trivia request gets the ready quiz game with the runtime.
     const quizStarter = quizStarterWanted(request);
-    return rules.length || hasCombat || puzzleStarters.length || rhythmStarter || idleStarter || quizStarter
-      ? { ...(rules.length ? { rules } : {}), ...(hasCombat ? { combat } : {}), ...(puzzleStarters.length ? { puzzleStarters } : {}), ...(rhythmStarter ? { rhythmStarter: true } : {}), ...(idleStarter ? { idleStarter: true } : {}), ...(quizStarter ? { quizStarter: true } : {}) }
+    // 🌾 THE FARMING STARTER: a farming / kheti request gets the ready farming game with the runtime (it holds the economy).
+    const farmingStarter = farmingStarterWanted(request);
+    return rules.length || hasCombat || puzzleStarters.length || rhythmStarter || idleStarter || quizStarter || farmingStarter
+      ? { ...(rules.length ? { rules } : {}), ...(hasCombat ? { combat } : {}), ...(puzzleStarters.length ? { puzzleStarters } : {}), ...(rhythmStarter ? { rhythmStarter: true } : {}), ...(idleStarter ? { idleStarter: true } : {}), ...(quizStarter ? { quizStarter: true } : {}), ...(farmingStarter ? { farmingStarter: true } : {}) }
       : undefined;
   }
   // The spawner imports the 3D world (gameRecipeLayers.ts); a 2D game takes every other system.

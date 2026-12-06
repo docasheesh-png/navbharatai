@@ -6,7 +6,7 @@
 import { isOurStarterFile, starterTemplates } from './starterFragment';
 
 export type StarterMountId =
-  | 'platformer' | 'runner2d' | 'rhythm' | 'idle' | 'quiz' | 'spaceshooter' | 'archery'
+  | 'platformer' | 'runner2d' | 'rhythm' | 'idle' | 'quiz' | 'spaceshooter' | 'archery' | 'farming'
   | 'sudoku' | '2048' | 'tetris' | 'snake' | 'flappy' | 'breakout'
   | 'zombie' | 'football' | 'basketball' | 'cricket' | 'physics' | 'horror' | 'busdriving' | 'trainsim' | 'flightsim' | 'voxel' | 'rts';
 
@@ -30,6 +30,7 @@ export const STARTER_MOUNTS: Readonly<Record<StarterMountId, StarterEntry>> = {
   rhythm: { kind: 'flat', path: 'src/game/rhythm/RhythmGame.ts', mount: 'mountRhythmGame', label: 'rhythm' },
   idle: { kind: 'flat', path: 'src/game/idle/IdleGame.ts', mount: 'mountIdleGame', label: 'idle' },
   quiz: { kind: 'flat', path: 'src/game/quiz/QuizGame.ts', mount: 'mountQuizGame', label: 'quiz' },
+  farming: { kind: 'flat', path: 'src/game/farming/FarmingGame.ts', mount: 'mountFarmingGame', label: 'farming' },
   sudoku: { kind: 'flat', path: 'src/game/puzzle/sudoku.ts', mount: 'mountSudokuGame', label: 'Sudoku' },
   '2048': { kind: 'flat', path: 'src/game/puzzle/g2048.ts', mount: 'mountGame2048', label: '2048' },
   tetris: { kind: 'flat', path: 'src/game/puzzle/tetris.ts', mount: 'mountTetrisGame', label: 'Tetris' },
@@ -64,6 +65,7 @@ export function starterMountsFromRecipeInputs(inputs: ReadonlyArray<Record<strin
     if (input.rhythmStarter === true) add('rhythm');
     if (input.idleStarter === true) add('idle');
     if (input.quizStarter === true) add('quiz');
+    if (input.farmingStarter === true) add('farming');
     if (Array.isArray(input.puzzleStarters)) for (const p of input.puzzleStarters) if ((PUZZLE_IDS as readonly string[]).includes(String(p))) add(String(p) as StarterMountId);
     if (input.zombieWavesStarter === true) add('zombie');
     if (input.footballStarter === true) add('football');

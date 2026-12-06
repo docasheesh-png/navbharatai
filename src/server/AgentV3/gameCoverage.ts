@@ -93,7 +93,7 @@ export const CANONICAL_GAMES: readonly CanonicalGame[] = [
   { id: 'basketball', prompt: 'basketball shooting game', genre: 'sports', coverage: 'starter' },
   // Sandbox, survival, simulation, others
   { id: 'sandbox', prompt: 'minecraft jaisa block building sandbox game banao', genre: 'unknown', coverage: 'starter', note: 'the ready voxel starter (break and place blocks) is laid down with the shell, with no big map beside it (P5, E5 #9; Q-3485 closed)' },
-  { id: 'farming', prompt: 'farming simulator game banao, khet me fasal ugao', genre: 'simulator', coverage: 'kit-only' },
+  { id: 'farming', prompt: 'farming simulator game banao, khet me fasal ugao', genre: 'simulator', coverage: 'starter' },
   { id: 'horror', prompt: 'ek horror game banao, andhere ghar me bhoot', genre: 'unknown', coverage: 'starter' },
   { id: 'idle-tycoon', prompt: 'an idle tycoon game where I run a chai shop and upgrade it', genre: 'unknown', coverage: 'starter' },
   { id: 'rhythm', prompt: 'a rhythm game where you tap to the beat of the music', genre: 'unknown', coverage: 'starter' },
@@ -101,7 +101,7 @@ export const CANONICAL_GAMES: readonly CanonicalGame[] = [
 ];
 
 /** The most canonical games that may be "kit-only" (the builder improvises). It may only ever go DOWN. */
-export const MAX_KIT_ONLY = 2; // the P3 / P5 ready starters (asked for through the seed's recipe inputs) are counted as starters since the scoreboard reads those inputs
+export const MAX_KIT_ONLY = 1; // the P3 / P5 ready starters (asked for through the seed's recipe inputs) are counted as starters since the scoreboard reads those inputs
 
 export interface CoverageRead {
   id: string;

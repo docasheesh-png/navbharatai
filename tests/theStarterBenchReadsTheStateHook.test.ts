@@ -91,6 +91,10 @@ describe('state probe in the bench copy of the playtest', () => {
     expect(r.ok).toBe(true);
     expect(r.module).toContain('out.nbState = nbState');
     expect(r.module).toContain('nbState.steps.push');
+    // The watchdog's partial exit (clock ran out after the keyboard stage) carries the snapshots too.
+    const partialAt = r.module.indexOf('partial: true, unfinished: out.stage');
+    expect(partialAt).toBeGreaterThan(0);
+    expect(r.module.slice(Math.max(0, partialAt - 200), partialAt)).toContain('out.nbState = nbState');
     expect(instrumentPlaytestForState('nothing here').ok).toBe(false);
   });
 });

@@ -240,6 +240,13 @@ const STATE_OUT_OLD = `\n  say(out);\n} catch (e) {`;
 const STATE_OUT_NEW = `\n  try { out.nbState = nbState; } catch (e) { /* probe only */ }\n  say(out);\n} catch (e) {`;
 
 
+
+// When the playtest clock runs out after the keyboard stage, the watchdog sends what was measured and exits before the end
+// of the script — so the state snapshots are attached there too.
+const STATE_PARTIAL_OLD = `    say({ ...out, ok: true, partial: true, unfinished: out.stage, phoneChecked: out.phoneChecked === true });`;
+const STATE_PARTIAL_NEW = `    try { if (typeof nbState !== 'undefined') out.nbState = nbState; } catch (e) { /* probe only */ }
+    say({ ...out, ok: true, partial: true, unfinished: out.stage, phoneChecked: out.phoneChecked === true });`;
+
 /** Adds the state-hook probe to a generated playtest module. Returns the module unchanged (and ok=false) if an anchor moved. */
 export function instrumentPlaytestForState(module: string): { module: string; ok: boolean } {
   const anchors: Array<[string, string]> = [
@@ -248,6 +255,7 @@ export function instrumentPlaytestForState(module: string): { module: string; ok
     [STATE_PHONE_IDLE_OLD, STATE_PHONE_IDLE_NEW],
     [STATE_PHONE_OLD, STATE_PHONE_NEW],
     [STATE_OUT_OLD, STATE_OUT_NEW],
+    [STATE_PARTIAL_OLD, STATE_PARTIAL_NEW],
   ];
   let out = module;
   for (const [a, b] of anchors) {

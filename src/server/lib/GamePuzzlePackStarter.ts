@@ -297,6 +297,10 @@ export class SnakeGame extends PuzzleBase {
   private queue: Dir[] = [];
   private food: Cell = { x: 0, y: 0 };
   private timer = 0;
+  // NB-10: after Play the snake waited for nothing and ran into the right wall about 1.5 s later (8 cells at 0.16 s), before a
+  // new player had touched a key. It now waits where it is until the first turn (an arrow / WASD, or a swipe), like the
+  // classic snake. Play again waits again.
+  private waitingForTurn = true;
 
   constructor(root: HTMLElement, options: SnakeGameOptions = {}) {
     super(root, { hint: 'Arrows, WASD or swipe to turn. Eat the red food. Do not hit the wall or yourself.', background: '#0b1220', ...options }, 'Snake');
@@ -316,6 +320,7 @@ export class SnakeGame extends PuzzleBase {
     this.dir = 'right';
     this.queue = [];
     this.timer = 0;
+    this.waitingForTurn = true;
     this.placeFood();
   }
 
@@ -327,7 +332,10 @@ export class SnakeGame extends PuzzleBase {
 
   private turn(d: Dir): void {
     const last = this.queue.length ? this.queue[this.queue.length - 1] : this.dir;
-    if (d === last || d === OPPOSITE[last]) return;
+    if (d === OPPOSITE[last]) return;
+    // The first arrow / swipe starts the snake, even when it points the way the snake already faces.
+    this.waitingForTurn = false;
+    if (d === last) return;
     if (this.queue.length < 2) this.queue.push(d);
   }
 
@@ -336,6 +344,7 @@ export class SnakeGame extends PuzzleBase {
   protected update(dt: number): void {
     const k = this.directionPressed();
     if (k) this.turn(k);
+    if (this.waitingForTurn) return;
     this.timer += dt;
     // Each food eaten speeds the snake a little, down to a floor.
     const step = Math.max(0.07, this.baseStep - state.score * 0.004);
@@ -389,6 +398,11 @@ export class SnakeGame extends PuzzleBase {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('Score ' + state.score, W / 2, 24);
+    if (this.waitingForTurn && state.status === 'playing') {
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '600 18px system-ui, sans-serif';
+      ctx.fillText('Press an arrow or swipe to start · शुरू करने के लिए तीर दबाएँ', W / 2, oy + this.rows * cell + 12 > H - 10 ? H - 10 : oy + this.rows * cell + 12);
+    }
   }
 
   protected hookExtras(): Record<string, unknown> {

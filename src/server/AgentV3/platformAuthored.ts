@@ -57,7 +57,7 @@ import { recipeFilePool, isKnownKitVersion } from '../lib/gameRecipeLayers';
 import { isKnownSeedVersion } from './seedVersions';
 import { GAME_PLAYER_FILE, GAME_PLAYER_FILE_PATH, GAME_PLAYER_FILE_VARIANTS } from '../lib/GamePlayerBodyGenerator';
 import { GAME_FEATURES_INDEX, GAME_FEATURES_INDEX_PATH } from '../lib/GameOpenWorldGenerator';
-import { TOUCH_LAYOUT_CHOICE_PATH, padsTouchLayoutChoice } from '../lib/touchLayoutChoiceWriter';
+import { TOUCH_LAYOUT_CHOICE_PATH, platformTouchLayoutChoices } from '../lib/touchLayoutChoiceWriter';
 import { isUneditedGeneratedGameAssetFile } from './gameAssets/generatedAssetFiles';
 import { CAR_FILE_PATH, raceCarFile } from './carSwap';
 import { GAME_SEED_FILE_PATH, isUneditedGameSeedFile, STARTER_CAR_PAINTS } from '../lib/projectVariety';
@@ -177,7 +177,7 @@ export function isPlatformSeededFile(path: string | null | undefined, content: s
   if (isKnownSeedVersion(key, content, 'any')) return true;
   // 📱 THE PER-GENRE TOUCH LAYOUT CHOICE (game-maker plan P6, E10): a NEW build may get { movement: 'pads' } in
   // src/game/ui/touchLayoutChoice.ts. Only that exact platform content counts; one changed byte makes it the user's.
-  return key === TOUCH_LAYOUT_CHOICE_PATH && content === padsTouchLayoutChoice();
+  return key === TOUCH_LAYOUT_CHOICE_PATH && platformTouchLayoutChoices().includes(content);
 }
 
 /**

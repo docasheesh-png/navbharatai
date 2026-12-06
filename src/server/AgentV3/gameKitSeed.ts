@@ -249,6 +249,8 @@ export function gameKitPlan(prompt: string | null | undefined, framework?: strin
   // 🚀 The space shooter starter stands on the 2D canvas stage, so a space shooter the genre reader did not read as a moving 2D
   // genre ("galaga jaisa game banao") gets the 2D kit too.
   if (spaceShooterStarterWanted(text) && !flat.includes('generate_game_2d')) flat.push('generate_game_2d');
+  // 🏹 The archery starter stands on the 2D canvas stage too.
+  if (archeryStarterWanted(text) && !flat.includes('generate_game_2d')) flat.push('generate_game_2d');
   // A match-3 is a 'puzzle' to the genre reader, and its rules engine lives in the same pack (2026-11-20).
   if (genre === 'board' || genre === 'card' || sportsRulesWanted(text) || (genre === 'puzzle' && MATCH3.test(text))) flat.push('generate_board_games');
   return flat;
@@ -714,6 +716,24 @@ export function spaceShooterStarterWanted(request: string | null | undefined, en
   try { return turnIsGame(text) && !gameKitWants3D(text); } catch { return false; }
 }
 
+// 🏹 THE ARCHERY WORDS: archery, bow and arrow, Hindi तीरंदाज़ी / तीर से निशाना.
+const ARCHERY_WORDS = /\barchery\b|\bbow[\s-]*(?:and|&)[\s-]*arrows?\b|तीरंदाज़ी|तीरंदाजी|तीर\s*से\s*निशान/i;
+
+/**
+ * 🏹 Kill switch for the ready archery starter. Default ON (owner rule t420u); only the exact word "off" switches it off, and an
+ * archery request then gets the shared kit only, as before.
+ */
+export function archeryStarterEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return String(env.AGENTV3_ARCHERY_STARTER ?? '').trim().toLowerCase() !== 'off';
+}
+
+/** Does the request get the ready archery starter? A game the words call archery, never one it says is 3D. PURE. */
+export function archeryStarterWanted(request: string | null | undefined, env: Record<string, string | undefined> = process.env): boolean {
+  const text = String(request ?? '');
+  if (!text.trim() || !ARCHERY_WORDS.test(text) || !archeryStarterEnabled(env)) return false;
+  try { return turnIsGame(text) && !gameKitWants3D(text); } catch { return false; }
+}
+
 export function idleStarterWanted(request: string | null | undefined): boolean {
   const text = String(request ?? '');
   if (!text.trim() || !IDLE_WORDS.test(text)) return false;
@@ -732,6 +752,8 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
       if (turnIsGame(request) && buildGameContract(request).genre === 'runner' && !gameKitWants3D(request)) return { runner2DStarter: true };
       // 🚀 THE SPACE SHOOTER STARTER: a flat space / spaceship shooter request gets the ready vertical space shooter with the 2D kit.
       if (spaceShooterStarterWanted(request)) return { spaceShooterStarter: true };
+      // 🏹 THE ARCHERY STARTER: a flat archery request gets the ready archery game with the 2D kit.
+      if (archeryStarterWanted(request)) return { archeryStarter: true };
     } catch { /* no reading: the 2D kit as before */ }
   }
   // 🎮 THE USER'S RULES, AS DATA (game factory, admin 2026-11-24): the runtime writes them to src/game/gameRules.ts and its

@@ -63,7 +63,7 @@ export const CANONICAL_GAMES: readonly CanonicalGame[] = [
   { id: 'fps', prompt: 'a first person shooter with enemies, health and a restart button', genre: 'shooter', coverage: 'starter' },
   { id: 'zombie', prompt: 'zombie shooting survival game banao, waves me zombie aaye', genre: 'shooter', coverage: 'starter' },
   { id: 'space-shooter', prompt: 'space shooter game with asteroids and a boss', genre: 'shooter', coverage: 'starter' },
-  { id: 'archery', prompt: 'archery game banao, teer se nishana lagao', genre: 'unknown', coverage: 'kit-only' },
+  { id: 'archery', prompt: 'archery game banao, teer se nishana lagao', genre: 'unknown', coverage: 'starter' },
   // Fighting and strategy
   { id: 'fighting-3d', prompt: 'tekken jaisa 3d fighting game banao', genre: 'fighting', coverage: 'genre-kit' },
   { id: 'boxing', prompt: 'a boxing game against a computer opponent', genre: 'fighting', coverage: 'genre-kit' },
@@ -101,7 +101,7 @@ export const CANONICAL_GAMES: readonly CanonicalGame[] = [
 ];
 
 /** The most canonical games that may be "kit-only" (the builder improvises). It may only ever go DOWN. */
-export const MAX_KIT_ONLY = 3; // the P3 / P5 ready starters (asked for through the seed's recipe inputs) are counted as starters since the scoreboard reads those inputs
+export const MAX_KIT_ONLY = 2; // the P3 / P5 ready starters (asked for through the seed's recipe inputs) are counted as starters since the scoreboard reads those inputs
 
 export interface CoverageRead {
   id: string;

@@ -35,6 +35,11 @@ describe('a hide-and-seek request gets the ready hide-and-seek starter', () => {
     expect(starters('farming game')).toEqual(['farming']);
     expect(starters('archery game')).toEqual(['archery']);
   });
+  it('one starter per game: a quiz about hide and seek, farming, space shooters or archery keeps the quiz starter', () => {
+    expect(starters('hide and seek quiz game')).toEqual(['quiz']);
+    expect(starters('space shooter quiz')).toEqual(['quiz']);
+    expect(starters('archery quiz game')).toEqual(['quiz']);
+  });
   it('kill switch off: a hide-and-seek request gets no hide-and-seek starter, as before', () => {
     process.env.AGENTV3_HIDE_SEEK_STARTER = 'off';
     expect(starters('hide and seek game banao bachon ke liye')).toEqual([]);

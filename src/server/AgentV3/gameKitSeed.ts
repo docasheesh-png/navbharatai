@@ -714,7 +714,8 @@ export function farmingStarterEnabled(env: Record<string, string | undefined> = 
 export function farmingStarterWanted(request: string | null | undefined, env: Record<string, string | undefined> = process.env): boolean {
   const text = String(request ?? '');
   if (!text.trim() || !FARMING_WORDS.test(text) || !farmingStarterEnabled(env)) return false;
-  try { return turnIsGame(text) && !gameKitWants3D(text); } catch { return false; }
+  // One starter per game: a quiz about it (e.g. "hide and seek quiz") keeps the quiz starter.
+  try { return turnIsGame(text) && !gameKitWants3D(text) && buildGameContract(text).genre !== 'quiz'; } catch { return false; }
 }
 
 // 🙈 THE HIDE AND SEEK WORDS: hide and seek, hide & seek, hide-and-seek, lukka chhipi, Hindi लुका-छिपी / छुपन-छुपाई.
@@ -732,7 +733,8 @@ export function hideSeekStarterEnabled(env: Record<string, string | undefined> =
 export function hideSeekStarterWanted(request: string | null | undefined, env: Record<string, string | undefined> = process.env): boolean {
   const text = String(request ?? '');
   if (!text.trim() || !HIDE_SEEK_WORDS.test(text) || !hideSeekStarterEnabled(env)) return false;
-  try { return turnIsGame(text) && !gameKitWants3D(text); } catch { return false; }
+  // One starter per game: a quiz about it (e.g. "hide and seek quiz") keeps the quiz starter.
+  try { return turnIsGame(text) && !gameKitWants3D(text) && buildGameContract(text).genre !== 'quiz'; } catch { return false; }
 }
 
 /** Does the request get the ready idle starter? Only a game the words call idle / tycoon / clicker, never one it says is 3D. PURE. */
@@ -751,7 +753,8 @@ export function spaceShooterStarterEnabled(env: Record<string, string | undefine
 export function spaceShooterStarterWanted(request: string | null | undefined, env: Record<string, string | undefined> = process.env): boolean {
   const text = String(request ?? '');
   if (!text.trim() || !SPACE_SHOOTER_WORDS.test(text) || !spaceShooterStarterEnabled(env)) return false;
-  try { return turnIsGame(text) && !gameKitWants3D(text); } catch { return false; }
+  // One starter per game: a quiz about it (e.g. "hide and seek quiz") keeps the quiz starter.
+  try { return turnIsGame(text) && !gameKitWants3D(text) && buildGameContract(text).genre !== 'quiz'; } catch { return false; }
 }
 
 // 🏹 THE ARCHERY WORDS: archery, bow and arrow, Hindi तीरंदाज़ी / तीर से निशाना.
@@ -769,7 +772,8 @@ export function archeryStarterEnabled(env: Record<string, string | undefined> = 
 export function archeryStarterWanted(request: string | null | undefined, env: Record<string, string | undefined> = process.env): boolean {
   const text = String(request ?? '');
   if (!text.trim() || !ARCHERY_WORDS.test(text) || !archeryStarterEnabled(env)) return false;
-  try { return turnIsGame(text) && !gameKitWants3D(text); } catch { return false; }
+  // One starter per game: a quiz about it (e.g. "hide and seek quiz") keeps the quiz starter.
+  try { return turnIsGame(text) && !gameKitWants3D(text) && buildGameContract(text).genre !== 'quiz'; } catch { return false; }
 }
 
 export function idleStarterWanted(request: string | null | undefined): boolean {

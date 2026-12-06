@@ -8,7 +8,7 @@ import { withReplyLanguage, replyVoiceForRequest, replyLanguageBinding } from '.
 import { createSteeringHandoff, STEERING_YIELD_REASON, steeringSalvage, plannedHandoffOutcome, oneShotOutcomeRecord } from '../AgentV3/steeringHandoff';
 import { createSandboxAdmissionBudget, sandboxAdmissionActuator } from '../AgentV3/sandboxAdmissionBudget';
 import { routerOneAccountingScope, bindRouterOneAccountingScope, routerOneAbortController, recordRouterOneRequestId, cataloguePricedRouterOneClient, cataloguePricedRouterOneRunner, cataloguePricedRouterOneText, recordRouterOneScopeUsage, routerOneCostUnconfirmed, routerOneCatalogueBuildCharges, recordRouterOneEstimatedBill } from '../AI/RouterOne/catalogueAccounting';
-import { kitHeldBackHandoff, planKitRefreshAgainstSandbox } from '../lib/gameRecipeLayers';
+import { kitHeldBackHandoff, planKitRefreshAgainstSandbox, syncKitVersionStamp } from '../lib/gameRecipeLayers';
 import { weakBuildAdmissionAsk } from '../AgentV3/weakBuildAdmissionAsk';
 import { PRO_SANDBOX_FEE_PCT, proSandboxFee, proSandboxFeeFields, proSubtotalNotice } from '../AgentV3/proSandboxFee';
 import { canaryFetch } from '../AgentV3/reliability/canarySpendGuard';
@@ -19840,6 +19840,23 @@ async function noteBuildOutcome(
         }
       }
 
+      // 🧬 THE KIT VERSION STAMP (game-maker plan P6, E7 step 3): after the kit seed (a new build) or the kit refresh (an edit
+      // turn), record which kit version each kit file of this project is, in src/game/nb-kit-version.json. Only that file is
+      // written, only when its content would change, and never when it could not be read. Kill switch
+      // AGENTV3_KIT_VERSION_STAMP=off (default on). Best-effort: a failure leaves the project exactly as it was.
+      if (!isImportTurn && !projectModuleRef && (intent === 'new_build' || intent === 'edit_existing')) {
+        try {
+          const stampFiles = { ...(projectFilesAtTurnStart ?? {}), ...Object.fromEntries(writtenFiles) };
+          const stampResult = await syncKitVersionStamp(stampFiles, {
+            read: (p) => actuator.readFile(workspaceId, p),
+            write: async (p, c) => { await actuator.writeFile(workspaceId, p, c); writtenFiles.set(p, c); preseededGolden.set(p, c); },
+          });
+          if (stampResult === 'written') {
+            buildDiag.record({ phase: 'build', severity: 'info', code: 'KIT_VERSION_STAMP_WRITTEN', autoResolved: true,
+              message: 'Recorded which kit version each kit file of this game is, in src/game/nb-kit-version.json.' });
+          }
+        } catch { /* the stamp is bookkeeping: a failure leaves the project exactly as it was */ }
+      }
       // 📱 PER-GENRE TOUCH LAYOUT, NEW BUILDS ONLY (game-maker plan P6, E10 step 2): after the kit seed, a NEW build whose genre
       // is played with Left / Right pads (platformer, runner, fighting, sports) gets { movement: 'pads' } in its own
       // src/game/ui/touchLayoutChoice.ts. Only when that file is byte-exact the neutral kit version, and never on an edit turn,

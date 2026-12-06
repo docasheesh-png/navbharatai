@@ -57,6 +57,7 @@ import { recipeFilePool, isKnownKitVersion } from '../lib/gameRecipeLayers';
 import { isKnownSeedVersion } from './seedVersions';
 import { GAME_PLAYER_FILE, GAME_PLAYER_FILE_PATH, GAME_PLAYER_FILE_VARIANTS } from '../lib/GamePlayerBodyGenerator';
 import { GAME_FEATURES_INDEX, GAME_FEATURES_INDEX_PATH } from '../lib/GameOpenWorldGenerator';
+import { TOUCH_LAYOUT_CHOICE_PATH, padsTouchLayoutChoice } from '../lib/touchLayoutChoiceWriter';
 import { isUneditedGeneratedGameAssetFile } from './gameAssets/generatedAssetFiles';
 import { CAR_FILE_PATH, raceCarFile } from './carSwap';
 import { GAME_SEED_FILE_PATH, isUneditedGameSeedFile, STARTER_CAR_PAINTS } from '../lib/projectVariety';
@@ -173,7 +174,10 @@ export function isPlatformSeededFile(path: string | null | undefined, content: s
   // starter-chip templates: before the design kit last changed, every workspace was seeded with the kit of the day,
   // and that untouched `src/index.css` was graded as the user's code. Line endings and the ends of the file are
   // ignored (seedVersions.ts says why that forgives no edit); every other byte must match a version we wrote.
-  return isKnownSeedVersion(key, content, 'any');
+  if (isKnownSeedVersion(key, content, 'any')) return true;
+  // 📱 THE PER-GENRE TOUCH LAYOUT CHOICE (game-maker plan P6, E10): a NEW build may get { movement: 'pads' } in
+  // src/game/ui/touchLayoutChoice.ts. Only that exact platform content counts; one changed byte makes it the user's.
+  return key === TOUCH_LAYOUT_CHOICE_PATH && content === padsTouchLayoutChoice();
 }
 
 /**

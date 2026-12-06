@@ -2611,7 +2611,11 @@ describe('writtenFiles census — a new writer must consider the read-only (impo
     //      src/game/athree/config.ts) — the same skip, only when the words ask to change a layer of a game that has a plan;
     //      entered in preseededGolden. ✓.
     expect(SRC).toContain('mapLayerEditAtTurnStart({ skip: isImportTurn || !!projectModuleRef,');
-    expect(count).toBe(47);
+    // +1 (2026-12-06, game-maker plan P6, E10 step 2): the per-genre touch layout choice for a NEW build
+    //      (src/game/ui/touchLayoutChoice.ts) — `intent === 'new_build' && !projectModuleRef && !isImportTurn`, so never on a
+    //      read-only import/survey turn or an edit turn; it rewrites only a file that is byte-exact the neutral kit version,
+    //      read from the sandbox; entered in preseededGolden (the platform's work). Considered ✓.
+    expect(count).toBe(48);
   });
 
   it('the reviewer is gated on !isImportTurn, not just writtenFiles.size (build 77bd487b: infra writes defeated the size-only guard)', () => {

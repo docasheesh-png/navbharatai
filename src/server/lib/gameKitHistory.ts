@@ -781,7 +781,8 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "b7aaa4ed11fe6967859327f9aadae7d8fbde2cd032a191a572b868511342109b"
   ],
   "src/game/puzzle/flappy.ts": [
-    "04bf1b1b5ef6da2d8e16f84d6cc2bb997284ad20738510f045386d17434e9c71"
+    "04bf1b1b5ef6da2d8e16f84d6cc2bb997284ad20738510f045386d17434e9c71",
+    "60317ebfe5b0ecbd8321965ed3c2ddd8e57c233a41c83fb1f8648e249a115727"
   ],
   "src/game/puzzle/g2048.ts": [
     "19b64b93c011ff229b6862a270e4b01265768d8eb3522fa8caf09d66ae19f816"

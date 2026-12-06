@@ -1236,7 +1236,10 @@ export class FlappyGame extends PuzzleBase {
   protected onTap(): void { this.flapQueued = true; }
 
   protected update(dt: number): void {
-    if (this.flapQueued || this.input.wasPressed('jump') || this.input.wasPressed('up') || this.input.wasPressed('attack')) {
+    // NB-10: 'attack' is Mouse0 on the window, so clicking the menu's Play button counted as a flap: the bird flew up and fell
+    // to the ground about a second after Play, before the player touched anything. A click or tap on the game itself still
+    // flaps through onTap (the canvas pointer-up), and Space / up still flap.
+    if (this.flapQueued || this.input.wasPressed('jump') || this.input.wasPressed('up')) {
       this.flapQueued = false;
       this.started = true;
       this.vy = FLAP;

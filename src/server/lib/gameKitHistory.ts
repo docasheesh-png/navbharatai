@@ -1115,10 +1115,12 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "93553feeac83500f8dfd42b9d079e691bef337c20ca67a2e87df7e602f32ee36",
     "42541e5cd6c7f6797178733b2353b2b5a33c9cd35c1eb52ada094c8046a5df09",
     "c15ce676f57028136e5122b5f646312b23a16e50b27dbac449c7fb8937422980",
-    "a30d144a42b869dbaf3bf10b2c52dc6b1b77bb95086d28992c4b6fb1e9adc5d5"
+    "a30d144a42b869dbaf3bf10b2c52dc6b1b77bb95086d28992c4b6fb1e9adc5d5",
+    "1ee4423abcc8ba485aedd4340ddad83ca7a26f3038798c7de79e1e3ae09c5a8b"
   ],
   "src/game/ui/touchLayoutChoice.ts": [
-    "f551a462cba48429fa0feefe03a96db3d13dda4aa7ed5753f2e2f856745f8062"
+    "f551a462cba48429fa0feefe03a96db3d13dda4aa7ed5753f2e2f856745f8062",
+    "622c666ede2440542af94a7936ab296aae8a46ba8114c51b50e71c5d71083293"
   ],
   "src/game/ui/worldMap.ts": [
     "3767281a0741ee4e0f9723e51d4650b593f7b38aff265b5185f29f59deccb94f",

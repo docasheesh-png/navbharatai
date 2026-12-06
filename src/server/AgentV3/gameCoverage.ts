@@ -83,7 +83,7 @@ export const CANONICAL_GAMES: readonly CanonicalGame[] = [
   { id: 'sudoku', prompt: 'sudoku puzzle game banao', genre: 'puzzle', coverage: 'starter' },
   { id: '2048', prompt: '2048 puzzle game', genre: 'puzzle', coverage: 'starter' },
   { id: 'tetris', prompt: 'a tetris style falling blocks puzzle', genre: 'puzzle', coverage: 'starter' },
-  { id: 'quiz', prompt: 'GK quiz game banao timer ke saath', genre: 'quiz', coverage: 'kit-only' },
+  { id: 'quiz', prompt: 'GK quiz game banao timer ke saath', genre: 'quiz', coverage: 'starter' },
   { id: 'snake', prompt: 'classic snake game banao', genre: 'snake', coverage: 'starter' },
   { id: 'flappy', prompt: 'flappy bird jaisa game banao', genre: 'arcade', coverage: 'starter' },
   { id: 'breakout', prompt: 'a breakout brick breaker arcade game', genre: 'arcade', coverage: 'starter' },
@@ -101,7 +101,7 @@ export const CANONICAL_GAMES: readonly CanonicalGame[] = [
 ];
 
 /** The most canonical games that may be "kit-only" (the builder improvises). It may only ever go DOWN. */
-export const MAX_KIT_ONLY = 5; // the P3 / P5 ready starters (asked for through the seed's recipe inputs) are counted as starters since the scoreboard reads those inputs
+export const MAX_KIT_ONLY = 4; // the P3 / P5 ready starters (asked for through the seed's recipe inputs) are counted as starters since the scoreboard reads those inputs
 
 export interface CoverageRead {
   id: string;

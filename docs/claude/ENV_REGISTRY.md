@@ -5540,6 +5540,14 @@ cricket play; the match length and difficulty are `src/game/cricketRules.ts`. Th
 other ready starters. `off` switches it off: a cricket request then gets the flat kit and the cricket rules only, as before.
 A quiz about cricket never gets it.
 
+### AGENTV3_QUIZ_STARTER (code default: ON; not set in Cloud Run) — 2026-12-06
+
+A quiz / GK / trivia request (and Hindi क्विज़ / प्रश्नोत्तरी) that is not drawn in 3D gets the ready quiz game
+`src/game/quiz/QuizGame.ts` with the runtime (`src/server/lib/GameQuizStarter.ts`): start screen, one question at a time with
+four answers and a countdown, score and streak bonus, end screen with best score and Play again; bilingual built-in questions.
+The platform mounts it in `src/App.tsx` like the other ready starters. `off` switches it off: a quiz request then gets the
+shared kit only, as before. Quiz apps / websites are not games and never get it.
+
 ### AGENTV3_GAME_STARTER_AUTOMOUNT (code default: ON; not set in Cloud Run) — 2026-12-05
 
 Owner priority 3a (2026-12-05): the ready wave-1 starter (platformer, 2D runner, puzzle pack, rhythm, idle, zombie-wave

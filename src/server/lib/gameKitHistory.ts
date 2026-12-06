@@ -792,6 +792,9 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "83498a84016bacd76511a27ec007ad2bcbe638b755b9ef94bd0d45dd76182a45",
     "9c2614198051acbb7fbeb049d1de252469875f3964364280675837cf8c151061"
   ],
+  "src/game/quiz/QuizGame.ts": [
+    "4965b26acca8556075b1c1b8ccbfa93d7fc17a5a1654fbbe3cbeedd5c49ca593"
+  ],
   "src/game/rhythm/RhythmGame.ts": [
     "f7a95e3f2fa55b1417a998050e947c0656b6e33a2d5698db2fc44aa6ae4d49cf"
   ],

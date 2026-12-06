@@ -39,7 +39,7 @@ export type GenreFamily =
   | 'physics-sandbox'
   | 'archery' | 'hide-seek';
 
-export type StarterId = 'racing-road' | 'lane-runner' | 'open-world' | 'platformer-2d' | 'zombie-waves' | 'football-3d' | 'basketball-3d' | 'puzzle-pack' | 'rhythm' | 'idle' | 'physics-sandbox' | 'horror' | 'cricket-3d';
+export type StarterId = 'racing-road' | 'lane-runner' | 'open-world' | 'platformer-2d' | 'zombie-waves' | 'football-3d' | 'basketball-3d' | 'puzzle-pack' | 'rhythm' | 'idle' | 'physics-sandbox' | 'horror' | 'cricket-3d' | 'quiz';
 export type RulesKitId = 'india-games-pack' | 'fighting' | 'tower-defense';
 /** The same names as gameDesignDocument's PlaytestAdapter (kept here so the registry imports no design-doc code). */
 export type RegistryPlaytestAdapter = 'canvas-2d' | 'three-3d' | 'dom' | 'board' | 'puzzle' | 'racing' | 'shooter' | 'fighting';
@@ -79,7 +79,7 @@ export const GENRE_REGISTRY: readonly GenreRegistryRow[] = [
   row({ family: 'sports-football', starter: 'football-3d', rulesKit: 'india-games-pack', playtestAdapter: 'canvas-2d', defaultControls: ['joystick', 'pass', 'shoot'], assetSubjects: ['football', 'goal', 'player'], missing: '' }),
   row({ family: 'sports-basketball', starter: 'basketball-3d', rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['direction', 'shoot'], assetSubjects: ['basketball', 'hoop'], missing: '' }),
   row({ family: 'puzzle', starter: 'puzzle-pack', rulesKit: null, playtestAdapter: 'puzzle', defaultControls: ['tap', 'swipe'], assetSubjects: [], missing: 'other puzzles (word, jigsaw, crossword) have no starter; match-3 already gets the India games pack' }),
-  row({ family: 'quiz', starter: null, rulesKit: null, playtestAdapter: 'dom', defaultControls: ['tap'], assetSubjects: [], missing: '' }),
+  row({ family: 'quiz', starter: 'quiz', rulesKit: null, playtestAdapter: 'dom', defaultControls: ['tap'], assetSubjects: [], missing: '' }),
   row({ family: 'snake', starter: 'puzzle-pack', rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['direction'], assetSubjects: ['snake'], missing: '' }),
   row({ family: 'arcade', starter: 'puzzle-pack', rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['action'], assetSubjects: [], missing: 'other arcade games (not flappy / breakout) have no starter' }),
   row({ family: 'platformer', starter: 'platformer-2d', rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['direction', 'jump'], assetSubjects: ['hero', 'platform'], missing: '' }),

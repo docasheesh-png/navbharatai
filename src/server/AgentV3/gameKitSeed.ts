@@ -251,6 +251,8 @@ export function gameKitPlan(prompt: string | null | undefined, framework?: strin
   if (spaceShooterStarterWanted(text) && !flat.includes('generate_game_2d')) flat.push('generate_game_2d');
   // 🏹 The archery starter stands on the 2D canvas stage too.
   if (archeryStarterWanted(text) && !flat.includes('generate_game_2d')) flat.push('generate_game_2d');
+  // 🙈 The hide-and-seek starter stands on the 2D canvas stage too.
+  if (hideSeekStarterWanted(text) && !flat.includes('generate_game_2d')) flat.push('generate_game_2d');
   // A match-3 is a 'puzzle' to the genre reader, and its rules engine lives in the same pack (2026-11-20).
   if (genre === 'board' || genre === 'card' || sportsRulesWanted(text) || (genre === 'puzzle' && MATCH3.test(text))) flat.push('generate_board_games');
   return flat;
@@ -715,6 +717,24 @@ export function farmingStarterWanted(request: string | null | undefined, env: Re
   try { return turnIsGame(text) && !gameKitWants3D(text); } catch { return false; }
 }
 
+// 🙈 THE HIDE AND SEEK WORDS: hide and seek, hide & seek, hide-and-seek, lukka chhipi, Hindi लुका-छिपी / छुपन-छुपाई.
+const HIDE_SEEK_WORDS = /\bhide[\s-]*(?:and|&|n|\u2019n')[\s-]*seek\b|\blukka[\s-]*ch+i+pi\b|लुका[\s-]*छिपी|छुपन[\s-]*छुपाई/i;
+
+/**
+ * 🙈 Kill switch for the ready hide-and-seek starter. Default ON (owner rule t420u); only the exact word "off" switches it off, and
+ * a hide-and-seek request then gets the shared kit only, as before.
+ */
+export function hideSeekStarterEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return String(env.AGENTV3_HIDE_SEEK_STARTER ?? '').trim().toLowerCase() !== 'off';
+}
+
+/** Does the request get the ready hide-and-seek starter? A game the words call hide and seek, never one it says is 3D. PURE. */
+export function hideSeekStarterWanted(request: string | null | undefined, env: Record<string, string | undefined> = process.env): boolean {
+  const text = String(request ?? '');
+  if (!text.trim() || !HIDE_SEEK_WORDS.test(text) || !hideSeekStarterEnabled(env)) return false;
+  try { return turnIsGame(text) && !gameKitWants3D(text); } catch { return false; }
+}
+
 /** Does the request get the ready idle starter? Only a game the words call idle / tycoon / clicker, never one it says is 3D. PURE. */
 // 🚀 THE SPACE SHOOTER'S WORDS: space shooter, spaceship / rocket shooting, galaga / space invaders, and Hindi स्पेस शूटर.
 const SPACE_SHOOTER_WORDS = /\bspace[\s-]*shoot(?:er|ing)\b|\bspace[\s-]*invaders?\b|\bgalaga\b|\b(?:spaceship|space\s*ship|rocket)\s+(?:shoot(?:er|ing)|game)\b|स्पेस\s*शूटर/i;
@@ -772,6 +792,8 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
       if (spaceShooterStarterWanted(request)) return { spaceShooterStarter: true };
       // 🏹 THE ARCHERY STARTER: a flat archery request gets the ready archery game with the 2D kit.
       if (archeryStarterWanted(request)) return { archeryStarter: true };
+      // 🙈 THE HIDE AND SEEK STARTER: a flat hide-and-seek request gets the ready hide-and-seek game with the 2D kit.
+      if (hideSeekStarterWanted(request)) return { hideSeekStarter: true };
     } catch { /* no reading: the 2D kit as before */ }
   }
   // 🎮 THE USER'S RULES, AS DATA (game factory, admin 2026-11-24): the runtime writes them to src/game/gameRules.ts and its

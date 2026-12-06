@@ -97,11 +97,11 @@ export const CANONICAL_GAMES: readonly CanonicalGame[] = [
   { id: 'horror', prompt: 'ek horror game banao, andhere ghar me bhoot', genre: 'unknown', coverage: 'starter' },
   { id: 'idle-tycoon', prompt: 'an idle tycoon game where I run a chai shop and upgrade it', genre: 'unknown', coverage: 'starter' },
   { id: 'rhythm', prompt: 'a rhythm game where you tap to the beat of the music', genre: 'unknown', coverage: 'starter' },
-  { id: 'hide-seek', prompt: 'hide and seek game banao bachon ke liye', genre: 'unknown', coverage: 'kit-only' },
+  { id: 'hide-seek', prompt: 'hide and seek game banao bachon ke liye', genre: 'unknown', coverage: 'starter' },
 ];
 
 /** The most canonical games that may be "kit-only" (the builder improvises). It may only ever go DOWN. */
-export const MAX_KIT_ONLY = 1; // the P3 / P5 ready starters (asked for through the seed's recipe inputs) are counted as starters since the scoreboard reads those inputs
+export const MAX_KIT_ONLY = 0; // the P3 / P5 ready starters (asked for through the seed's recipe inputs) are counted as starters since the scoreboard reads those inputs
 
 export interface CoverageRead {
   id: string;

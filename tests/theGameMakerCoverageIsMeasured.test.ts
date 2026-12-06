@@ -40,8 +40,9 @@ describe('the coverage benchmark', () => {
   it('the summary says the honest numbers', () => {
     const s = coverageSummary(board);
     expect(s).toMatch(/^Game-maker coverage: \d+ of 50 canonical games/);
-    // The sandbox moved up: the ready voxel starter is laid down (P5, E5 #9).
-    expect(s).toMatch(/Builder improvises: .*hide-seek/);
+    // Every canonical game now has a ready starter, a rules engine or a genre kit: quiz, space shooter, archery, farming and
+    // hide-and-seek got their own starters, so the builder improvises none of them.
+    expect(s).toMatch(/Builder improvises: none\./);
     expect(s).not.toMatch(/Builder improvises: .*sandbox/);
   });
 });

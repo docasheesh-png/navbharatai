@@ -5573,6 +5573,14 @@ to plant (seeds cost coins), crops grow in real time (also while the game is clo
 more plots; bilingual labels; play coins only, kept by the runtime's economy. The platform mounts it in `src/App.tsx` like the
 other ready starters. `off` switches it off: the request then gets the shared kit only, as before.
 
+### AGENTV3_HIDE_SEEK_STARTER (code default: ON; not set in Cloud Run) — 2026-12-06
+
+A hide-and-seek / lukka-chhipi request (Hindi लुका-छिपी) that is not drawn in 3D gets the ready hide-and-seek game
+`src/game/hideseek/HideSeekGame.ts` with the 2D kit (`src/server/lib/GameHideSeekStarter.ts`, on the 2D canvas stage): a
+playground seen from above; friends hide while you count; drag your seeker (or arrow keys) and tap a hiding spot next to you to
+look behind it; find every friend before the time runs out; 3 levels; bilingual hints; Play again. The platform mounts it in
+`src/App.tsx` like the other ready starters. `off` switches it off: the request then gets the shared kit only, as before.
+
 ### AGENTV3_GAME_STARTER_AUTOMOUNT (code default: ON; not set in Cloud Run) — 2026-12-05
 
 Owner priority 3a (2026-12-05): the ready wave-1 starter (platformer, 2D runner, puzzle pack, rhythm, idle, zombie-wave

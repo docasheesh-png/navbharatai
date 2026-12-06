@@ -14,6 +14,7 @@
  */
 import { createHash } from 'node:crypto';
 import { GAME_KIT_HISTORY } from './gameKitHistory';
+import { isNotFoundError } from '../AgentV3/fsErrors';
 
 export type KitVersionHistory = Readonly<Record<string, readonly string[]>>;
 
@@ -169,8 +170,7 @@ export async function syncKitVersionStamp(
     existing = await ports.read(KIT_VERSION_STAMP_PATH);
   } catch (err) {
     // Not found = absent; any other failure = unreadable, left as it is.
-    const msg = String((err as { message?: string })?.message ?? err);
-    if (/not.?found|ENOENT|404/i.test(msg)) existing = null; else return 'unreadable';
+    if (isNotFoundError(err)) existing = null; else return 'unreadable';
   }
   const plan = planKitVersionStamp(projectFiles, existing, true, history);
   if (!plan) {

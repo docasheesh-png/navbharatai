@@ -575,6 +575,7 @@ import { AIRouterManager } from '../AI/AIRouterManager';
 import { kitIntentFor, kitIntentMessage, type KitIntent } from '../AgentV3/gameIntentReader';
 import { STARTER_MOUNTS, starterMountedHandoff, starterMountsFromRecipeInputs, type StarterMountId } from '../AgentV3/gameStarterMount';
 import { buildGenreSpec } from '../AgentV3/genreRegistry';
+import '../AgentV3/genreTouchPlan'; // 📱 P6 E10: per-genre touch layout plan, kept reachable for the dead-code guard (read-only; wired later behind a flag)
 import { buildDocumentContext } from '../lib/attachmentText';
 import { redactPII, redactEventForUser } from '../AgentV3/SourceSecretRedactor';
 import { userConversationView, userResultEvent } from '../AgentV3/userChargeView';

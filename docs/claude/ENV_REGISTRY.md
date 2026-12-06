@@ -5540,3 +5540,12 @@ instead of waiting for the builder to mount it. Only when exactly ONE starter wa
 the open-world starter are never mounted over), only when the starter file is on disk, and only while `src/App.tsx` is
 still our untouched starter. A flat starter is mounted in a `useEffect` into a full-size div and disposed on unmount. `off`
 switches it off (App.tsx as before).
+
+### AGENTV3_GENRE_TOUCH_LAYOUT (code default: ON; not set in Cloud Run) — 2026-12-06
+
+Game-maker plan P6, E10 (owner design agreed 2026-12-06: touch layout is an opt-in option that defaults to today's
+behaviour). Every game ships `src/game/ui/touchLayoutChoice.ts`, neutral (`{}` = today's joystick). After the kit seed of a
+NEW build whose genre-registry family is played with Left / Right pads (platformer, runner, fighting, sports), the route
+(`src/server/routes/agentv3.ts`, `src/server/lib/touchLayoutChoiceWriter.ts`) writes `{ movement: 'pads' }` into that file,
+only when it is byte-exact the neutral kit version. Edit turns never write it, and a kit refresh only ever brings the
+neutral file, so an existing game's controls never change. `off` switches it off (new builds keep the joystick).

@@ -19842,7 +19842,7 @@ async function noteBuildOutcome(
       // 🧬 THE KIT VERSION STAMP (game-maker plan P6, E7 step 3): after the kit seed (a new build) or the kit refresh (an edit
       // turn), record which kit version each kit file of this project is, in src/game/nb-kit-version.json. Only that file is
       // written, only when its content would change, and never when it could not be read. Kill switch
-      // AGENTV3_KIT_VERSION_STAMP=on (default off for now). Best-effort: a failure leaves the project exactly as it was.
+      // AGENTV3_KIT_VERSION_STAMP=off (default on). Best-effort: a failure leaves the project exactly as it was.
       if (!isImportTurn && !projectModuleRef && (intent === 'new_build' || intent === 'edit_existing')) {
         try {
           const stampFiles = { ...(projectFilesAtTurnStart ?? {}), ...Object.fromEntries(writtenFiles) };

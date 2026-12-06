@@ -5522,13 +5522,13 @@ FILLS a gap: a family the keywords already named is never overridden, and a requ
 keyword reading exactly as before. At most one call per build turn, recorded in the build's llmCalls ledger. `off`
 switches it off (no call).
 
-### AGENTV3_KIT_VERSION_STAMP (code default: OFF; not set in Cloud Run) — 2026-12-06
+### AGENTV3_KIT_VERSION_STAMP (code default: ON; not set in Cloud Run) — 2026-12-06
 
-Game-maker plan P6 (E7, kit versioning), step 2. When `on`, the platform plans (and, once wired into the build path, writes)
+Game-maker plan P6 (E7, kit versioning), step 2. The platform writes (step 3: after the kit seed of a new build and the kit refresh of an edit turn)
 one small JSON file `src/game/nb-kit-version.json` that records, for each game-kit file the project holds, whether it is the
 current kit version, an older untouched kit version, or edited (`src/server/lib/gameKitVersion.ts`). The stamp is not a kit
-file and is never imported by the game. Default OFF: only the exact word `on` switches it on. The plan only ever names the
-stamp path; a stamp that cannot be read is left as it is. Nothing in the build path calls it yet.
+file and is never imported by the game. Default ON (owner rule t420u); `off` switches it off. Only the
+stamp path is ever written, only when its content would change; a stamp that cannot be read is left as it is.
 
 ### AGENTV3_GAME_STARTER_AUTOMOUNT (code default: ON; not set in Cloud Run) — 2026-12-05
 

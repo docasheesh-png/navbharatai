@@ -7231,6 +7231,14 @@ The admin picked a car from the game library. It showed in the preview, but once
 ### 2026-12-04 — Q-3756 closed: #4652 merged
 - The game-highway verge (`ROAD_VERGE`, `tests/theLandNeverRisesThroughTheRoad.test.ts`) is on `main`. Watch the next phone build for any
   land sliver over a highway near the player. Its sibling in the map's own road network stays open as Q-3768.
+## 2026-12-04 — Q-3768: the map's own roads keep a flat verge (local until #4658 merges)
+
+- **Problem:** land drawn over the asphalt of every planned town (failedbr #2558–#2561 class, found fixing Q-3756). On the phone tier: 1,142 of 5,212 asphalt points in a hill town (worst 1.90 m) and 3.74 m at a grid town's junction.
+- **Root cause:** the terrain is drawn on a grid, and the carve sloped from the kerb, so triangles with one corner on the slope were drawn over the road. This is the same class as Q-3756, here in the sibling carve (`roads.ts`).
+- **Fix:** a verge for every road, plaza and junction pad. It is a per-point length that fades to 0 at bridges, circuits and runways, and ends, together with its shoulder, before water. A switch-shaped verge failed the cliff tests with a 4 m wall at a river's edge; that is why it fades instead.
+- **Result:** phone tier, hill / grid / organic towns: 1,142 / 2,244 / 1,553 points → 220 / 96 / 95. Worst 3.74 → 0.82 m.
+- **Lock:** `tests/theLandNeverRisesThroughTheRoad.test.ts`, with three towns at every tier. With the fix reverted, all three fail.
+- **Open:** the residue is Q-3773 (first written as Q-3769, an ID another session took on `main` first): road legs too close at different heights, grade breaks in the profile, and land height taken from the wrong part of a bend.
 
 ### 2026-12-05 — Q-3730: a write that began before account deletion cannot land after it
 - One marker, `accountErasureStartedAt` on `session_revocations/{uid}`, written by DELETE /api/profile before any eraser
@@ -7266,3 +7274,13 @@ merged 2026-11-26) were still listed as "FIX IN PR" in `BUILD_REPORT_QUEUE.md`. 
 test (ledger above, 2026-11-26). The rows are removed from the open table and their IDs appended to
 `docs/claude/BUILD_REPORT_QUEUE_CLOSED.txt`. Still open from failedbr #2523/#2525: Q-3461 and Q-3469, both
 🟡 BLOCKED on an admin decision.
+
+## 2026-12-05 — #4682 CI red: the road verge cost the build-time robot check its 8 s
+
+- **Problem:** CI failed three time-budget tests. One was the battle-royale island's build-time robot check, which must finish within 8 s in a worker.
+- **Root cause:** the verge's first form sampled water up to 40 times per road point when building a region, and asked the water again on every carve call as a guard. The 8 km island's in-thread check went from 3.6 s to 5.0 s.
+- **Fix:**
+  - The rivers and lakes' own geometry (`planWaterIndex.waterDistance`) says whether any water is within a point's reach. A dry point is neither sampled nor guarded. A pad uses the exact distance. Without that geometry, the old sampling and the guard remain.
+  - `eachCandidate` skips segments and pads beyond the verge plus the widest shoulder, and reuses one candidate object instead of allocating one per candidate.
+- **Result:** answers are identical to the bit (hashes of heightAt/roadAt over four worlds, and the verges of six). The island's check is back to 3.6 s, the same as `main`. A planned town's heightAt is still about 1.5× `main`, because the verge genuinely adds candidates within reach.
+- **Lock:** `tests/theRoadVergeDoesNotReadTheWaterEverywhere.test.ts`. With the fix reverted, 2 of its 3 tests fail.

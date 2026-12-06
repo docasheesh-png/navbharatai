@@ -892,7 +892,7 @@ import { state, addScore, setStatus } from './core/state';
 import { Entities } from './systems/entities';
 import { holdItem } from './play/playerBody';
 import {
-  cricketLayout, createCricketPlay, summary, checkCricketLayout,
+  cricketLayout, createCricketPlay, summary,
   STUMPS_HEIGHT, STUMPS_WIDTH, PITCH_WIDTH,
   type CricketPlay,
 } from './board/cricket';

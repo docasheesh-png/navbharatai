@@ -56,7 +56,8 @@ export function currentKitId(history: KitVersionHistory = GAME_KIT_HISTORY): str
 export function kitFileVersion(path: string, content: string, history: KitVersionHistory = GAME_KIT_HISTORY): KitFileVersion | null {
   const versions = history[path];
   if (!versions || versions.length === 0) return null;
-  const i = versions.indexOf(sha(content));
+  // The newest occurrence: a version that shipped again later is the later one.
+  const i = versions.lastIndexOf(sha(content));
   const latest = versions.length;
   if (i < 0) return { path, state: 'edited', version: null, latest, behind: null };
   const version = i + 1;
@@ -92,4 +93,56 @@ export function kitVersionReport(
       edited: files.filter((f) => f.state === 'edited').length,
     },
   };
+}
+
+/**
+ * 🧬 STEP 2 — A VERSION STAMP IN THE PROJECT (game-maker plan P6, E7). One small JSON file, `src/game/nb-kit-version.json`,
+ * records which kit version each kit file in the project is, so a later turn (or a per-module upgrade) can read it without
+ * re-reading the kit history's meaning. The stamp is NOT a kit file and is never imported by the game, so it cannot change
+ * how a game plays or compiles. It is written only when AGENTV3_KIT_VERSION_STAMP=on (default off), and only when its
+ * content would change. Writing the stamp never touches any other file.
+ */
+export const KIT_VERSION_STAMP_PATH = 'src/game/nb-kit-version.json';
+
+/** Default OFF: only the exact word "on" switches the stamp on. PURE (reads env). */
+export function kitVersionStampEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return String(env.AGENTV3_KIT_VERSION_STAMP ?? '').trim().toLowerCase() === 'on';
+}
+
+export interface KitVersionStamp {
+  format: 1;
+  /** The current kit's id when the stamp was written. */
+  kitId: string;
+  /** Kit files the project holds: path → its state and version. */
+  files: Record<string, { state: KitFileVersionState; version: number | null; latest: number }>;
+}
+
+/** The stamp's content for a report. Stable: sorted keys, 2-space indent, trailing newline. PURE. */
+export function kitVersionStampContent(report: KitVersionReport): string {
+  const files: KitVersionStamp['files'] = {};
+  for (const f of [...report.files].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))) {
+    files[f.path] = { state: f.state, version: f.version, latest: f.latest };
+  }
+  const stamp: KitVersionStamp = { format: 1, kitId: report.kitId, files };
+  return `${JSON.stringify(stamp, null, 2)}\n`;
+}
+
+/**
+ * What to write for the stamp, or null when nothing should be written: the flag is off, the project holds no kit file at
+ * all (not a kit game), the existing stamp already says the same, or the existing stamp cannot be read (left as it is).
+ * `existingStamp`: the stamp file's content, null when absent, undefined when present but unreadable. PURE.
+ */
+export function planKitVersionStamp(
+  projectFiles: Readonly<Record<string, string | null | undefined>>,
+  existingStamp: string | null | undefined,
+  enabled: boolean = kitVersionStampEnabled(),
+  history: KitVersionHistory = GAME_KIT_HISTORY,
+): { path: string; content: string } | null {
+  if (!enabled) return null;
+  if (existingStamp === undefined) return null;
+  const report = kitVersionReport(projectFiles, history);
+  if (report.files.length === 0) return null;
+  const content = kitVersionStampContent(report);
+  if (existingStamp === content) return null;
+  return { path: KIT_VERSION_STAMP_PATH, content };
 }

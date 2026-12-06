@@ -64,3 +64,10 @@ describe('the kit version of a game is known per file', () => {
     expect(project).toEqual(copy);
   });
 });
+
+describe('a version that shipped again later', () => {
+  it('is read as its newest occurrence', () => {
+    const h = { 'src/game/c.ts': [sha('c1'), sha('c2'), sha('c1'), sha('c3')] };
+    expect(kitFileVersion('src/game/c.ts', 'c1', h)).toEqual({ path: 'src/game/c.ts', state: 'older-kit', version: 3, latest: 4, behind: 1 });
+  });
+});

@@ -30,7 +30,7 @@ interface ImportMeta { glob: any; env: any; }
 declare namespace JSX { interface IntrinsicElements { [name: string]: any } interface IntrinsicAttributes { key?: unknown } type Element = any; }
 `;
 
-describe('the voxel starter typechecks beside the runtime', () => {
+describe('the RTS starter typechecks beside the runtime', () => {
   it('has no type errors', () => {
     const files: Record<string, string> = Object.assign({}, ...Object.values(GAME_RECIPES).map((g) => g().files));
     const sandbox = generateRtsStarter().files;

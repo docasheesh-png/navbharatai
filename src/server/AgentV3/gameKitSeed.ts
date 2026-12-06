@@ -758,7 +758,8 @@ export function spaceShooterStarterWanted(request: string | null | undefined, en
 }
 
 // 🏹 THE ARCHERY WORDS: archery, bow and arrow, Hindi तीरंदाज़ी / तीर से निशाना.
-const ARCHERY_WORDS = /\barchery\b|\bbow[\s-]*(?:and|&)[\s-]*arrows?\b|तीरंदाज़ी|तीरंदाजी|तीर\s*से\s*निशान/i;
+// Roman-Hindi spellings of तीरंदाज़ी (teerandazi, tirandazi, teer andaazi…) and "teer se nishana", plus dhanush-baan (bow and arrow).
+const ARCHERY_WORDS = /\barchery\b|\bbow[\s-]*(?:and|&)[\s-]*arrows?\b|तीरंदाज़ी|तीरंदाजी|तीर\s*से\s*निशान|\b(?:teer|tir|tiir)[\s-]*an*da+z+i?\b|\b(?:teer|tir)\s+(?:se\s+)?nishan\w*|\bdhanush[\s-]*(?:baan|ban|teer)\b|धनुष[\s-]*बाण/i;
 
 /**
  * 🏹 Kill switch for the ready archery starter. Default ON (owner rule t420u); only the exact word "off" switches it off, and an

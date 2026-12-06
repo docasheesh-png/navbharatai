@@ -30,6 +30,19 @@ describe('an archery request gets the ready archery starter', () => {
       expect(mounted(t), t).toBe('archery');
     }
   });
+  it('roman-Hindi archery (teerandazi, tirandazi, teer se nishana, dhanush baan) gets the archery starter with the 2D kit', () => {
+    for (const t of ['teerandazi game', 'tirandazi game', 'teer andaazi game', 'teer-andazi game', 'teerandaz game', 'teer se nishana lagao game', 'dhanush baan game', 'धनुष बाण गेम']) {
+      expect(starters(t), t).toEqual(['archery']);
+      expect(inputsOf(t).plan, t).toContain('generate_game_2d');
+      expect(mounted(t), t).toBe('archery');
+    }
+  });
+  it('roman-Hindi archery keeps the one-starter rules: a quiz about it keeps the quiz starter, a 3D one gets no flat starter, and the kill switch still turns it off', () => {
+    expect(starters('teerandazi quiz game')).toEqual(['quiz']);
+    expect(starters('3d teerandazi game')).toEqual([]);
+    process.env.AGENTV3_ARCHERY_STARTER = 'off';
+    expect(starters('teerandazi game')).toEqual([]);
+  });
   it('a 3D archery request gets no flat archery starter; the space shooter starter is unchanged', () => {
     expect(starters('3d archery game')).toEqual([]);
     expect(starters('space shooter game banao')).toEqual(['spaceshooter']);

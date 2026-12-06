@@ -36,6 +36,7 @@ import { puzzleStarterFiles, PUZZLE_STARTERS, type PuzzleStarterId } from './Gam
 import { INDIC_GAME_STRINGS, INDIC_GAME_LANGUAGES } from './gameStringsIndic';
 import { RHYTHM_STAGE_PATH, RHYTHM_STAGE, RHYTHM_STARTER_PATH, RHYTHM_STARTER } from './GameRhythmStarter';
 import { IDLE_STARTER_PATH, IDLE_STARTER } from './GameIdleStarter';
+import { QUIZ_STARTER_PATH, QUIZ_STARTER } from './GameQuizStarter';
 
 /** The nine Indian-language tables, as TypeScript the kit's strings.ts compiles (JSON is valid TS; no backtick inside). */
 const INDIC_TABLES = INDIC_GAME_LANGUAGES.map((l) => '  ' + l + ': ' + JSON.stringify(INDIC_GAME_STRINGS[l]) + ',').join('\n');
@@ -3299,7 +3300,7 @@ function puzzleInstructions(ids: readonly PuzzleStarterId[]): string {
     + '\nMount the game the user asked for once from src/App.tsx. Make it the user\'s game by editing it or its options; never write a second copy of it.';
 }
 
-export function generateGameRuntime(include?: string[], opts: { rules?: unknown; combat?: unknown; puzzleStarters?: readonly PuzzleStarterId[]; rhythmStarter?: boolean; idleStarter?: boolean } = {}): GameRuntimeResult {
+export function generateGameRuntime(include?: string[], opts: { rules?: unknown; combat?: unknown; puzzleStarters?: readonly PuzzleStarterId[]; rhythmStarter?: boolean; idleStarter?: boolean; quizStarter?: boolean } = {}): GameRuntimeResult {
   const wanted = Array.isArray(include) && include.length
     ? new Set(include.map((s) => String(s || '').trim().toLowerCase()).filter(Boolean))
     : null;
@@ -3352,6 +3353,8 @@ export function generateGameRuntime(include?: string[], opts: { rules?: unknown;
   // with the runtime.
   const idle = opts.idleStarter === true;
   if (idle) files[IDLE_STARTER_PATH] = IDLE_STARTER;
+  // ❓ THE QUIZ STARTER: a quiz / GK / trivia request gets the ready quiz game with the runtime (the one layer every flat game gets).
+  if (opts.quizStarter === true) files[QUIZ_STARTER_PATH] = QUIZ_STARTER;
 
   return {
     files,
@@ -3411,6 +3414,14 @@ export function generateGameRuntime(include?: string[], opts: { rules?: unknown;
           + 'src/App.tsx: import { mountIdleGame } from \'./game/idle/IdleGame\'; const game = mountIdleGame(ref.current) in a useEffect '
           + 'on a full-size <div ref={ref} />, and game.dispose() on unmount. Make it the user\'s tycoon by editing IDLE_BUSINESSES '
           + '(names, icons, prices, rates) or its options; never write a second idle game beside it.'
+        : '') +
+      (opts.quizStarter === true
+        ? '\n❓ THE QUIZ GAME ALREADY PLAYS ON DISK: src/game/quiz/QuizGame.ts — a start screen, one question at a time with four '
+          + 'answers and a countdown (a time-out counts as wrong), the right answer shown after each tap, a score and streak bonus, '
+          + 'and an end screen with the best score and Play again; the built-in questions are bilingual (English and Hindi). Mount it '
+          + 'once from src/App.tsx: import { mountQuizGame } from \'./game/quiz/QuizGame\'; const game = mountQuizGame(ref.current) in a '
+          + 'useEffect on a full-size <div ref={ref} />, and game.dispose() on unmount. Make it the user\'s quiz by passing '
+          + 'options.questions (or editing QUIZ_QUESTIONS); never write a second quiz game beside it.'
         : ''),
   };
 }

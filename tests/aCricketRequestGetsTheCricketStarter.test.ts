@@ -37,7 +37,7 @@ describe('a cricket request gets the ready 3D cricket starter', () => {
   it('a 2D cricket game and a cricket quiz get no cricket starter', () => {
     expect(starters('2d cricket game')).toEqual([]);
     expect(is3D('2d cricket game')).toBe(false);
-    expect(starters('cricket quiz game')).toEqual([]);
+    expect(starters('cricket quiz game'), 'a cricket quiz is a quiz: it gets the quiz starter, not the 3D cricket one').toEqual(['quiz']);
   });
 
   it('one starter per game: cricket with football keeps the football starter; football and basketball are unchanged', () => {

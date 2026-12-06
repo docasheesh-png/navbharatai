@@ -674,6 +674,24 @@ export function rtsWanted(request: string | null | undefined): boolean {
   try { return turnIsGame(text) && !namesFlatGame(text); } catch { return false; }
 }
 
+// ❓ The quiz family's words: quiz, GK, trivia, question-answer, and Hindi क्विज़ / प्रश्नोत्तरी / सामान्य ज्ञान.
+const QUIZ_WORDS = /\bquiz\b|\bgk\b|\btrivia\b|\bquestion[\s-]?answer|क्विज़|क्विज|प्रश्नोत्तरी|सामान्य\s*ज्ञान/i;
+
+/**
+ * ❓ Kill switch for the ready quiz starter. Default ON (owner rule t420u); only the exact word "off" switches it off, and a
+ * quiz request then gets the shared kit only, as before.
+ */
+export function quizStarterEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return String(env.AGENTV3_QUIZ_STARTER ?? '').trim().toLowerCase() !== 'off';
+}
+
+/** Does the request get the ready quiz starter? A game the words call quiz / GK / trivia, never one it says is 3D. PURE. */
+export function quizStarterWanted(request: string | null | undefined, env: Record<string, string | undefined> = process.env): boolean {
+  const text = String(request ?? '');
+  if (!text.trim() || !QUIZ_WORDS.test(text) || !quizStarterEnabled(env)) return false;
+  try { return turnIsGame(text) && !gameKitWants3D(text); } catch { return false; }
+}
+
 /** Does the request get the ready idle starter? Only a game the words call idle / tycoon / clicker, never one it says is 3D. PURE. */
 export function idleStarterWanted(request: string | null | undefined): boolean {
   const text = String(request ?? '');
@@ -709,8 +727,10 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
     // 💰 THE IDLE TYCOON STARTER (game-maker plan P3, E5 #7): an idle / tycoon / clicker request gets the ready idle game
     // with the runtime (the runtime is the one layer every flat game gets, and it holds the economy).
     const idleStarter = idleStarterWanted(request);
-    return rules.length || hasCombat || puzzleStarters.length || rhythmStarter || idleStarter
-      ? { ...(rules.length ? { rules } : {}), ...(hasCombat ? { combat } : {}), ...(puzzleStarters.length ? { puzzleStarters } : {}), ...(rhythmStarter ? { rhythmStarter: true } : {}), ...(idleStarter ? { idleStarter: true } : {}) }
+    // ❓ THE QUIZ STARTER: a quiz / GK / trivia request gets the ready quiz game with the runtime.
+    const quizStarter = quizStarterWanted(request);
+    return rules.length || hasCombat || puzzleStarters.length || rhythmStarter || idleStarter || quizStarter
+      ? { ...(rules.length ? { rules } : {}), ...(hasCombat ? { combat } : {}), ...(puzzleStarters.length ? { puzzleStarters } : {}), ...(rhythmStarter ? { rhythmStarter: true } : {}), ...(idleStarter ? { idleStarter: true } : {}), ...(quizStarter ? { quizStarter: true } : {}) }
       : undefined;
   }
   // The spawner imports the 3D world (gameRecipeLayers.ts); a 2D game takes every other system.

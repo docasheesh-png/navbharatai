@@ -1,6 +1,6 @@
 /**
  * 🧬 Game-maker plan P6 (E7, step 2): a version stamp `.navbharatai/kit-version.json` records which kit version each kit file
- * in a project is. Behind a flag, default OFF. Migration safety: the plan writes ONLY the stamp path, never a game file;
+ * in a project is. Behind a flag, default ON (kill switch =off). Migration safety: the plan writes ONLY the stamp path, never a game file;
  * an existing game without a stamp gets one only when switched on; an unreadable stamp is left as it is.
  */
 import { describe, expect, it } from 'vitest';
@@ -16,11 +16,11 @@ const HISTORY = {
 };
 
 describe('the flag', () => {
-  it('is off unless exactly "on"', () => {
-    expect(kitVersionStampEnabled({})).toBe(false);
+  it('is on by default; only "off" switches it off', () => {
+    expect(kitVersionStampEnabled({})).toBe(true);
     expect(kitVersionStampEnabled({ AGENTV3_KIT_VERSION_STAMP: 'off' })).toBe(false);
-    expect(kitVersionStampEnabled({ AGENTV3_KIT_VERSION_STAMP: 'true' })).toBe(false);
-    expect(kitVersionStampEnabled({ AGENTV3_KIT_VERSION_STAMP: ' ON ' })).toBe(true);
+    expect(kitVersionStampEnabled({ AGENTV3_KIT_VERSION_STAMP: ' OFF ' })).toBe(false);
+    expect(kitVersionStampEnabled({ AGENTV3_KIT_VERSION_STAMP: 'on' })).toBe(true);
   });
 });
 
@@ -112,5 +112,13 @@ describe('syncing the stamp through ports (migration safety)', () => {
     const p = ports(null);
     expect(await syncKitVersionStamp({ 'src/App.tsx': 'app' }, p, true, HISTORY)).toBe('no-kit');
     expect(p.writes).toEqual([]);
+  });
+
+  it('with the default flag, an existing game gets only the stamp; its own files are untouched', async () => {
+    const before = JSON.stringify(project);
+    const p = ports(null);
+    expect(await syncKitVersionStamp(project, p, kitVersionStampEnabled({}), HISTORY)).toBe('written');
+    expect(p.writes.map(([path]) => path)).toEqual([KIT_VERSION_STAMP_PATH]);
+    expect(JSON.stringify(project)).toBe(before);
   });
 });

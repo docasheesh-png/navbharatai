@@ -61,6 +61,7 @@ import { TOUCH_LAYOUT_CHOICE_PATH, platformTouchLayoutChoices } from '../lib/tou
 import { isUneditedGeneratedGameAssetFile } from './gameAssets/generatedAssetFiles';
 import { CAR_FILE_PATH, raceCarFile } from './carSwap';
 import { GAME_SEED_FILE_PATH, isUneditedGameSeedFile, STARTER_CAR_PAINTS } from '../lib/projectVariety';
+import { KIT_VERSION_STAMP_PATH } from '../lib/gameKitVersion';
 
 /**
  * path → every byte-exact content NavBharatAI itself seeds at that path.
@@ -175,9 +176,20 @@ export function isPlatformSeededFile(path: string | null | undefined, content: s
   // and that untouched `src/index.css` was graded as the user's code. Line endings and the ends of the file are
   // ignored (seedVersions.ts says why that forgives no edit); every other byte must match a version we wrote.
   if (isKnownSeedVersion(key, content, 'any')) return true;
+  // 🧬 THE KIT VERSION STAMP (game-maker plan P6, E7): src/game/nb-kit-version.json is bookkeeping the platform writes about
+  // the kit, never the user's app — its content changes with the project's kit files, so no fixed index can hold it.
+  if (key === KIT_VERSION_STAMP_PATH && isKitVersionStampContent(content)) return true;
   // 📱 THE PER-GENRE TOUCH LAYOUT CHOICE (game-maker plan P6, E10): a NEW build may get { movement: 'pads' } in
   // src/game/ui/touchLayoutChoice.ts. Only that exact platform content counts; one changed byte makes it the user's.
   return key === TOUCH_LAYOUT_CHOICE_PATH && platformTouchLayoutChoices().includes(content);
+}
+
+/** Is this the platform's own kit version stamp (format 1, a kitId and a files map)? PURE. */
+function isKitVersionStampContent(content: string): boolean {
+  try {
+    const v = JSON.parse(content) as { format?: unknown; kitId?: unknown; files?: unknown };
+    return !!v && typeof v === 'object' && v.format === 1 && typeof v.kitId === 'string' && !!v.files && typeof v.files === 'object';
+  } catch { return false; }
 }
 
 /**

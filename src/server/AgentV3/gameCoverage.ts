@@ -16,7 +16,8 @@
 // (the playtest and GAME_PROOF say that). PURE.
 
 import { buildGameContract, type GameGenre } from './gameIntent';
-import { gameKitPlan } from './gameKitSeed';
+import { gameKitPlan, gameKitRecipeInput } from './gameKitSeed';
+import { starterMountsFromRecipeInputs } from './gameStarterMount';
 import { worldSettingFrom } from './worldSetting';
 import type { MapPlaceKind } from './mapGrowthIntent';
 
@@ -42,14 +43,14 @@ export const CANONICAL_GAMES: readonly CanonicalGame[] = [
   { id: 'car-race', prompt: 'ek 3D car racing game banao jisme nitro aur drift ho', genre: 'racing', coverage: 'starter' },
   { id: 'bike-race', prompt: 'bike racing game banao highway par traffic ke saath', genre: 'racing', coverage: 'starter' },
   { id: 'kart', prompt: 'a kart racing game with items and a lap timer', genre: 'racing', coverage: 'starter' },
-  { id: 'bus-driving', prompt: 'bus driving simulator game, passengers ko stop par utaro', genre: 'simulator', coverage: 'kit-only' },
-  { id: 'train-sim', prompt: 'train simulator game banao, signal aur station ke saath', genre: 'simulator', coverage: 'kit-only' },
-  { id: 'flight-sim', prompt: '3d flight simulator game banao, plane udao aur land karo', genre: 'simulator', coverage: 'kit-only' },
+  { id: 'bus-driving', prompt: 'bus driving simulator game, passengers ko stop par utaro', genre: 'simulator', coverage: 'starter' },
+  { id: 'train-sim', prompt: 'train simulator game banao, signal aur station ke saath', genre: 'simulator', coverage: 'starter' },
+  { id: 'flight-sim', prompt: '3d flight simulator game banao, plane udao aur land karo', genre: 'simulator', coverage: 'starter' },
   { id: 'boat-race', prompt: 'boat racing game on a river', genre: 'racing', coverage: 'starter' },
   // Runners
   { id: 'endless-runner', prompt: 'subway surfers jaisa endless runner game banao', genre: 'runner', coverage: 'starter', note: 'a named runner title (Subway Surfers) is now drawn in 3D, so the LaneRunner starter is laid down (#4561); an unnamed runner is 3D too since P1a (Q-3483)' },
   { id: 'temple-runner', prompt: 'an endless runner through a jungle temple with coins and jumps', genre: 'runner', coverage: 'starter', note: 'an unnamed runner is now drawn in 3D too, so the LaneRunner starter is laid down (P1a, Q-3483)' },
-  { id: 'dino-runner', prompt: 'chrome dino jaisa runner game, cactus se bacho', genre: 'runner', coverage: 'kit-only' },
+  { id: 'dino-runner', prompt: 'chrome dino jaisa runner game, cactus se bacho', genre: 'runner', coverage: 'starter' },
   // Open worlds, places
   { id: 'gta-city', prompt: 'gta jaisa open world game banao jisme gaadi chura sako aur police peeche aaye', genre: 'rpg', places: ['city'], coverage: 'starter', note: 'a GTA-style world is now on foot even when the request names a car, so the on-foot starter is laid on the big map (P1a, Q-3484)' },
   { id: 'village-life', prompt: 'ek gaon ka open world game banao jisme ghar, kuan aur sadak ho', genre: 'rpg', places: ['village'], coverage: 'starter' },
@@ -59,8 +60,8 @@ export const CANONICAL_GAMES: readonly CanonicalGame[] = [
   // Shooters
   { id: 'bgmi', prompt: 'mujhe bgmi jaisa game chahiye, bada map aur parachute', genre: 'shooter', coverage: 'starter' },
   { id: 'free-fire', prompt: 'free fire jaisa battle royale game banao', genre: 'shooter', coverage: 'starter' },
-  { id: 'fps', prompt: 'a first person shooter with enemies, health and a restart button', genre: 'shooter', coverage: 'kit-only' },
-  { id: 'zombie', prompt: 'zombie shooting survival game banao, waves me zombie aaye', genre: 'shooter', coverage: 'kit-only' },
+  { id: 'fps', prompt: 'a first person shooter with enemies, health and a restart button', genre: 'shooter', coverage: 'starter' },
+  { id: 'zombie', prompt: 'zombie shooting survival game banao, waves me zombie aaye', genre: 'shooter', coverage: 'starter' },
   { id: 'space-shooter', prompt: 'space shooter game with asteroids and a boss', genre: 'shooter', coverage: 'kit-only' },
   { id: 'archery', prompt: 'archery game banao, teer se nishana lagao', genre: 'unknown', coverage: 'kit-only' },
   // Fighting and strategy
@@ -68,7 +69,7 @@ export const CANONICAL_GAMES: readonly CanonicalGame[] = [
   { id: 'boxing', prompt: 'a boxing game against a computer opponent', genre: 'fighting', coverage: 'genre-kit' },
   { id: 'kushti', prompt: 'kushti wala game banao, dangal me ladai', genre: 'fighting', coverage: 'genre-kit' },
   { id: 'tower-defense', prompt: 'tower defense game banao, qila bachao', genre: 'strategy', coverage: 'genre-kit' },
-  { id: 'rts', prompt: 'a real time strategy game where I build a base and an army', genre: 'strategy', coverage: 'kit-only' },
+  { id: 'rts', prompt: 'a real time strategy game where I build a base and an army', genre: 'strategy', coverage: 'starter' },
   // India games pack
   { id: 'chess', prompt: 'chess game banao computer ke against', genre: 'board', coverage: 'rules' },
   { id: 'ludo', prompt: 'ludo game banao 4 players ke liye', genre: 'board', coverage: 'rules' },
@@ -76,31 +77,31 @@ export const CANONICAL_GAMES: readonly CanonicalGame[] = [
   { id: 'snakes', prompt: 'saanp seedhi (snakes and ladders) game banao', genre: 'board', coverage: 'rules' },
   { id: 'teen-patti', prompt: 'teen patti card game banao, sirf points ke saath', genre: 'card', coverage: 'rules' },
   { id: 'business', prompt: 'business (vyapaar) board game banao', genre: 'board', coverage: 'rules' },
-  { id: 'cricket', prompt: 'cricket game banao jisme batting aur bowling ho', genre: 'sports', coverage: 'rules' },
+  { id: 'cricket', prompt: 'cricket game banao jisme batting aur bowling ho', genre: 'sports', coverage: 'starter', note: 'the ready 3D cricket batting starter is laid down with the shell (P3, E5 #3); Q-3493 family' },
   { id: 'match3', prompt: 'candy crush jaisa match-3 game', genre: 'puzzle', coverage: 'rules' },
   // Puzzles, arcade, quiz
-  { id: 'sudoku', prompt: 'sudoku puzzle game banao', genre: 'puzzle', coverage: 'kit-only' },
-  { id: '2048', prompt: '2048 puzzle game', genre: 'puzzle', coverage: 'kit-only' },
-  { id: 'tetris', prompt: 'a tetris style falling blocks puzzle', genre: 'puzzle', coverage: 'kit-only' },
+  { id: 'sudoku', prompt: 'sudoku puzzle game banao', genre: 'puzzle', coverage: 'starter' },
+  { id: '2048', prompt: '2048 puzzle game', genre: 'puzzle', coverage: 'starter' },
+  { id: 'tetris', prompt: 'a tetris style falling blocks puzzle', genre: 'puzzle', coverage: 'starter' },
   { id: 'quiz', prompt: 'GK quiz game banao timer ke saath', genre: 'quiz', coverage: 'kit-only' },
-  { id: 'snake', prompt: 'classic snake game banao', genre: 'snake', coverage: 'kit-only' },
-  { id: 'flappy', prompt: 'flappy bird jaisa game banao', genre: 'arcade', coverage: 'kit-only' },
-  { id: 'breakout', prompt: 'a breakout brick breaker arcade game', genre: 'arcade', coverage: 'kit-only' },
-  { id: 'platformer', prompt: 'mario jaisa platformer game banao', genre: 'platformer', coverage: 'kit-only' },
+  { id: 'snake', prompt: 'classic snake game banao', genre: 'snake', coverage: 'starter' },
+  { id: 'flappy', prompt: 'flappy bird jaisa game banao', genre: 'arcade', coverage: 'starter' },
+  { id: 'breakout', prompt: 'a breakout brick breaker arcade game', genre: 'arcade', coverage: 'starter' },
+  { id: 'platformer', prompt: 'mario jaisa platformer game banao', genre: 'platformer', coverage: 'starter' },
   // Sports beyond the pack
-  { id: 'football-3d', prompt: '3d football game banao, goal karo', genre: 'sports', coverage: 'rules', note: 'the 3D branch now lays the India games pack with the football rules (P1a, Q-3493)' },
-  { id: 'basketball', prompt: 'basketball shooting game', genre: 'sports', coverage: 'kit-only' },
+  { id: 'football-3d', prompt: '3d football game banao, goal karo', genre: 'sports', coverage: 'starter', note: 'the 3D branch now lays the India games pack with the football rules (P1a, Q-3493)' },
+  { id: 'basketball', prompt: 'basketball shooting game', genre: 'sports', coverage: 'starter' },
   // Sandbox, survival, simulation, others
-  { id: 'sandbox', prompt: 'minecraft jaisa block building sandbox game banao', genre: 'unknown', coverage: 'starter', starterFits: false, note: 'the open-world map is laid down, but there is no block placing / breaking (voxel) kit (Q-3485)' },
+  { id: 'sandbox', prompt: 'minecraft jaisa block building sandbox game banao', genre: 'unknown', coverage: 'starter', note: 'the ready voxel starter (break and place blocks) is laid down with the shell, with no big map beside it (P5, E5 #9; Q-3485 closed)' },
   { id: 'farming', prompt: 'farming simulator game banao, khet me fasal ugao', genre: 'simulator', coverage: 'kit-only' },
-  { id: 'horror', prompt: 'ek horror game banao, andhere ghar me bhoot', genre: 'unknown', coverage: 'kit-only' },
-  { id: 'idle-tycoon', prompt: 'an idle tycoon game where I run a chai shop and upgrade it', genre: 'unknown', coverage: 'kit-only' },
-  { id: 'rhythm', prompt: 'a rhythm game where you tap to the beat of the music', genre: 'unknown', coverage: 'kit-only' },
+  { id: 'horror', prompt: 'ek horror game banao, andhere ghar me bhoot', genre: 'unknown', coverage: 'starter' },
+  { id: 'idle-tycoon', prompt: 'an idle tycoon game where I run a chai shop and upgrade it', genre: 'unknown', coverage: 'starter' },
+  { id: 'rhythm', prompt: 'a rhythm game where you tap to the beat of the music', genre: 'unknown', coverage: 'starter' },
   { id: 'hide-seek', prompt: 'hide and seek game banao bachon ke liye', genre: 'unknown', coverage: 'kit-only' },
 ];
 
 /** The most canonical games that may be "kit-only" (the builder improvises). It may only ever go DOWN. */
-export const MAX_KIT_ONLY = 24; // endless-runner moved up with #4561; temple-runner, gta-city and football-3d moved up with P1a
+export const MAX_KIT_ONLY = 5; // the P3 / P5 ready starters (asked for through the seed's recipe inputs) are counted as starters since the scoreboard reads those inputs
 
 export interface CoverageRead {
   id: string;
@@ -121,8 +122,12 @@ export function coverageOf(prompt: string): Omit<CoverageRead, 'id'> {
   try { genre = buildGameContract(prompt).genre; } catch { /* unknown */ }
   const places = worldSettingFrom(prompt).places.map((p) => p.kind);
   const plan = gameKitPlan(prompt, 'vite-react');
+  // ▶️ THE READY STARTERS OF P3 AND P5 (platformer, 2D runner, puzzle pack, rhythm, idle, zombie-wave arena, football,
+  // basketball, physics sandbox, horror, bus, train, flight, voxel, RTS) are asked for by the seed through the recipe inputs,
+  // not by a recipe name of their own. Read the same inputs the starter mount reads, so the scoreboard counts them.
+  const readyStarters = starterMountsFromRecipeInputs(plan.map((r) => gameKitRecipeInput(r, plan, prompt)));
   const coverage: CoverageClass = plan.length === 0 ? 'not-a-game'
-    : plan.includes('generate_open_world') || (plan.includes('generate_game_shell') && (genre === 'racing' || genre === 'runner')) ? 'starter'
+    : readyStarters.length > 0 || plan.includes('generate_open_world') || (plan.includes('generate_game_shell') && (genre === 'racing' || genre === 'runner')) ? 'starter'
       : plan.includes('generate_board_games') ? 'rules'
         : plan.includes('generate_genre_kits') ? 'genre-kit'
           : 'kit-only';

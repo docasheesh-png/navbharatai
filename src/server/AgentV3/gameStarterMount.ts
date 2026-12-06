@@ -8,7 +8,7 @@ import { isOurStarterFile, starterTemplates } from './starterFragment';
 export type StarterMountId =
   | 'platformer' | 'runner2d' | 'rhythm' | 'idle'
   | 'sudoku' | '2048' | 'tetris' | 'snake' | 'flappy' | 'breakout'
-  | 'zombie' | 'football' | 'basketball' | 'physics' | 'horror' | 'busdriving' | 'trainsim' | 'flightsim' | 'voxel' | 'rts';
+  | 'zombie' | 'football' | 'basketball' | 'cricket' | 'physics' | 'horror' | 'busdriving' | 'trainsim' | 'flightsim' | 'voxel' | 'rts';
 
 /** Default ON; only the exact word "off" switches it off. PURE (reads env). */
 export function gameStarterAutoMountEnabled(env: Record<string, string | undefined> = process.env): boolean {
@@ -36,6 +36,7 @@ export const STARTER_MOUNTS: Readonly<Record<StarterMountId, StarterEntry>> = {
   zombie: { kind: 'react', path: 'src/game/ZombieWavesGame.tsx', component: 'ZombieWavesGame', label: 'zombie-wave arena' },
   football: { kind: 'react', path: 'src/game/FootballGame.tsx', component: 'FootballGame', label: '3D football' },
   basketball: { kind: 'react', path: 'src/game/BasketballGame.tsx', component: 'BasketballGame', label: '3D basketball' },
+  cricket: { kind: 'react', path: 'src/game/CricketGame.tsx', component: 'CricketGame', label: '3D cricket' },
   physics: { kind: 'react', path: 'src/game/PhysicsSandboxGame.tsx', component: 'PhysicsSandboxGame', label: 'physics sandbox' },
   horror: { kind: 'react', path: 'src/game/HorrorGame.tsx', component: 'HorrorGame', label: 'horror house' },
   trainsim: { kind: 'react', path: 'src/game/TrainSimGame.tsx', component: 'TrainSimGame', label: 'train simulator' },
@@ -61,6 +62,7 @@ export function starterMountsFromRecipeInputs(inputs: ReadonlyArray<Record<strin
     if (input.zombieWavesStarter === true) add('zombie');
     if (input.footballStarter === true) add('football');
     if (input.basketballStarter === true) add('basketball');
+    if (input.cricketStarter === true) add('cricket');
     if (input.physicsSandboxStarter === true) add('physics');
     if (input.horrorStarter === true) add('horror');
     if (input.trainSimStarter === true) add('trainsim');

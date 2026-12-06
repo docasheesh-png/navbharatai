@@ -40,6 +40,8 @@ describe('the coverage benchmark', () => {
   it('the summary says the honest numbers', () => {
     const s = coverageSummary(board);
     expect(s).toMatch(/^Game-maker coverage: \d+ of 50 canonical games/);
-    expect(s).toMatch(/Builder improvises: .*sandbox/);
+    // The sandbox moved up: the ready voxel starter is laid down (P5, E5 #9).
+    expect(s).toMatch(/Builder improvises: .*hide-seek/);
+    expect(s).not.toMatch(/Builder improvises: .*sandbox/);
   });
 });

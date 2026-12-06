@@ -39,7 +39,7 @@ const ALL_PUZZLES = ['sudoku', '2048', 'tetris', 'snake', 'flappy', 'breakout'] 
 describe('the mounted starter App typechecks', () => {
   it('for every wave-1 starter', () => {
     const files: Record<string, string> = Object.assign({}, ...Object.values(GAME_RECIPES).map((g) => g().files));
-    Object.assign(files, generateGameShell(undefined, { zombieWavesStarter: true, footballStarter: true, basketballStarter: true, physicsSandboxStarter: true, horrorStarter: true, busDrivingStarter: true, trainSimStarter: true, flightSimStarter: true, voxelStarter: true, rtsStarter: true }).files);
+    Object.assign(files, generateGameShell(undefined, { zombieWavesStarter: true, footballStarter: true, basketballStarter: true, physicsSandboxStarter: true, horrorStarter: true, busDrivingStarter: true, trainSimStarter: true, flightSimStarter: true, voxelStarter: true, rtsStarter: true, cricketStarter: true }).files);
     Object.assign(files, generateGame2D(undefined, { platformerStarter: true, runner2DStarter: true }).files);
     Object.assign(files, generateGameRuntime(undefined, { puzzleStarters: [...ALL_PUZZLES], rhythmStarter: true, idleStarter: true } as never).files);
     const ids = Object.keys(STARTER_MOUNTS) as StarterMountId[];

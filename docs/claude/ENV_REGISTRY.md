@@ -5530,6 +5530,16 @@ current kit version, an older untouched kit version, or edited (`src/server/lib/
 file and is never imported by the game. Default ON (owner rule t420u); `off` switches it off. Only the
 stamp path is ever written, only when its content would change; a stamp that cannot be read is left as it is.
 
+### AGENTV3_CRICKET_STARTER (code default: ON; not set in Cloud Run) — 2026-12-06
+
+Game-maker plan P3 (E5 #3). A cricket request drawn in 3D — a plain "cricket game banao" and Hindi "क्रिकेट गेम" are 3D
+unless the user says 2D — gets the ready 3D cricket batting game `src/game/CricketGame.tsx` with the shell
+(`src/server/lib/GameSportsStarters.ts`): the ground, pitch, stumps, boundary and stands, the batter at the popping crease
+facing the bowler, and tap Shot as the ball reaches the bat. Timing, ball flight and scoring are the India games pack's tested
+cricket play; the match length and difficulty are `src/game/cricketRules.ts`. The platform mounts it in `src/App.tsx` like the
+other ready starters. `off` switches it off: a cricket request then gets the flat kit and the cricket rules only, as before.
+A quiz about cricket never gets it.
+
 ### AGENTV3_GAME_STARTER_AUTOMOUNT (code default: ON; not set in Cloud Run) — 2026-12-05
 
 Owner priority 3a (2026-12-05): the ready wave-1 starter (platformer, 2D runner, puzzle pack, rhythm, idle, zombie-wave

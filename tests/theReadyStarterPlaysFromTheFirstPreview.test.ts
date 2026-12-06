@@ -59,7 +59,8 @@ describe('the ready starter is chosen for the first preview', () => {
     expect(mountsFor('racing game 3d')).toBeNull();
     expect(mountsFor('endless runner')).toBeNull();
     expect(mountsFor('gta open world game')).toBeNull();
-    expect(mountsFor('cricket game')).toBeNull();
+    // The 3D cricket starter (P3, E5 #3) is mounted the same way.
+    expect(mountsFor('cricket game')).toBe('cricket');
     expect(mountsFor('make a todo app')).toBeNull();
   });
 

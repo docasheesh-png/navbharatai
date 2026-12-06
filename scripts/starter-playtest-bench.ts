@@ -139,6 +139,8 @@ export interface StarterBenchRow {
 
 /** Hard stop for one playtest process (the playtest's own budget is 90 s; this also covers a hung browser launch). */
 export const PLAYTEST_HARD_TIMEOUT_MS = 240_000;
+/** The playtest clock for the bench's own copy of the playtest script (the production playtest budget is 90 s). */
+export const BENCH_PLAYTEST_BUDGET_MS = 180_000;
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -241,6 +243,71 @@ const STATE_OUT_NEW = `\n  try { out.nbState = nbState; } catch (e) { /* probe o
 
 
 
+// ── NB-10 (second bench pass): three probes the playtest's own gestures miss ─────────────────────────────────────────────
+// 1. SWIPE PUZZLES (snake, 2048, Tetris) count a swipe only when the finger lifts within 800 ms of touching down. The phone
+//    stage's joystick probe holds the finger for 600 ms after moving it (~850 ms in all), so it never reads as a swipe and
+//    the phone score was 0. The bench adds quick swipes (up, then left) after that probe, before the phone snapshot, dispatched inside the
+//    page so touch-to-lift is a few ms even when the machine is loaded.
+// 2. HIDE-AND-SEEK covers the screen for a 5 s "Counting…" phase after Play and ignores movement until it ends. The bench
+//    waits (at most 8 s) until the state hook says counting is over, on the desktop page and on the phone page.
+// 3. PHYSICS SANDBOX places props when the ground is clicked; arrows and drags do nothing there. The bench adds a
+//    "ground click" control (five clicks on the ground) to the desktop control steps.
+const QUICK_PHONE_SWIPE_OLD = `    await mp.touchscreen.tap(mbox.x + mbox.w * 0.85, mbox.y + mbox.h * 0.8).catch(() => {});
+    await mp.waitForTimeout(300);
+    const t2 = await shot(mp, mbox);`;
+const QUICK_PHONE_SWIPE_NEW = `    await mp.touchscreen.tap(mbox.x + mbox.w * 0.85, mbox.y + mbox.h * 0.8).catch(() => {});
+    await mp.waitForTimeout(300);
+    // NB-10 bench: quick swipes (up, then left) dispatched INSIDE the page as pointer events straight on the canvas, so the
+    // touch-to-lift time is a few ms whatever the machine load. Swipe puzzles ignore a swipe that lasts 800 ms or more, and
+    // touch events sent from outside through CDP took ~2 s per step on a loaded machine (measured).
+    try {
+      const nbSwipe = (dx, dy) => mp.evaluate(([dx, dy]) => {
+        const c = [...document.querySelectorAll('canvas')].sort((a, b) => b.getBoundingClientRect().width * b.getBoundingClientRect().height - a.getBoundingClientRect().width * a.getBoundingClientRect().height)[0];
+        if (!c) return false;
+        const r = c.getBoundingClientRect();
+        const x0 = r.left + r.width * 0.5, y0 = r.top + r.height * 0.55;
+        const mk = (type, x, y) => new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, button: 0, buttons: type === 'pointerup' ? 0 : 1 });
+        c.dispatchEvent(mk('pointerdown', x0, y0));
+        c.dispatchEvent(mk('pointermove', x0 + dx / 2, y0 + dy / 2));
+        c.dispatchEvent(mk('pointermove', x0 + dx, y0 + dy));
+        c.dispatchEvent(mk('pointerup', x0 + dx, y0 + dy));
+        return true;
+      }, [dx, dy]);
+      await nbSwipe(0, -120);
+      await mp.waitForTimeout(500);
+      await nbSwipe(-120, 0);
+      await mp.waitForTimeout(500);
+    } catch (e) { /* probe only */ }
+    const t2 = await shot(mp, mbox);`;
+
+const nbCounting = (pg: string) => `${pg}.evaluate(() => { try { const g = window.__nbGame; const s = g && typeof g.state === 'function' ? g.state() : null; return !!(s && s.hideSeek && s.hideSeek.counting); } catch (e) { return false; } }).catch(() => false)`;
+const waitCounting = (pg: string) => `  // NB-10 bench: hide-and-seek — wait past the "Counting…" phase (at most 8 s).
+  for (let nbC = 0; nbC < 16 && await ${nbCounting(pg)}; nbC++) await ${pg}.waitForTimeout(500);
+`;
+const COUNT_DESKTOP_OLD = `  enter('driving it with the keyboard');
+`;
+const COUNT_PHONE_OLD = `    const t0 = await shot(mp, mbox);
+`;
+
+const GROUND_OLD = `  out.moves = moves;
+`;
+const GROUND_NEW = `  // NB-10 bench: physics sandbox — clicking the ground places props (the game's own control).
+  await step('ground click', async () => {
+    for (const [gx, gy] of [[0.3, 0.4], [0.5, 0.5], [0.7, 0.4], [0.4, 0.62], [0.6, 0.62]]) {
+      await page.mouse.click(box.x + box.w * gx, box.y + box.h * gy).catch(() => {});
+      await page.waitForTimeout(350);
+    }
+  });
+  out.moves = moves;
+`;
+
+export interface BenchProbeOptions {
+  /** Hide-and-seek: wait past the counting phase before the controls. */
+  waitForCounting?: boolean;
+  /** Physics sandbox: add a ground-click control. */
+  groundClicks?: boolean;
+}
+
 // When the playtest clock runs out after the keyboard stage, the watchdog sends what was measured and exits before the end
 // of the script — so the state snapshots are attached there too.
 const STATE_PARTIAL_OLD = `    say({ ...out, ok: true, partial: true, unfinished: out.stage, phoneChecked: out.phoneChecked === true });`;
@@ -248,15 +315,21 @@ const STATE_PARTIAL_NEW = `    try { if (typeof nbState !== 'undefined') out.nbS
     say({ ...out, ok: true, partial: true, unfinished: out.stage, phoneChecked: out.phoneChecked === true });`;
 
 /** Adds the state-hook probe to a generated playtest module. Returns the module unchanged (and ok=false) if an anchor moved. */
-export function instrumentPlaytestForState(module: string): { module: string; ok: boolean } {
+export function instrumentPlaytestForState(module: string, opts: BenchProbeOptions = {}): { module: string; ok: boolean } {
   const anchors: Array<[string, string]> = [
     [`  const moves = [];\n  let prev = b;\n`, `  const moves = [];\n  let prev = b;\n${STATE_PROBE_SNIPPET}`],
+    [QUICK_PHONE_SWIPE_OLD, QUICK_PHONE_SWIPE_NEW],
     [STATE_STEP_OLD, STATE_STEP_NEW],
     [STATE_PHONE_IDLE_OLD, STATE_PHONE_IDLE_NEW],
     [STATE_PHONE_OLD, STATE_PHONE_NEW],
     [STATE_OUT_OLD, STATE_OUT_NEW],
     [STATE_PARTIAL_OLD, STATE_PARTIAL_NEW],
   ];
+  if (opts.waitForCounting) {
+    anchors.push([COUNT_DESKTOP_OLD, COUNT_DESKTOP_OLD + waitCounting('page')]);
+    anchors.push([COUNT_PHONE_OLD, waitCounting('mp').replace(/^  /gm, '    ') + COUNT_PHONE_OLD]);
+  }
+  if (opts.groundClicks) anchors.push([GROUND_OLD, GROUND_NEW]);
   let out = module;
   for (const [a, b] of anchors) {
     if (out.split(a).length !== 2) return { module, ok: false };
@@ -515,11 +588,14 @@ export function domVerdict(r: DomProbeResult | null): { verdict: DomVerdict; why
   return { verdict: 'played-issues', why: `Drawn in the page: ${[desk.length ? `clicking "${desk[0]}" changed the game state` : '', phone.length ? `a phone tap on "${phone[0]}" changed the game state` : '', miss].filter(Boolean).join('; ')}.${err}` };
 }
 
-async function play(dir: string, pw: string): Promise<{ run: ReturnType<typeof parsePlaytest> | null; error?: string; stateProbe?: boolean }> {
+async function play(dir: string, pw: string, probes: BenchProbeOptions = {}): Promise<{ run: ReturnType<typeof parsePlaytest> | null; error?: string; stateProbe?: boolean }> {
   const srv = await serve(dir);
   try {
     const script = join(dir, 'playtest.mjs');
     const cfg = gamePlaytestConfig(srv.base) as Record<string, unknown>;
+    // NB-10 bench: the bench's own copy gets a longer clock (production playtest keeps 90 s). Several 3D starters ran past 90 s
+    // on a loaded machine and came back partial before the phone stage ("Phone not checked"), and hide-and-seek waits out its 5 s count.
+    cfg.budgetMs = BENCH_PLAYTEST_BUDGET_MS;
     const chromium = process.env.STARTER_BENCH_CHROMIUM?.trim();
     if (chromium) cfg.browserArgs = [...((cfg.browserArgs as string[]) ?? [])];
     let module = gamePlaytestModule(cfg, `import playwright from '${pw}';\nconst { chromium } = playwright;`);
@@ -527,7 +603,7 @@ async function play(dir: string, pw: string): Promise<{ run: ReturnType<typeof p
       // Optional explicit browser binary (e.g. a system Chrome). Only the launch line changes.
       module = module.replace('chromium.launch({ args: cfg.browserArgs })', `chromium.launch({ args: cfg.browserArgs, executablePath: ${JSON.stringify(chromium)} })`);
     }
-    const inst = instrumentPlaytestForState(module);
+    const inst = instrumentPlaytestForState(module, probes);
     module = inst.module;
     const stateProbe = inst.ok;
     writeFileSync(script, module);
@@ -617,7 +693,7 @@ async function main(): Promise<void> {
       row.why = d?.timedOut ? `The page probe did not finish within ${DOM_PROBE_HARD_TIMEOUT_MS / 1000} s and was stopped.` : dv.why;
     }
     else {
-      const { run, error, stateProbe } = await play(dir, pw);
+      const { run, error, stateProbe } = await play(dir, pw, { waitForCounting: c.id === 'hideseek', groundClicks: c.id === 'physics' });
       if (!run) { row.why = error ?? 'playtest wrote no result'; }
       else {
         const files: Record<string, string> = {};

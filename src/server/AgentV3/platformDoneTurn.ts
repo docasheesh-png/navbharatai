@@ -26,7 +26,7 @@ import { characterAsked, libraryMovesOf, PLAYER_FILE_PATH } from './characterSwa
 import { carAsked, useAsCarPrompt, CAR_FILE_PATH } from './carSwap';
 import { mapPlaceAsked, type PlaceKind } from './worldGrow';
 import { WORLD_FILE } from './growthGuard';
-import { libraryDisplayName, useAsCharacterPrompt, addToGamePrompt, MAP_PLACE_PREFIX } from './gameAssets/libraryThumbnails';
+import { libraryDisplayName, libraryDisplayNamesEverShown, useAsCharacterPrompt, addToGamePrompt, MAP_PLACE_PREFIX } from './gameAssets/libraryThumbnails';
 import { libraryActionsAtTurnStart, addEnemiesAtTurnStart, addPoliceAtTurnStart } from './growthTurn';
 import { templateRunResult } from './templateVerify';
 import { formatEta, formatEtaRange } from '../lib/BuildTimeEstimator';
@@ -50,6 +50,14 @@ export type PickerRequest =
 const squash = (s: string | null | undefined): string => String(s ?? '').normalize('NFKC').replace(/\s+/g, ' ').trim();
 
 /**
+ * Is `text` the instruction `compose` generates for this library id — under ANY name the screen has ever shown it by?
+ * The display name lost its batch code on 2026-12-05 ("Q7 Villager Man" became "Villager Man"); a request typed or
+ * saved before that, and the real report's own request, carry the old name and are still the same instruction.
+ */
+const isGeneratedInstruction = (text: string, id: string, compose: (row: { id: string; name: string }) => string | null): boolean =>
+  libraryDisplayNamesEverShown(id).some((name) => text === squash(compose({ id, name })));
+
+/**
  * The library action this request is — ONLY when the request is that action's generated instruction word for word
  * (whitespace aside). A request the user added anything to, or changed, is null: it asks for more than the action does.
  * PURE.
@@ -58,9 +66,9 @@ export function pickerOnlyRequest(prompt: string | null | undefined): PickerRequ
   const text = squash(prompt);
   if (!text) return null;
   const characterId = characterAsked(text);
-  if (characterId && text === squash(useAsCharacterPrompt({ id: characterId, name: libraryDisplayName(characterId) }))) return { kind: 'character', id: characterId };
+  if (characterId && isGeneratedInstruction(text, characterId, useAsCharacterPrompt)) return { kind: 'character', id: characterId };
   const carId = carAsked(text);
-  if (carId && text === squash(useAsCarPrompt({ id: carId, name: libraryDisplayName(carId) }))) return { kind: 'car', id: carId };
+  if (carId && isGeneratedInstruction(text, carId, useAsCarPrompt)) return { kind: 'car', id: carId };
   const place = mapPlaceAsked(text);
   if (place && text === squash(addToGamePrompt({ id: `${MAP_PLACE_PREFIX}${place}`, name: place }))) return { kind: 'map-place', place };
   return null;

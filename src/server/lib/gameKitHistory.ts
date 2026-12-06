@@ -52,6 +52,9 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
   "src/game/BusDrivingGame.tsx": [
     "7d538dee826d5b6015cf258e9e729c0edf0ec5e870f8c32f12e6895728ee2930"
   ],
+  "src/game/CricketGame.tsx": [
+    "8eda16d96c6cf13b509c4aa78529a245e0db30a3d03b6b094b1df1ae755f0118"
+  ],
   "src/game/FlightSimGame.tsx": [
     "4cbd9c96a19d93e8bcddd1d2212a2220ad7ad37638278ca86ef3e66feb5d8be6"
   ],

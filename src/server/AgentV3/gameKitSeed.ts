@@ -422,6 +422,22 @@ function zombieArenaFromZombieWord(text: string): boolean {
   return zombieWordAddsArena(text) && !largeWorldIntent(requestOwnWords(text)).wants;
 }
 
+/**
+ * 🏏 Kill switch for the ready 3D cricket starter (game-maker plan P3, E5 #3). Default ON (owner rule t420u); only the exact
+ * word "off" switches it off, and a cricket request then gets the flat kit and the India games pack's cricket rules, as before.
+ */
+export function cricketStarterEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return String(env.AGENTV3_CRICKET_STARTER ?? '').trim().toLowerCase() !== 'off';
+}
+
+/** A cricket game (not a quiz about cricket) that gets the ready 3D cricket starter. PURE. */
+export function cricketStarterWanted(request: string | null | undefined, env: Record<string, string | undefined> = process.env): boolean {
+  const text = String(request ?? '');
+  // One starter per game: a request that also names football or basketball keeps that sport's starter.
+  if (!CRICKET.test(text) || FOOTBALL.test(text) || BASKETBALL.test(text) || !cricketStarterEnabled(env) || !turnIsGame(text)) return false;
+  try { return buildGameContract(text).genre !== 'quiz'; } catch { return true; }
+}
+
 export function starterSportOrZombieGame(text: string): boolean {
   if (!turnIsGame(text)) return false;
   try { if (buildGameContract(text).genre === 'quiz') return false; } catch { /* no contract */ }
@@ -454,6 +470,9 @@ export function gameKitWants3D(prompt: string | null | undefined): boolean {
   // starters for these (the 3D football match, the 3D basketball shooting game, the zombie-wave arena) are 3D, so a plain
   // "football game" / "basketball game" / "zombie game" — and Hindi "फुटबॉल गेम" — got the flat kit and no starter.
   if (starterSportOrZombieGame(text)) return !sportOrZombieDrawnFlat(text);
+  // 🏏 A CRICKET GAME IS 3D UNLESS THE USER SAYS 2D (game-maker plan P3, E5 #3): the ready cricket batting starter is a 3D
+  // ground, so a plain "cricket game banao" — and Hindi "क्रिकेट गेम" — got the flat kit and the rules only.
+  if (cricketStarterWanted(text)) return !namesFlatGame(text);
   // 🕯️ A HORROR GAME IS A DARK 3D HOUSE (game-maker plan P5, E5 #11): first-person corridors, fog and a flashlight
   // need the 3D shell; a horror request got the flat kit and the builder wrote the house by hand. 3D unless it says 2D.
   if (horrorWordAddsHouse(text)) return !namesFlatGame(text);
@@ -742,11 +761,13 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
     // ⚽🏀 THE 3D SPORTS STARTERS (game-maker plan P3, E5 #3): a football or basketball request drawn in 3D gets the ready
     // match / shooting game with the shell. Cricket has its own rules kit and no starter yet; a game the request says is 2D
     // gets neither.
-    const sports: { footballStarter?: boolean; basketballStarter?: boolean } = {};
+    const sports: { footballStarter?: boolean; basketballStarter?: boolean; cricketStarter?: boolean } = {};
     try {
       if (gameKitWants3D(request) && !namesFlatGame(request)) {
         if (FOOTBALL.test(request)) sports.footballStarter = true;
         if (BASKETBALL.test(request)) sports.basketballStarter = true;
+        // 🏏 THE 3D CRICKET STARTER (game-maker plan P3, E5 #3): a cricket request drawn in 3D gets the ready batting game.
+        if (cricketStarterWanted(request)) sports.cricketStarter = true;
       }
     } catch { /* no reading: the shell as before */ }
     // 🧱 THE PHYSICS SANDBOX STARTER (game-maker plan P5, E5 #12): a physics sandbox request gets the ready sandbox (crates,
@@ -779,12 +800,13 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
     // carry two starters: the user's own words win, and the intent line only fills a gap when those words chose no starter.
     const own = requestOwnWords(request);
     if (own !== request) {
-      const ownSports: { footballStarter?: boolean; basketballStarter?: boolean } = {};
+      const ownSports: { footballStarter?: boolean; basketballStarter?: boolean; cricketStarter?: boolean } = {};
       // The sport is named in the user's own words; the 3D view may come from the intent line.
       try {
         if (gameKitWants3D(request) && !namesFlatGame(own)) {
           if (FOOTBALL.test(own)) ownSports.footballStarter = true;
           if (BASKETBALL.test(own)) ownSports.basketballStarter = true;
+          if (cricketStarterWanted(own)) ownSports.cricketStarter = true;
         }
       } catch { /* no reading */ }
       if (Object.keys(ownSports).length > 0) return { include, ...ownSports };
@@ -832,6 +854,7 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
       // then the physics sandbox, then the zombie arena, then the horror house, then the bus driving simulator.
       if (sports.footballStarter) return { include, footballStarter: true };
       if (sports.basketballStarter) return { include, basketballStarter: true };
+      if (sports.cricketStarter) return { include, cricketStarter: true };
       if (physicsSandbox) return { include, physicsSandboxStarter: true };
       if (horror) return { include, horrorStarter: true };
       // The user's own words named another kind that has a ready starter module in the shell (the racing road, the lane
@@ -847,13 +870,13 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
     // zombie arena, so the shell never carries two starters.
     // The physics sandbox starter wins over the zombie arena too, the same order the intent-line rule uses (sport, then the
     // physics sandbox, then the zombie arena).
-    const zombieOnly = zombie && !sports.footballStarter && !sports.basketballStarter && !physicsSandbox && !horror && !busDriving && !trainSim && !flightSim && !voxel && !rts;
-    const horrorOnly = horror && !sports.footballStarter && !sports.basketballStarter && !physicsSandbox;
-    const busOnly = busDriving && !sports.footballStarter && !sports.basketballStarter && !physicsSandbox && !horror;
-    const trainOnly = trainSim && !sports.footballStarter && !sports.basketballStarter && !physicsSandbox && !horror && !busDriving;
-    const flightOnly = flightSim && !sports.footballStarter && !sports.basketballStarter && !physicsSandbox && !horror && !busDriving && !trainSim;
-    const voxelOnly = voxel && !sports.footballStarter && !sports.basketballStarter && !physicsSandbox && !horror && !busDriving && !trainSim && !flightSim;
-    const rtsOnly = rts && !sports.footballStarter && !sports.basketballStarter && !physicsSandbox && !horror && !busDriving && !trainSim && !flightSim && !voxel;
+    const zombieOnly = zombie && !sports.footballStarter && !sports.basketballStarter && !sports.cricketStarter && !physicsSandbox && !horror && !busDriving && !trainSim && !flightSim && !voxel && !rts;
+    const horrorOnly = horror && !sports.footballStarter && !sports.basketballStarter && !sports.cricketStarter && !physicsSandbox;
+    const busOnly = busDriving && !sports.footballStarter && !sports.basketballStarter && !sports.cricketStarter && !physicsSandbox && !horror;
+    const trainOnly = trainSim && !sports.footballStarter && !sports.basketballStarter && !sports.cricketStarter && !physicsSandbox && !horror && !busDriving;
+    const flightOnly = flightSim && !sports.footballStarter && !sports.basketballStarter && !sports.cricketStarter && !physicsSandbox && !horror && !busDriving && !trainSim;
+    const voxelOnly = voxel && !sports.footballStarter && !sports.basketballStarter && !sports.cricketStarter && !physicsSandbox && !horror && !busDriving && !trainSim && !flightSim;
+    const rtsOnly = rts && !sports.footballStarter && !sports.basketballStarter && !sports.cricketStarter && !physicsSandbox && !horror && !busDriving && !trainSim && !flightSim && !voxel;
     return { include, ...(zombieOnly ? { zombieWavesStarter: true } : {}), ...sports, ...(physicsSandbox ? { physicsSandboxStarter: true } : {}), ...(horrorOnly ? { horrorStarter: true } : {}), ...(busOnly ? { busDrivingStarter: true } : {}), ...(trainOnly ? { trainSimStarter: true } : {}), ...(flightOnly ? { flightSimStarter: true } : {}), ...(voxelOnly ? { voxelStarter: true } : {}), ...(rtsOnly ? { rtsStarter: true } : {}) };
   }
   return undefined;

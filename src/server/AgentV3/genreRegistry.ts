@@ -39,7 +39,7 @@ export type GenreFamily =
   | 'physics-sandbox'
   | 'archery' | 'hide-seek';
 
-export type StarterId = 'racing-road' | 'lane-runner' | 'open-world' | 'platformer-2d' | 'zombie-waves' | 'football-3d' | 'basketball-3d' | 'puzzle-pack' | 'rhythm' | 'idle' | 'physics-sandbox' | 'horror';
+export type StarterId = 'racing-road' | 'lane-runner' | 'open-world' | 'platformer-2d' | 'zombie-waves' | 'football-3d' | 'basketball-3d' | 'puzzle-pack' | 'rhythm' | 'idle' | 'physics-sandbox' | 'horror' | 'cricket-3d';
 export type RulesKitId = 'india-games-pack' | 'fighting' | 'tower-defense';
 /** The same names as gameDesignDocument's PlaytestAdapter (kept here so the registry imports no design-doc code). */
 export type RegistryPlaytestAdapter = 'canvas-2d' | 'three-3d' | 'dom' | 'board' | 'puzzle' | 'racing' | 'shooter' | 'fighting';
@@ -75,7 +75,7 @@ export const GENRE_REGISTRY: readonly GenreRegistryRow[] = [
   row({ family: 'board', starter: null, rulesKit: 'india-games-pack', playtestAdapter: 'board', defaultControls: ['tap'], assetSubjects: ['board'], missing: '' }),
   row({ family: 'card', starter: null, rulesKit: 'india-games-pack', playtestAdapter: 'board', defaultControls: ['tap'], assetSubjects: ['cards'], missing: '' }),
   row({ family: 'sports', starter: null, rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['direction', 'action'], assetSubjects: ['ball'], missing: 'a sports starter' }),
-  row({ family: 'sports-cricket', starter: null, rulesKit: 'india-games-pack', playtestAdapter: 'canvas-2d', defaultControls: ['direction', 'shot-timing'], assetSubjects: ['bat', 'ball', 'stumps'], missing: 'a drawn cricket starter' }),
+  row({ family: 'sports-cricket', starter: 'cricket-3d', rulesKit: 'india-games-pack', playtestAdapter: 'canvas-2d', defaultControls: ['direction', 'shot-timing'], assetSubjects: ['bat', 'ball', 'stumps'], missing: '' }),
   row({ family: 'sports-football', starter: 'football-3d', rulesKit: 'india-games-pack', playtestAdapter: 'canvas-2d', defaultControls: ['joystick', 'pass', 'shoot'], assetSubjects: ['football', 'goal', 'player'], missing: '' }),
   row({ family: 'sports-basketball', starter: 'basketball-3d', rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['direction', 'shoot'], assetSubjects: ['basketball', 'hoop'], missing: '' }),
   row({ family: 'puzzle', starter: 'puzzle-pack', rulesKit: null, playtestAdapter: 'puzzle', defaultControls: ['tap', 'swipe'], assetSubjects: [], missing: 'other puzzles (word, jigsaw, crossword) have no starter; match-3 already gets the India games pack' }),

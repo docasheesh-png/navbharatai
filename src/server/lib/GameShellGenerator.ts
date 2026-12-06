@@ -36,7 +36,7 @@ import { VOXEL_STARTER, VOXEL_STARTER_PATH } from './GameVoxelStarter';
 import { RTS_STARTER, RTS_STARTER_PATH } from './GameRtsStarter';
 import { PHYSICS_SANDBOX_STARTER, PHYSICS_SANDBOX_STARTER_PATH } from './GamePhysicsSandboxStarter';
 import { DRIVING_SIM_STARTER, DRIVING_SIM_STARTER_PATH } from './GameDrivingSimStarter';
-import { FOOTBALL_STARTER, FOOTBALL_STARTER_PATH, BASKETBALL_STARTER, BASKETBALL_STARTER_PATH } from './GameSportsStarters';
+import { FOOTBALL_STARTER, FOOTBALL_STARTER_PATH, BASKETBALL_STARTER, BASKETBALL_STARTER_PATH, CRICKET_STARTER, CRICKET_STARTER_PATH } from './GameSportsStarters';
 import { GAME_ACTIONS, GAME_ACTIONS_PATH } from './GameActionsGenerator';
 import { GAME_AIM, GAME_AIM_PATH } from './GameAimGenerator';
 import { GAME_BULLET, GAME_BULLET_BIND, GAME_BULLET_PATH, GAME_BULLET_BIND_PATH } from './GameBulletCollisionGenerator';
@@ -5450,7 +5450,7 @@ describe('the controls do what the keys say', () => {
  * `opts.zombieWavesStarter` / `opts.footballStarter` / `opts.basketballStarter` (game-maker plan P3): also write the ready 3D zombie-wave arena (GameZombieWavesStarter.ts) /
  * football match / basketball shooting game (GameSportsStarters.ts).
  */
-export function generateGameShell(include?: string[], opts: { zombieWavesStarter?: boolean; footballStarter?: boolean; basketballStarter?: boolean; physicsSandboxStarter?: boolean; horrorStarter?: boolean; busDrivingStarter?: boolean; trainSimStarter?: boolean; flightSimStarter?: boolean; voxelStarter?: boolean; rtsStarter?: boolean } = {}): GameShellResult {
+export function generateGameShell(include?: string[], opts: { zombieWavesStarter?: boolean; footballStarter?: boolean; basketballStarter?: boolean; cricketStarter?: boolean; physicsSandboxStarter?: boolean; horrorStarter?: boolean; busDrivingStarter?: boolean; trainSimStarter?: boolean; flightSimStarter?: boolean; voxelStarter?: boolean; rtsStarter?: boolean } = {}): GameShellResult {
   const wanted = Array.isArray(include) && include.length
     ? new Set(include.map((s) => String(s || '').trim().toLowerCase()).filter(Boolean))
     : null;
@@ -5497,6 +5497,7 @@ export function generateGameShell(include?: string[], opts: { zombieWavesStarter
   // ⚽🏀 The sports starters ride with the shell, only for a request that asks for that sport drawn in 3D.
   if (opts.footballStarter) files[FOOTBALL_STARTER_PATH] = FOOTBALL_STARTER;
   if (opts.basketballStarter) files[BASKETBALL_STARTER_PATH] = BASKETBALL_STARTER;
+  if (opts.cricketStarter) files[CRICKET_STARTER_PATH] = CRICKET_STARTER;
   // 🧱 The physics sandbox starter rides with the shell, only when the request is a physics sandbox game.
   if (opts.physicsSandboxStarter) files[PHYSICS_SANDBOX_STARTER_PATH] = PHYSICS_SANDBOX_STARTER;
   // 🕯️ The horror starter rides with the shell, only when the request is a horror game (not 2D).
@@ -5646,6 +5647,14 @@ export function generateGameShell(include?: string[], opts: { zombieWavesStarter
           + 'dribbling, hold Shoot (F / click) to charge and let go to shoot on an arc, 2 points (3 from behind the arc), a round clock '
           + 'and a best score. Render it once from src/App.tsx: <BasketballGame /> (props: title, subtitle, seconds, target). '
           + 'Make it the user\'s game by editing it or its props; never write a second basketball game.'
+        : '')
+      + (opts.cricketStarter
+        ? '\n🏏 THE 3D CRICKET GAME ALREADY PLAYS ON DISK: src/game/CricketGame.tsx — a cricket ground with the pitch, creases, stumps, '
+          + 'boundary rope and stands; you are the batter at the popping crease in front of your stumps, facing the bowler; tap Shot '
+          + '(F / click / Shot on a phone) as the ball reaches the bat. The timing, the ball and the scoring are the India games pack\'s '
+          + 'tested play (src/game/board/cricket.ts, createCricketPlay); the match length and difficulty are src/game/cricketRules.ts. '
+          + 'Render it once from src/App.tsx: <CricketGame /> (props: title, subtitle). '
+          + 'Make it the user\'s game by editing it or its props; never write a second cricket game.'
         : '')
       + (opts.physicsSandboxStarter
         ? '\n🧱 THE PHYSICS SANDBOX ALREADY PLAYS ON DISK: src/game/PhysicsSandboxGame.tsx — a walled yard where the player picks a tool '

@@ -77,7 +77,7 @@ export const CANONICAL_GAMES: readonly CanonicalGame[] = [
   { id: 'snakes', prompt: 'saanp seedhi (snakes and ladders) game banao', genre: 'board', coverage: 'rules' },
   { id: 'teen-patti', prompt: 'teen patti card game banao, sirf points ke saath', genre: 'card', coverage: 'rules' },
   { id: 'business', prompt: 'business (vyapaar) board game banao', genre: 'board', coverage: 'rules' },
-  { id: 'cricket', prompt: 'cricket game banao jisme batting aur bowling ho', genre: 'sports', coverage: 'rules' },
+  { id: 'cricket', prompt: 'cricket game banao jisme batting aur bowling ho', genre: 'sports', coverage: 'starter', note: 'the ready 3D cricket batting starter is laid down with the shell (P3, E5 #3); Q-3493 family' },
   { id: 'match3', prompt: 'candy crush jaisa match-3 game', genre: 'puzzle', coverage: 'rules' },
   // Puzzles, arcade, quiz
   { id: 'sudoku', prompt: 'sudoku puzzle game banao', genre: 'puzzle', coverage: 'starter' },

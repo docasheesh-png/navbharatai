@@ -34,7 +34,8 @@ describe('a plain football / basketball / zombie game gets its ready starter', (
     expect(starters('2d football game')).toEqual([]);
     expect(starters('2d zombie game')).toEqual([]);
     expect(is3D('football game for nokia keypad phone')).toBe(false);
-    expect(is3D('cricket game')).toBe(false);
+    // Cricket now gets the ready 3D cricket starter (P3, E5 #3); see aCricketRequestGetsTheCricketStarter.
+    expect(is3D('cricket game')).toBe(true);
   });
 
   it('app requests are not games', () => {

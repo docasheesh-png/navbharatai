@@ -791,7 +791,8 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "f47c7e7b497c80a757fdb6cbc59b7ef755487f5aaac44538caf303d5f65a98ec"
   ],
   "src/game/puzzle/snake.ts": [
-    "efef7672b5130ea0086b47058399d68e2475bed58f24dae5084b72bbf1f82460"
+    "efef7672b5130ea0086b47058399d68e2475bed58f24dae5084b72bbf1f82460",
+    "06af1a2638c28cf711cc6c49281170fbca30803abc6e3f1a095b1e17ce1522c2"
   ],
   "src/game/puzzle/sudoku.ts": [
     "fd8fca681201bf56d5eb0cb5a95a13d2efe6351a1d41c45165050206560f3ad4",

@@ -82,6 +82,7 @@ import { namesTrainSim } from './trainSimWords';
 import { namesBusDriving } from './drivingSimWords';
 import { namesFlightSim } from './flightSimWords';
 import { namesVoxel } from './voxelWords';
+import { namesRts } from './rtsWords';
 import { world2dIntent } from './world2dIntent';
 import { ACTION_VISIBLE_RULE } from './actionVisibility';
 import { PLACES_LINE_PREFIX, placesLine, worldRegionsFor, worldSettingFrom, worldSettingRule } from './worldSetting';
@@ -216,7 +217,9 @@ export function gameKitPlan(prompt: string | null | undefined, framework?: strin
     const flightRunway = flightSimWanted(text) && !largeWorldIntent(requestOwnWords(text)).wants;
     // 🧱 A VOXEL SANDBOX IS ITS OWN BLOCK WORLD (game-maker plan P5, E5 #9): no big map beside it unless the user asked for one.
     const voxelWorld = voxelWanted(text) && !voxelBigWorldWish(text);
-    const map: GameKitRecipe[] = !horrorHouse && !trainLine && !flightRunway && !voxelWorld && !physicsSandbox && !zombieArena && athreeMapEnabled() && athreeMapIntent({ prompt: text, seedKey: 'seed-plan' }).use ? ['generate_athree_map'] : [];
+    // ⚔️ AN RTS IS ITS OWN BATTLEFIELD (game-maker plan P5, E5 #10): no big map beside it unless the user asked for one.
+    const rtsField = rtsWanted(text) && !largeWorldIntent(requestOwnWords(text)).wants;
+    const map: GameKitRecipe[] = !horrorHouse && !trainLine && !flightRunway && !voxelWorld && !rtsField && !physicsSandbox && !zombieArena && athreeMapEnabled() && athreeMapIntent({ prompt: text, seedKey: 'seed-plan' }).use ? ['generate_athree_map'] : [];
     // 🧍 AND THE PLAYER IS PUT ON IT (failedbr #2485, 2026-11-21 — "map aya hi nahi, bas ek character … hawa me move kar raha
     // hai"). The map and the shell were laid side by side with nothing joining them, and the join was left to the builder.
     // A game played on foot on the big map gets the open-world starter after the shell: a player standing on the map,
@@ -465,6 +468,8 @@ export function gameKitWants3D(prompt: string | null | undefined): boolean {
   if (flightSimWanted(text)) return true;
   // 🧱 A VOXEL SANDBOX IS 3D (game-maker plan P5, E5 #9): the ready voxel starter is a 3D block world. 3D unless the user says 2D.
   if (voxelWanted(text)) return true;
+  // ⚔️ AN RTS IS 3D (game-maker plan P5, E5 #10): the ready RTS starter is a 3D top-down battlefield. 3D unless the user says 2D.
+  if (rtsWanted(text)) return true;
   if (!wantsSceneObjects(text)) return false;
   // A royale is drawn in 3D — the ONE royale reader (failedbr #2475: the private list here had no "bgmi").
   if (SAYS_3D.test(text) || DRAWN_IN_3D.test(text) || asksForBattleRoyale(text)) return true;
@@ -630,6 +635,26 @@ export function voxelWanted(request: string | null | undefined): boolean {
   try { return turnIsGame(text) && !namesFlatGame(text); } catch { return false; }
 }
 
+/**
+ * ⚔️ AN RTS WORD ONLY ADDS THE RTS TO A GAME OF NO OTHER NAMED KIND (game-maker plan P5, E5 #10). An RTS word beside
+ * another named kind ("rts racing game", "horror rts") keeps that kind's own build. Read from the user's own words.
+ * PURE.
+ */
+const RTS_OTHER_KIND_WORDS = /\b(?:tower\s*defen[cs]e|voxel|archery|rhythm|idle|tycoon|clicker|hide\s*(?:and|&|n)\s*seek|racing|race|runner|running|platformer|platform|puzzles?|horror|scary|haunted|zombie|bus|trains?|railway|flight|airplane|aircraft|football|soccer|basketball|cricket)\b|टॉवर\s*डिफेंस|रेसिंग|दौड़/i;
+
+/** Does the request get the ready RTS starter? Only a game the words call RTS / real-time strategy, never one it says is 2D. PURE. */
+export function rtsWanted(request: string | null | undefined): boolean {
+  const text = String(request ?? '');
+  if (!namesRts(text)) return false;
+  const own = requestOwnWords(text);
+  if (RTS_OTHER_KIND_WORDS.test(own) || namesPhysicsSandbox(own)) return false;
+  try {
+    const g = buildGameContract(own).genre;
+    if (!(g === 'unknown' || g === 'strategy')) return false;
+  } catch { return false; }
+  try { return turnIsGame(text) && !namesFlatGame(text); } catch { return false; }
+}
+
 /** Does the request get the ready idle starter? Only a game the words call idle / tycoon / clicker, never one it says is 3D. PURE. */
 export function idleStarterWanted(request: string | null | undefined): boolean {
   const text = String(request ?? '');
@@ -746,6 +771,9 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
     // 🧱 THE VOXEL SANDBOX STARTER (game-maker plan P5, E5 #9): a voxel / block-building request gets the ready block world
     // (break and place blocks) with the shell.
     const voxel = voxelWanted(request) && !voxelBigWorldWish(request);
+    // ⚔️ THE RTS STARTER (game-maker plan P5, E5 #10): an RTS / real-time strategy request gets the ready top-down battlefield
+    // (select soldiers, move and attack, build a Barracks, enemy AI, fog of war) with the shell.
+    const rts = rtsWanted(request) && !largeWorldIntent(requestOwnWords(request)).wants;
     // 🧭 ONE STARTER PER GAME (owner t421u): the intent reader may append a canonical genre phrase ("[intent: first person
     // shooter game 3d]") under the user's own words ("फुटबॉल गेम"). When the two name different genres, the shell must not
     // carry two starters: the user's own words win, and the intent line only fills a gap when those words chose no starter.
@@ -784,6 +812,11 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
         const ownInclude = include.filter((m) => { const st = GAME_STARTERS.find((x) => x.module === m); return !st || st.genre === 'unknown'; });
         return { include: ownInclude, flightSimStarter: true };
       }
+      // The user's own RTS words chose the RTS: the intent line does not bring in another starter.
+      if (rts && rtsWanted(own)) {
+        const ownInclude = include.filter((m) => { const st = GAME_STARTERS.find((x) => x.module === m); return !st || st.genre === 'unknown'; });
+        return { include: ownInclude, rtsStarter: true };
+      }
       // The user's own voxel words chose the voxel sandbox: the intent line does not bring in another starter.
       if (voxel && voxelWanted(own)) {
         const ownInclude = include.filter((m) => { const st = GAME_STARTERS.find((x) => x.module === m); return !st || st.genre === 'unknown'; });
@@ -808,18 +841,20 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
       if (busDriving) return { include, busDrivingStarter: true };
       if (flightSim) return { include, flightSimStarter: true };
       if (voxel) return { include, voxelStarter: true };
+      if (rts) return { include, rtsStarter: true };
     }
     // ⚽🧟 ONE STARTER PER GAME, also for the user's own mixed words ("zombie football game"): a sport starter wins over the
     // zombie arena, so the shell never carries two starters.
     // The physics sandbox starter wins over the zombie arena too, the same order the intent-line rule uses (sport, then the
     // physics sandbox, then the zombie arena).
-    const zombieOnly = zombie && !sports.footballStarter && !sports.basketballStarter && !physicsSandbox && !horror && !busDriving && !trainSim && !flightSim && !voxel;
+    const zombieOnly = zombie && !sports.footballStarter && !sports.basketballStarter && !physicsSandbox && !horror && !busDriving && !trainSim && !flightSim && !voxel && !rts;
     const horrorOnly = horror && !sports.footballStarter && !sports.basketballStarter && !physicsSandbox;
     const busOnly = busDriving && !sports.footballStarter && !sports.basketballStarter && !physicsSandbox && !horror;
     const trainOnly = trainSim && !sports.footballStarter && !sports.basketballStarter && !physicsSandbox && !horror && !busDriving;
     const flightOnly = flightSim && !sports.footballStarter && !sports.basketballStarter && !physicsSandbox && !horror && !busDriving && !trainSim;
     const voxelOnly = voxel && !sports.footballStarter && !sports.basketballStarter && !physicsSandbox && !horror && !busDriving && !trainSim && !flightSim;
-    return { include, ...(zombieOnly ? { zombieWavesStarter: true } : {}), ...sports, ...(physicsSandbox ? { physicsSandboxStarter: true } : {}), ...(horrorOnly ? { horrorStarter: true } : {}), ...(busOnly ? { busDrivingStarter: true } : {}), ...(trainOnly ? { trainSimStarter: true } : {}), ...(flightOnly ? { flightSimStarter: true } : {}), ...(voxelOnly ? { voxelStarter: true } : {}) };
+    const rtsOnly = rts && !sports.footballStarter && !sports.basketballStarter && !physicsSandbox && !horror && !busDriving && !trainSim && !flightSim && !voxel;
+    return { include, ...(zombieOnly ? { zombieWavesStarter: true } : {}), ...sports, ...(physicsSandbox ? { physicsSandboxStarter: true } : {}), ...(horrorOnly ? { horrorStarter: true } : {}), ...(busOnly ? { busDrivingStarter: true } : {}), ...(trainOnly ? { trainSimStarter: true } : {}), ...(flightOnly ? { flightSimStarter: true } : {}), ...(voxelOnly ? { voxelStarter: true } : {}), ...(rtsOnly ? { rtsStarter: true } : {}) };
   }
   return undefined;
 }

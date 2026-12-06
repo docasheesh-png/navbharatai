@@ -33,6 +33,7 @@ import { HORROR_STARTER, HORROR_STARTER_PATH } from './GameHorrorStarter';
 import { TRAIN_SIM_STARTER, TRAIN_SIM_STARTER_PATH } from './GameTrainSimStarter';
 import { FLIGHT_SIM_STARTER, FLIGHT_SIM_STARTER_PATH } from './GameFlightSimStarter';
 import { VOXEL_STARTER, VOXEL_STARTER_PATH } from './GameVoxelStarter';
+import { RTS_STARTER, RTS_STARTER_PATH } from './GameRtsStarter';
 import { PHYSICS_SANDBOX_STARTER, PHYSICS_SANDBOX_STARTER_PATH } from './GamePhysicsSandboxStarter';
 import { DRIVING_SIM_STARTER, DRIVING_SIM_STARTER_PATH } from './GameDrivingSimStarter';
 import { FOOTBALL_STARTER, FOOTBALL_STARTER_PATH, BASKETBALL_STARTER, BASKETBALL_STARTER_PATH } from './GameSportsStarters';
@@ -5394,7 +5395,7 @@ describe('the controls do what the keys say', () => {
  * `opts.zombieWavesStarter` / `opts.footballStarter` / `opts.basketballStarter` (game-maker plan P3): also write the ready 3D zombie-wave arena (GameZombieWavesStarter.ts) /
  * football match / basketball shooting game (GameSportsStarters.ts).
  */
-export function generateGameShell(include?: string[], opts: { zombieWavesStarter?: boolean; footballStarter?: boolean; basketballStarter?: boolean; physicsSandboxStarter?: boolean; horrorStarter?: boolean; busDrivingStarter?: boolean; trainSimStarter?: boolean; flightSimStarter?: boolean; voxelStarter?: boolean } = {}): GameShellResult {
+export function generateGameShell(include?: string[], opts: { zombieWavesStarter?: boolean; footballStarter?: boolean; basketballStarter?: boolean; physicsSandboxStarter?: boolean; horrorStarter?: boolean; busDrivingStarter?: boolean; trainSimStarter?: boolean; flightSimStarter?: boolean; voxelStarter?: boolean; rtsStarter?: boolean } = {}): GameShellResult {
   const wanted = Array.isArray(include) && include.length
     ? new Set(include.map((s) => String(s || '').trim().toLowerCase()).filter(Boolean))
     : null;
@@ -5451,6 +5452,8 @@ export function generateGameShell(include?: string[], opts: { zombieWavesStarter
   if (opts.flightSimStarter) files[FLIGHT_SIM_STARTER_PATH] = FLIGHT_SIM_STARTER;
   // 🧱 The voxel sandbox starter rides with the shell, only when the request is a voxel / block-building game (not 2D).
   if (opts.voxelStarter) files[VOXEL_STARTER_PATH] = VOXEL_STARTER;
+  // ⚔️ The RTS starter rides with the shell, only when the request is an RTS / real-time strategy game (not 2D).
+  if (opts.rtsStarter) files[RTS_STARTER_PATH] = RTS_STARTER;
 
   return {
     files,
@@ -5619,6 +5622,12 @@ export function generateGameShell(include?: string[], opts: { zombieWavesStarter
         ? '\n🧱 THE VOXEL SANDBOX ALREADY PLAYS ON DISK: src/game/VoxelGame.tsx — a first-person block world of hills and trees: look at a block, Break '
           + 'removes it and Place puts the chosen block (grass, dirt, stone, wood, leaves, sand) on the face looked at. Render it once from src/App.tsx: '
           + '<VoxelGame /> (props: title, subtitle, size). Make it the user\'s game by editing it or its props; never write a second block world beside it.'
+        : '')
+      + (opts.rtsStarter
+        ? '\n⚔️ THE RTS ALREADY PLAYS ON DISK: src/game/RtsGame.tsx — a top-down battlefield: tap or drag a box to select your soldiers, '
+          + 'tap the ground to move them (they walk around the rocks) or an enemy to attack it; gold comes in over time, build a Barracks and '
+          + 'train soldiers, the enemy AI attacks, fog of war hides unseen ground. Render it once from src/App.tsx: <RtsGame /> (props: title, '
+          + 'subtitle). Make it the user\'s game by editing it or its props; never write a second RTS beside it.'
         : '')
   };
 }

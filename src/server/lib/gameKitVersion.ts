@@ -146,3 +146,41 @@ export function planKitVersionStamp(
   if (existingStamp === content) return null;
   return { path: KIT_VERSION_STAMP_PATH, content };
 }
+
+export interface KitStampPorts {
+  read: (path: string) => Promise<string | null>;
+  write: (path: string, content: string) => Promise<void>;
+}
+
+/**
+ * Write the version stamp when the flag is on and it would change. Reads the stamp itself from the project (never a saved
+ * copy), so a stamp changed elsewhere is not overwritten unseen: a read that FAILS means "leave it". Never writes any other
+ * path, never throws. Returns what happened, for diagnostics. 
+ */
+export async function syncKitVersionStamp(
+  projectFiles: Readonly<Record<string, string | null | undefined>>,
+  ports: KitStampPorts,
+  enabled: boolean = kitVersionStampEnabled(),
+  history: KitVersionHistory = GAME_KIT_HISTORY,
+): Promise<'off' | 'no-kit' | 'unchanged' | 'unreadable' | 'written' | 'write-failed'> {
+  if (!enabled) return 'off';
+  let existing: string | null | undefined;
+  try {
+    existing = await ports.read(KIT_VERSION_STAMP_PATH);
+  } catch (err) {
+    // Not found = absent; any other failure = unreadable, left as it is.
+    const msg = String((err as { message?: string })?.message ?? err);
+    if (/not.?found|ENOENT|404/i.test(msg)) existing = null; else return 'unreadable';
+  }
+  const plan = planKitVersionStamp(projectFiles, existing, true, history);
+  if (!plan) {
+    if (existing === undefined) return 'unreadable';
+    return kitVersionReport(projectFiles, history).files.length === 0 ? 'no-kit' : 'unchanged';
+  }
+  try {
+    await ports.write(plan.path, plan.content);
+    return 'written';
+  } catch {
+    return 'write-failed';
+  }
+}

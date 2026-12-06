@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import {
-  KIT_VERSION_STAMP_PATH, kitVersionReport, kitVersionStampContent, kitVersionStampEnabled, planKitVersionStamp,
+  KIT_VERSION_STAMP_PATH, kitVersionReport, kitVersionStampContent, kitVersionStampEnabled, planKitVersionStamp, syncKitVersionStamp,
 } from '../src/server/lib/gameKitVersion';
 
 const sha = (s: string) => createHash('sha256').update(s, 'utf8').digest('hex');
@@ -65,5 +65,52 @@ describe('the stamp plan (migration safety)', () => {
 
   it('a project with no kit file (not a kit game) gets no stamp', () => {
     expect(planKitVersionStamp({ 'src/App.tsx': 'app' }, null, true, HISTORY)).toBeNull();
+  });
+});
+
+describe('syncing the stamp through ports (migration safety)', () => {
+  const project = { 'src/game/a.ts': 'a2', 'src/App.tsx': 'app' };
+  const ports = (stamp: string | null | Error) => {
+    const writes: Array<[string, string]> = [];
+    return {
+      writes,
+      read: async () => { if (stamp instanceof Error) throw stamp; return stamp; },
+      write: async (p: string, c: string) => { writes.push([p, c]); },
+    };
+  };
+
+  it('flag off: no read needed, nothing written', async () => {
+    const p = ports(null);
+    expect(await syncKitVersionStamp(project, p, false, HISTORY)).toBe('off');
+    expect(p.writes).toEqual([]);
+  });
+
+  it('an old game with no stamp gets only the stamp file', async () => {
+    const p = ports(null);
+    expect(await syncKitVersionStamp(project, p, true, HISTORY)).toBe('written');
+    expect(p.writes.map(([path]) => path)).toEqual([KIT_VERSION_STAMP_PATH]);
+  });
+
+  it('a not-found read counts as no stamp', async () => {
+    const p = ports(new Error('ENOENT: no such file'));
+    expect(await syncKitVersionStamp(project, p, true, HISTORY)).toBe('written');
+  });
+
+  it('a stamp that cannot be read (other error) is left as it is', async () => {
+    const p = ports(new Error('sandbox timeout'));
+    expect(await syncKitVersionStamp(project, p, true, HISTORY)).toBe('unreadable');
+    expect(p.writes).toEqual([]);
+  });
+
+  it('a write that fails changes nothing and does not throw', async () => {
+    const p = ports(null);
+    p.write = async () => { throw new Error('refused'); };
+    expect(await syncKitVersionStamp(project, p, true, HISTORY)).toBe('write-failed');
+  });
+
+  it('a project with no kit file gets nothing', async () => {
+    const p = ports(null);
+    expect(await syncKitVersionStamp({ 'src/App.tsx': 'app' }, p, true, HISTORY)).toBe('no-kit');
+    expect(p.writes).toEqual([]);
   });
 });

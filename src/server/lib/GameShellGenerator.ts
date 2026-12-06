@@ -92,7 +92,7 @@ import { audio } from './fx/audio';
 import { bindGameFeedback, type FeedbackContext } from './fx/feedback';
 // NavBharatAI's recorded sounds when this game was seeded with them; otherwise a stand-in that keeps built-in voices.
 import { loadSoundLibrary } from './fx/soundLibrary';
-import { TouchControls, DEFAULT_TOUCH_BUTTONS, type TouchControlsOptions, type HudElementSpec } from './ui/touchControls';
+import { TouchControls, DEFAULT_TOUCH_BUTTONS, chosenTouchMovement, type TouchControlsOptions, type HudElementSpec } from './ui/touchControls';
 import type { MinimapOptions } from './ui/worldMap';
 // Every type GameOptions names is exported from here too, so the app can type its options without guessing their module
 // (failedbr #1334: "Module './game/Game' declares 'LightingPresetName' locally, but it is not exported" — 4 errors, 4 builds).
@@ -918,7 +918,8 @@ export class Game {
     if (inCar && this.touch.driveMode !== 'joystick') {
       drive = seatedHere ? !othersRead : !this.gameReadsButtons && this.seats.size === 0;
     }
-    this.touch.setLayout(drive ? 'drive' : 'move');
+    // 📱 Out of a car, a new game that chose Left / Right pads keeps them (an existing game's choice file is neutral: 'move', as today).
+    this.touch.setLayout(drive ? 'drive' : (chosenTouchMovement() === 'pads' ? 'pads' : 'move'));
     this.touch.setExitButton(drive && seatedHere);
   }
 
@@ -2928,6 +2929,7 @@ export function Hud({ game }: { game: Game }) {
 `;
 
 const TOUCH_CONTROLS = `import type { Input } from '../core/input';
+import { touchLayoutChoice } from './touchLayoutChoice';
 import { t, type StringKey } from '../core/strings';
 
 /**
@@ -2966,7 +2968,20 @@ export interface TouchButton {
  * camera chases the vehicle). The game shell switches to 'drive' by itself the moment the game drives a
  * vehicle, unless the game chose its own buttons or layout, or reads one of the action buttons itself.
  */
-export type TouchLayout = 'move' | 'drive';
+export type TouchLayout = 'move' | 'drive' | 'pads';
+
+/**
+ * 📱 PER-GENRE TOUCH LAYOUT, OPT-IN (game-maker plan P6, E10). Every game ships src/game/ui/touchLayoutChoice.ts, a small
+ * file whose NEUTRAL content ({}) means today's controls. A NEW build may carry movement: 'pads' in it (written by the
+ * platform, behind a flag): Left / Right pads under the left thumb instead of the joystick, action buttons kept. A plain
+ * import (not a bundler glob) so test harnesses that run the kit as a plain script keep working, and so the in-browser
+ * preview needs no glob expansion.
+ */
+/** The movement set the project's own choice file asks for, or null (neutral file, unknown value). */
+export function chosenTouchMovement(): 'pads' | null {
+  const m = (touchLayoutChoice as { movement?: unknown } | undefined)?.movement;
+  return m === 'pads' ? 'pads' : null;
+}
 
 /** How a car is driven on a touch screen (TouchControlsOptions.drive). */
 export type DriveControls = 'pads' | 'tilt' | 'auto' | 'joystick';
@@ -3326,6 +3341,9 @@ const CSS = [
   '.nbg-tc.drive .nbg-tc-pedals{display:grid;grid-template-columns:' + PAD + 'px ' + PAD + 'px;gap:' + PAD_ROW_GAP + 'px ' + BTN_GAP + 'px}',
   '.nbg-tc-pedals .nbg-tc-btn[data-action="drift"]{grid-column:1/span 2;grid-row:1;width:auto;height:' + DRIFT_H + 'px}',
   '.nbg-tc.drive .nbg-tc-move,.nbg-tc.drive .nbg-tc-look,.nbg-tc.drive .nbg-tc-buttons{display:none}',
+  // 📱 The 'pads' layout (E10): Left / Right pads under the left thumb instead of the joystick; the action buttons stay.
+  '.nbg-tc.pads .nbg-tc-steer{display:flex}',
+  '.nbg-tc.pads .nbg-tc-move{display:none}',
   // Use (out of the car) shares the Drift row, only in a car the player got into; Drift takes the other half.
   '.nbg-tc-pedals .nbg-tc-btn[data-action="interact"]{display:none;grid-column:1;grid-row:1;width:auto;height:' + DRIFT_H + 'px}',
   '.nbg-tc.exit .nbg-tc-pedals .nbg-tc-btn[data-action="interact"]{display:grid}',
@@ -3474,6 +3492,8 @@ export class TouchControls {
     this.driveMode = resolveDriveControls(options.drive);
     if (this.driveMode === 'auto') this.root.classList.add('auto');
     if (options.layout === 'drive') this.setLayout('drive');
+    // 📱 A new game's own choice (touchLayoutChoice.ts) — only when the game did not choose its own buttons or layout.
+    else if (!options.layout && !options.buttons && chosenTouchMovement() === 'pads') this.setLayout('pads');
 
     const hint = document.createElement('div');
     hint.className = 'nbg-tc-hint';
@@ -3557,6 +3577,8 @@ export class TouchControls {
     this.current = layout;
     if (layout === 'drive') this.root.classList.add('drive');
     else this.root.classList.remove('drive');
+    if (layout === 'pads') this.root.classList.add('pads');
+    else this.root.classList.remove('pads');
     if (layout === 'drive' && this.driveMode === 'tilt') this.startTilt(); else this.stopTilt();
     this.holdAutoGas();
     // The pads were hidden until now, so their size is only known from here on.
@@ -5300,6 +5322,16 @@ export function gridStep(scale: number, minPx = 70): number {
 }
 `;
 
+export const TOUCH_LAYOUT_CHOICE_PATH = 'src/game/ui/touchLayoutChoice.ts';
+export const TOUCH_LAYOUT_CHOICE = String.raw`// TOUCH LAYOUT CHOICE — how this game shows movement on a phone.
+//
+// {} (neutral) = the kit's controls of today: a joystick under the left thumb. NavBharatAI writes
+// { movement: 'pads' } only into a NEW build whose genre is played with Left / Right (platformer, runner,
+// fighting, sports): Left / Right pads instead of the joystick, and the action buttons stay.
+// An existing game keeps this neutral file, so a kit update never changes its controls.
+// Change it yourself if you want the other movement: export const touchLayoutChoice = { movement: 'pads' };
+export const touchLayoutChoice: { movement?: 'pads' } = {};`;
+
 const FILES: Record<string, string> = {
   'src/game/Game.ts': GAME,
   'src/game/RacingRoadGame.tsx': RACING_ROAD_GAME,
@@ -5309,6 +5341,8 @@ const FILES: Record<string, string> = {
   'src/game/GameCanvas.tsx': GAME_CANVAS,
   'src/game/ui/Hud.tsx': HUD,
   'src/game/ui/touchControls.ts': TOUCH_CONTROLS,
+  // The touch movement this game chose (neutral {} = today's joystick); only a new build may say 'pads'.
+  [TOUCH_LAYOUT_CHOICE_PATH]: TOUCH_LAYOUT_CHOICE,
   // What the corner map and the full map draw beyond the markers: a world's places and roads, and the waypoint (2026-11-22).
   'src/game/ui/worldMap.ts': WORLD_MAP,
   // How a game grows: a list of small features, each guarded, added one file at a time (2026-11-21).
@@ -5418,6 +5452,8 @@ export function generateGameShell(include?: string[], opts: { zombieWavesStarter
     }
     // Game draws the touch controls, so it never ships without them (and they are useless alone).
     if (files['src/game/Game.ts']) files['src/game/ui/touchControls.ts'] = FILES['src/game/ui/touchControls.ts'];
+    // The touch controls import their layout choice, so it always ships with them.
+    if (files['src/game/ui/touchControls.ts']) files[TOUCH_LAYOUT_CHOICE_PATH] = FILES[TOUCH_LAYOUT_CHOICE_PATH];
     // Game's options name the minimap's look, and the Hud draws the world map: both read ui/worldMap.ts.
     if (files['src/game/Game.ts']) files['src/game/ui/worldMap.ts'] = FILES['src/game/ui/worldMap.ts'];
     // The feature host types against Game's context, and every game on the shell may grow by features.

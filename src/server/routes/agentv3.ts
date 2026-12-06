@@ -575,6 +575,7 @@ import { AIRouterManager } from '../AI/AIRouterManager';
 import { kitIntentFor, kitIntentMessage, type KitIntent } from '../AgentV3/gameIntentReader';
 import { STARTER_MOUNTS, starterMountedHandoff, starterMountsFromRecipeInputs, type StarterMountId } from '../AgentV3/gameStarterMount';
 import { buildGenreSpec } from '../AgentV3/genreRegistry';
+import { genreTouchLayoutEnabled, planNewBuildTouchLayoutChoice, TOUCH_LAYOUT_CHOICE_PATH } from '../lib/touchLayoutChoiceWriter';
 import { buildDocumentContext } from '../lib/attachmentText';
 import { redactPII, redactEventForUser } from '../AgentV3/SourceSecretRedactor';
 import { userConversationView, userResultEvent } from '../AgentV3/userChargeView';
@@ -19839,6 +19840,32 @@ async function noteBuildOutcome(
         }
       }
 
+      // 📱 PER-GENRE TOUCH LAYOUT, NEW BUILDS ONLY (game-maker plan P6, E10 step 2): after the kit seed, a NEW build whose genre
+      // is played with Left / Right pads (platformer, runner, fighting, sports) gets { movement: 'pads' } in its own
+      // src/game/ui/touchLayoutChoice.ts. Only when that file is byte-exact the neutral kit version, and never on an edit turn,
+      // so an existing game's controls never change (a kit refresh brings only the neutral file). Kill switch
+      // AGENTV3_GENRE_TOUCH_LAYOUT=off. Best-effort: a failure leaves the project exactly as it was.
+      if (intent === 'new_build' && !projectModuleRef && !isImportTurn && genreTouchLayoutEnabled()) {
+        try {
+          // The sandbox is the truth. Absent = nothing to change; unreadable = leave it as it is.
+          let live: string | null | undefined;
+          try {
+            const c = await actuator.readFile(workspaceId, TOUCH_LAYOUT_CHOICE_PATH);
+            live = typeof c === 'string' ? c : undefined;
+          } catch (e) { live = isNotFoundError(e) ? null : undefined; }
+          if (typeof live === 'string') {
+            const family = buildGenreSpec(kitRequestForTurn ?? gameTurnRequest(prompt, milestoneRequest), framework ?? 'vite-react').family;
+            const choicePlan = planNewBuildTouchLayoutChoice(intent, family, live);
+            if (choicePlan) {
+              await actuator.writeFile(workspaceId, choicePlan.path, choicePlan.content);
+              writtenFiles.set(choicePlan.path, choicePlan.content);
+              preseededGolden.set(choicePlan.path, choicePlan.content);
+              buildDiag.record({ phase: 'build', severity: 'info', code: 'GENRE_TOUCH_LAYOUT_PADS', autoResolved: true,
+                message: `This new ${family} game shows Left / Right pads instead of the joystick on a phone (src/game/ui/touchLayoutChoice.ts).` });
+            }
+          }
+        } catch { /* the touch choice is optional: a failure leaves the project exactly as it was */ }
+      }
       // BR1954: existing-game edits, skipped/failed seeds and golden games also receive the contract.
       // Reuse held source, including only acknowledged refresh/seed changes; no project reset or paid probe.
       try {

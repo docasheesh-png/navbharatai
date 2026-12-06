@@ -120,3 +120,37 @@ describe('games drawn in the page', () => {
     expect(domVerdict(null).verdict).toBe('not-played');
   });
 });
+
+describe('second bench pass: quick phone swipe, hide-and-seek counting, physics ground click', () => {
+  const mod = () => gamePlaytestModule(gamePlaytestConfig('http://127.0.0.1:1/') as never, "import playwright from 'playwright';\nconst { chromium } = playwright;");
+
+  it('adds a quick phone swipe (touch to lift well under 800 ms) before the phone snapshot, for every starter', () => {
+    const r = instrumentPlaytestForState(mod());
+    expect(r.ok).toBe(true);
+    const swipeAt = r.module.indexOf('quick swipes (up, then left) dispatched INSIDE the page');
+    expect(swipeAt).toBeGreaterThan(0);
+    expect(swipeAt).toBeLessThan(r.module.indexOf('nbState.phone = { before:'));
+    // Dispatched inside the page (no CDP round trips), so touch-to-lift is a few ms.
+    expect(r.module).toContain("new PointerEvent(type, { bubbles: true");
+    expect(r.module).toContain('await nbSwipe(0, -120);');
+    expect(r.module).toContain('await nbSwipe(-120, 0);');
+    expect(r.module).not.toContain('Counting…');
+    expect(r.module).not.toContain("step('ground click'");
+  });
+
+  it('waits past the hide-and-seek counting phase on the desktop and the phone page only when asked', () => {
+    const r = instrumentPlaytestForState(mod(), { waitForCounting: true });
+    expect(r.ok).toBe(true);
+    expect(r.module.split('wait past the "Counting…" phase').length - 1).toBe(2);
+    expect(r.module).toContain('await page.evaluate(');
+    expect(r.module).toContain('await mp.evaluate(');
+  });
+
+  it('adds a ground-click control for the physics sandbox only when asked', () => {
+    const r = instrumentPlaytestForState(mod(), { groundClicks: true });
+    expect(r.ok).toBe(true);
+    const at = r.module.indexOf("step('ground click'");
+    expect(at).toBeGreaterThan(0);
+    expect(at).toBeLessThan(r.module.indexOf('  out.moves = moves;'));
+  });
+});

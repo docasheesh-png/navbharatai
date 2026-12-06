@@ -2983,6 +2983,25 @@ export function chosenTouchMovement(): 'pads' | null {
   return m === 'pads' ? 'pads' : null;
 }
 
+/**
+ * 📱 PER-GENRE ACTION BUTTONS, OPT-IN (game-maker plan P6, E10 step 3). A NEW build may list its genre's own action buttons
+ * in touchLayoutChoice.ts (buttons: [{ action, label }]). null = the file does not choose buttons, so the kit's buttons of
+ * today (the game's own, or Attack / Jump / Use / Run) stay. An empty list is a choice: no action buttons (tap genres).
+ */
+export function chosenTouchButtons(): TouchButton[] | null {
+  const b = (touchLayoutChoice as { buttons?: unknown } | undefined)?.buttons;
+  if (!Array.isArray(b)) return null;
+  const out: TouchButton[] = [];
+  for (const x of b) {
+    if (!x || typeof x !== 'object') return null;
+    const action = (x as { action?: unknown }).action;
+    const label = (x as { label?: unknown }).label;
+    if (typeof action !== 'string' || !action || typeof label !== 'string') return null;
+    out.push({ action, label });
+  }
+  return out;
+}
+
 /** How a car is driven on a touch screen (TouchControlsOptions.drive). */
 export type DriveControls = 'pads' | 'tilt' | 'auto' | 'joystick';
 
@@ -3469,7 +3488,8 @@ export class TouchControls {
 
     const buttons = document.createElement('div');
     buttons.className = 'nbg-tc-buttons';
-    for (const b of options.buttons ?? DEFAULT_TOUCH_BUTTONS) {
+    // 📱 A new game's genre buttons (touchLayoutChoice.ts) only when the game did not choose its own buttons.
+    for (const b of options.buttons ?? chosenTouchButtons() ?? DEFAULT_TOUCH_BUTTONS) {
       const id = this.controls.has(b.action) ? b.action + '#' + this.controls.size : b.action;
       const el = this.addButton(buttons, b, id);
       this.controls.set(id, el);
@@ -5329,8 +5349,9 @@ export const TOUCH_LAYOUT_CHOICE = String.raw`// TOUCH LAYOUT CHOICE — how thi
 // { movement: 'pads' } only into a NEW build whose genre is played with Left / Right (platformer, runner,
 // fighting, sports): Left / Right pads instead of the joystick, and the action buttons stay.
 // An existing game keeps this neutral file, so a kit update never changes its controls.
+// It may also list buttons: [{ action: 'jump', label: 'Jump' }] — the action buttons under the right thumb.
 // Change it yourself if you want the other movement: export const touchLayoutChoice = { movement: 'pads' };
-export const touchLayoutChoice: { movement?: 'pads' } = {};`;
+export const touchLayoutChoice: { movement?: 'pads'; buttons?: Array<{ action: string; label: string }> } = {};`;
 
 const FILES: Record<string, string> = {
   'src/game/Game.ts': GAME,

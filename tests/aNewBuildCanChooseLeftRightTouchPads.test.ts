@@ -6,7 +6,7 @@ import ts from 'typescript';
 import { generateGameShell, TOUCH_LAYOUT_CHOICE, TOUCH_LAYOUT_CHOICE_PATH } from '../src/server/lib/GameShellGenerator';
 import { generateGameRuntime } from '../src/server/lib/GameRuntimeGenerator';
 import {
-  genreTouchLayoutEnabled, padsTouchLayoutChoice, planNewBuildTouchLayoutChoice,
+  genreTouchLayoutEnabled, padsTouchLayoutChoice, planNewBuildTouchLayoutChoice, touchLayoutChoiceContent,
 } from '../src/server/lib/touchLayoutChoiceWriter';
 import { planKitRefresh } from '../src/server/lib/gameRecipeLayers';
 import { isPlatformSeededFile } from '../src/server/AgentV3/platformAuthored';
@@ -79,7 +79,7 @@ function mount(choice: Record<string, unknown>, options: Record<string, unknown>
 describe('the choice file', () => {
   it('ships with the touch controls, neutral', () => {
     expect(shell[TOUCH_LAYOUT_CHOICE_PATH]).toBe(TOUCH_LAYOUT_CHOICE);
-    expect(TOUCH_LAYOUT_CHOICE).toContain('export const touchLayoutChoice: { movement?: \'pads\' } = {};');
+    expect(TOUCH_LAYOUT_CHOICE).toContain("export const touchLayoutChoice: { movement?: 'pads'; buttons?: Array<{ action: string; label: string }> } = {};");
     expect(TOUCH).toContain("import { touchLayoutChoice } from './touchLayoutChoice';");
     expect(TOUCH).not.toMatch(/import\.meta\.glob\s*(?:<[^>]*>)?\s*\(/);
   });
@@ -112,15 +112,20 @@ describe('the generated controls read the choice', () => {
 
 describe('the platform writes pads only for a NEW build of a Left / Right genre', () => {
   it('new build, platformer, neutral file → pads', () => {
-    expect(planNewBuildTouchLayoutChoice('new_build', 'platformer', TOUCH_LAYOUT_CHOICE)?.content).toBe(padsTouchLayoutChoice());
+    // Step 3: a platformer also gets its own action button (Jump) instead of Attack / Jump / Use / Run.
+    expect(planNewBuildTouchLayoutChoice('new_build', 'platformer', TOUCH_LAYOUT_CHOICE)?.content)
+      .toBe(touchLayoutChoiceContent({ movement: 'pads', buttons: [{ action: 'jump', label: 'Jump' }] }));
   });
   it('edit turn → never', () => {
     expect(planNewBuildTouchLayoutChoice('edit_existing', 'platformer', TOUCH_LAYOUT_CHOICE)).toBeNull();
   });
   it('a genre that is not Left / Right → never', () => {
-    expect(planNewBuildTouchLayoutChoice('new_build', 'puzzle', TOUCH_LAYOUT_CHOICE)).toBeNull();
+    // Step 3: puzzle (tap) and shooter get their own action buttons; racing (drive pads) and unknown keep the kit of today.
+    expect(planNewBuildTouchLayoutChoice('new_build', 'puzzle', TOUCH_LAYOUT_CHOICE)?.content).toBe(touchLayoutChoiceContent({ buttons: [] }));
+    expect(planNewBuildTouchLayoutChoice('new_build', 'shooter', TOUCH_LAYOUT_CHOICE)?.content)
+      .toBe(touchLayoutChoiceContent({ buttons: [{ action: 'aim', label: 'Aim' }, { action: 'attack', label: 'Fire' }, { action: 'reload', label: 'Reload' }] }));
+    expect(planNewBuildTouchLayoutChoice('new_build', 'racing', TOUCH_LAYOUT_CHOICE)).toBeNull();
     expect(planNewBuildTouchLayoutChoice('new_build', 'unknown', TOUCH_LAYOUT_CHOICE)).toBeNull();
-    expect(planNewBuildTouchLayoutChoice('new_build', 'shooter', TOUCH_LAYOUT_CHOICE)).toBeNull();
   });
   it('a choice file somebody changed, or absent → never', () => {
     expect(planNewBuildTouchLayoutChoice('new_build', 'platformer', `${TOUCH_LAYOUT_CHOICE}\n// mine`)).toBeNull();
@@ -151,5 +156,29 @@ describe('migration: a kit refresh never gives an existing game the pads', () =>
     const plan2 = planKitRefresh(withoutChoice);
     const w2 = plan2.write[TOUCH_LAYOUT_CHOICE_PATH];
     if (w2 !== undefined) expect(w2).toBe(TOUCH_LAYOUT_CHOICE);
+  });
+});
+
+describe('per-genre action buttons (E10 step 3)', () => {
+  const buttonsOf = (choice: Record<string, unknown>, options: Record<string, unknown> = {}) => {
+    const { root } = mount(choice, options);
+    const box = root.find('nbg-tc-buttons')!;
+    return box.children.filter((c) => c.classes.has('nbg-tc-btn')).map((c) => `${c.attrs['data-action']}/${c.textContent}`);
+  };
+  it('neutral choice: the kit\'s buttons of today', () => {
+    expect(buttonsOf({})).toEqual(['attack/Attack', 'jump/Jump', 'interact/Use', 'sprint/Run']);
+  });
+  it('a shooter choice: Aim, Fire, Reload', () => {
+    expect(buttonsOf({ buttons: [{ action: 'aim', label: 'Aim' }, { action: 'attack', label: 'Fire' }, { action: 'reload', label: 'Reload' }] }))
+      .toEqual(['aim/Aim', 'attack/Fire', 'reload/Reload']);
+  });
+  it('an empty list: no action buttons', () => {
+    expect(buttonsOf({ buttons: [] })).toEqual([]);
+  });
+  it('a malformed list: the kit\'s buttons of today', () => {
+    expect(buttonsOf({ buttons: [{ action: 3 }] })).toEqual(['attack/Attack', 'jump/Jump', 'interact/Use', 'sprint/Run']);
+  });
+  it('a game that chose its own buttons keeps them', () => {
+    expect(buttonsOf({ buttons: [] }, { buttons: [{ action: 'jump', label: 'Jump' }] })).toEqual(['jump/Jump']);
   });
 });

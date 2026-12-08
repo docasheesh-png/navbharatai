@@ -191,7 +191,7 @@ describe('3 · 🔒 census: cgroup file names live in ONE module', () => {
     };
     const stripComments = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
     // Keyed on the FILE NAMES (adversarial review): a path assembled as `${root}/memory.peak` passes a full-path census.
-    const NAMES = /memory\.(?:peak|max|current|high|events|min|low)\b|max_usage_in_bytes|limit_in_bytes/;
+    const NAMES = /memory\.(?:peak|max|current|high|events|min|low|stat)\b|usage_in_bytes|limit_in_bytes/;
     const hits: string[] = [];
     for (const f of [...walk(join(ROOT, 'src')), ...walk(join(ROOT, 'scripts')), join(ROOT, 'server.ts')]) {
       if (f.endsWith('src/server/lib/cgroupSelf.ts')) continue;
@@ -204,3 +204,43 @@ describe('3 · 🔒 census: cgroup file names live in ONE module', () => {
   });
 });
 
+
+describe('4 · the whole container\'s memory (Q-3753)', () => {
+  const reader = (files: Record<string, string>) => (p: string) => { if (p in files) return files[p]!; throw new Error('ENOENT ' + p); };
+  it('cgroup v2, namespaced container: current, peak and the anon / shmem / file split', async () => {
+    const { containerMemoryUsage } = await import('../src/server/lib/cgroupSelf');
+    const u = containerMemoryUsage(reader({
+      '/proc/self/cgroup': '0::/\n',
+      '/sys/fs/cgroup/memory.current': '1992294400\n',
+      '/sys/fs/cgroup/memory.peak': '2107637760\n',
+      '/sys/fs/cgroup/memory.stat': 'anon 1363148800\nfile 209715200\nshmem 419430400\nfile_mapped 1\n',
+    }));
+    expect(u).toEqual({ currentBytes: 1992294400, peakBytes: 2107637760, anonBytes: 1363148800, shmemBytes: 419430400, fileBytes: 209715200 });
+  });
+  it('the own cgroup is read before the mount root', async () => {
+    const { containerMemoryUsage } = await import('../src/server/lib/cgroupSelf');
+    const u = containerMemoryUsage(reader({
+      '/proc/self/cgroup': '0::/user\n',
+      '/sys/fs/cgroup/user/memory.current': '100\n',
+      '/sys/fs/cgroup/memory.current': '999999\n',
+    }));
+    expect(u?.currentBytes).toBe(100);
+    expect(u?.peakBytes).toBeNull();
+    expect(u?.anonBytes).toBeNull();
+  });
+  it('cgroup v1: usage, max usage, rss / shmem / cache', async () => {
+    const { containerMemoryUsage } = await import('../src/server/lib/cgroupSelf');
+    const u = containerMemoryUsage(reader({
+      '/proc/self/cgroup': '4:memory:/job\n',
+      '/sys/fs/cgroup/memory/job/memory.usage_in_bytes': '500\n',
+      '/sys/fs/cgroup/memory/job/memory.max_usage_in_bytes': '700\n',
+      '/sys/fs/cgroup/memory/job/memory.stat': 'cache 50\nrss 300\nshmem 20\n',
+    }));
+    expect(u).toEqual({ currentBytes: 500, peakBytes: 700, anonBytes: 300, shmemBytes: 20, fileBytes: 50 });
+  });
+  it('nothing readable, or garbage, is null — never a made-up figure', async () => {
+    const { containerMemoryUsage } = await import('../src/server/lib/cgroupSelf');
+    expect(containerMemoryUsage(reader({}))).toBeNull();
+    expect(containerMemoryUsage(reader({ '/proc/self/cgroup': '0::/\n', '/sys/fs/cgroup/memory.current': 'max\n' }))).toBeNull();
+  });
+});

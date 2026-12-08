@@ -7282,3 +7282,14 @@ stored" (`gaps=no-command,no-port`) and warned the user that the start command c
   stored or package.json command.
 - Lock: `tests/aFollowUpEditKeepsItsRevivalRecipe.test.ts` (4 of 7 fail with launch-log-only behaviour); the Q-284 guard
   in `aPythonBackendComesBackWithItsApp.test.ts` now checks the Python rule by behaviour.
+## 2026-12-08 — Q-3753: lost builds — the memory band measured the Node process, not the container
+
+**Evidence:** failedbr #2583–#2599 — twelve builds lost on 2026-11-28 (one user's back-to-back game builds, 278–910 s in).
+On the five reports read: no `BUILD_UNWATCHED` (the user was connected to the end), heartbeats to the last second, no
+`SERVER_MEMORY_HIGH`, and an unrecorded end (a SIGTERM would have drained them with a `deploy-drain` end).
+**Ruled out:** CPU throttling (withdrawn — the `--no-cpu-throttling` recommendation no longer stands), SIGTERM / deploy, a JS crash.
+**Root cause of the blind spot:** `serverMemoryPulse.ts` and `serverLoad.ts` read `process.memoryUsage().rss`; Cloud Run kills
+on the whole container's charge (child processes, native memory, in-memory /tmp files).
+**Fix:** `containerMemoryUsage` + `memoryHeldBytes` in `cgroupSelf.ts`, used by both. Locked by
+`tests/aLostBuildShowsItsServersMemory.test.ts` and `tests/cgroupOwnPath.test.ts` §4 (both reverted-and-failed).
+**Open (rule 6):** the kill itself is still unproven — needs Cloud Run logs or the next lost build's report.

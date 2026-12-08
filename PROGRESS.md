@@ -7266,3 +7266,11 @@ merged 2026-11-26) were still listed as "FIX IN PR" in `BUILD_REPORT_QUEUE.md`. 
 test (ledger above, 2026-11-26). The rows are removed from the open table and their IDs appended to
 `docs/claude/BUILD_REPORT_QUEUE_CLOSED.txt`. Still open from failedbr #2523/#2525: Q-3461 and Q-3469, both
 🟡 BLOCKED on an admin decision.
+
+## 2026-12-08 — Q-3775: open-world games filed "never played — no canvas" because the playtest looked once at ~2 s
+
+failedbr #2588–#2597: five open-world builds were "never played". The playtest gave up 3.8 s after the page's load, and the
+click explorer looked once after the network went quiet — a big world is still building then. Fix: `GAME_READY_WAIT_MS`
+(12 s, clickExplorer.ts) — the playtest polls for a canvas or a start control in both sessions, the explorer re-reads the
+first screen while it is empty, and a failure names the wait and the screen's text. Locked by
+`tests/thePlaytestWaitsForASlowGame.test.ts` (real Chromium, reverted-and-failed).

@@ -87,6 +87,16 @@ export const MAX_SECOND_LEVEL_PER_PARENT = 2;
 export const MAX_PRIMED_RETRIES = 3;
 
 /** How long one fresh page load may take before that control is given up on. */
+/**
+ * 🔴 HOW LONG THE PLAYTEST AND THE CLICK EXPLORER WAIT FOR A GAME TO SHOW ITSELF (failedbr #2588–#2597, 2026-12-08). After the page's `load`
+ * the playtest looked ONCE, 1.5 s later, and once more 0.4 s after that — then filed "the game was never played — no game
+ * surface (canvas) on the page, and no control that starts a game". A big open world (a 5 km map, a hundred houses) is
+ * still building its scene at 2 s in the build sandbox's software renderer: five builds in a row were reported as having
+ * no canvas, and nothing told a slow game from a broken one. The runner now polls for a canvas or a start control up to
+ * this long, returning the moment either is there (a game that is ready costs nothing), and when nothing comes it says
+ * how long it waited and what the screen showed.
+ */
+export const GAME_READY_WAIT_MS = 12_000;
 export const EXPLORE_LOAD_TIMEOUT_MS = 12_000;
 
 /** The runner's own wall clock. It stops starting new presses before this, and says so. */
@@ -616,6 +626,7 @@ export function clickExplorerScript(previewUrl: string, opts: { blockWrites: boo
     maxPrimed: MAX_PRIMED_RETRIES,
     budgetMs: Math.max(10_000, opts.budgetMs ?? EXPLORE_BUDGET_MS),
     loadMs: EXPLORE_LOAD_TIMEOUT_MS,
+    readyMs: GAME_READY_WAIT_MS,
     blockWrites: opts.blockWrites === true,
     // Behind the sign-in page when the app has one — see signInExplore.ts. Null opens it signed out.
     storageState: opts.storageState ?? null,
@@ -1181,6 +1192,13 @@ try {
       if (resp && resp.status() >= 400) { say({ type: 'summary', loaded: false, note: 'the app answered HTTP ' + resp.status(), found: 0, chosen: 0, skipped: [] }); plan = null; }
       else {
         plan = await page.evaluate(collect, cfg);
+        // 🔴 A SCREEN STILL BUILDING ITSELF IS NOT A SCREEN WITH NOTHING ON IT (failedbr #2588–#2597, 2026-12-08): an open
+        // world mounts its title screen seconds after the network goes quiet, and the first look filed "No control on the
+        // home screen could be pressed". Look again until a control is there, for at most cfg.readyMs (the playtest's wait).
+        for (const t0 = Date.now(); !plan.chosen.length && Date.now() - t0 < (Number(cfg.readyMs) || 0);) {
+          await page.waitForTimeout(400);
+          plan = await page.evaluate(collect, cfg);
+        }
         plan.narrow = await page.evaluate(narrowingPage, Object.assign({}, cfg, { mode: 'narrow' })).catch(() => []);
       }
     } catch (e) {

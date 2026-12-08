@@ -40,7 +40,7 @@ import { missingLayerFiles } from '../lib/gameRecipeLayers';
 import { scopeMatch, type GameScopeContract, type ScopeMatch } from './gameIntent';
 import { SANDBOX_BROWSER_ARGS, browserScriptRunLine, parseScriptDiagnostic, playwrightImport, noPointerLockInstall } from './sandboxBrowserScript';
 import { newPageOptionsExpr } from './signInExplore';
-import { CONSOLE_NOISE, NEVER_PRESS } from './clickExplorer';
+import { CONSOLE_NOISE, GAME_READY_WAIT_MS, NEVER_PRESS } from './clickExplorer';
 import { GAME_SIGNAL } from './touchPlayableGame';
 import { locatedErrorText } from './runtimeErrorSite';
 import { gameGeometryProbeEnabled, type GeometryRead, type ModelsRead, type HeapRead } from './gameGeometryProbe';
@@ -57,6 +57,8 @@ export const PLAYTEST_BUDGET_MS = 90_000;
 /** S4: the longest a round is played to see the score or the level move. */
 export const PROGRESS_PLAY_MS = 45_000;
 const LOAD_MS = 15_000;
+// GAME_READY_WAIT_MS — how long a game gets to show a canvas or a start control — lives in clickExplorer.ts (both use it).
+export { GAME_READY_WAIT_MS };
 /**
  * 🖼️ GAME_PROOF's PICTURES (external Game Maker audit, 2026-11-25, adapted). The playtest browser keeps up to three small
  * JPEGs of what the game looked like — the start, after the keyboard moved it, and the same moment with the camera pulled
@@ -337,6 +339,7 @@ export function gamePlaytestConfig(previewUrl: string, storageState: string | nu
     seed: playtestSeed(env),
     marker: PLAYTEST_RESULT_MARKER,
     loadMs: LOAD_MS,
+    readyMs: GAME_READY_WAIT_MS,
     // The script's OWN deadline (autopsy 61279465): it reports what it measured, and where it got to,
     // before the route's outer timeout (budget + 20 s) kills it with nothing to show.
     budgetMs: PLAYTEST_BUDGET_MS,
@@ -912,6 +915,23 @@ async function startUntilSurface(page, already) {
   return null;
 }
 
+// WAIT FOR THE GAME TO SHOW ITSELF (GAME_READY_WAIT_MS): poll for a canvas or a start control, returning how long it took
+// the moment either is on screen, or -1 when neither came within cfg.readyMs.
+async function waitForGame(page) {
+  const t0 = Date.now();
+  const limit = Math.max(0, Number(cfg.readyMs) || 0);
+  for (;;) {
+    if (await surface(page).catch(() => null)) return Date.now() - t0;
+    if ((await startCandidates(page).catch(() => [])).length) return Date.now() - t0;
+    if (Date.now() - t0 >= limit) return -1;
+    await page.waitForTimeout(300);
+  }
+}
+// What the screen said when no game appeared — a loading line and an error screen read differently. '' when it showed no text.
+async function screenText(page) {
+  return page.evaluate(() => String((document.body && document.body.innerText) || '').replace(/\\s+/g, ' ').trim().slice(0, 140)).catch(() => '');
+}
+
 const errors = [];
 // The stack beside each error (Q-2301): the server reads the app's own frame out of it, so the repair is told
 // WHERE the throw is. '' when there is none (a console line carries no stack).
@@ -1055,6 +1075,7 @@ try {
     } catch (e) { return false; }
   }).catch(() => null);
   enter('starting the game');
+  out.readyWaitMs = await waitForGame(page);
   out.started = await pressStart(page);
   let box = await surface(page);
   if (!box) {
@@ -1062,7 +1083,15 @@ try {
     if (revealed) out.started = revealed;
     box = await surface(page);
   }
-  if (!box) { say({ ok: false, webgl: out.webgl, errors: errors.slice(0, 5), error: out.started ? 'no game surface (canvas) appeared after pressing "' + out.started + '"' : 'no game surface (canvas) on the page, and no control that starts a game' }); throw null; }
+  if (!box) {
+    // Say how long it waited and what the screen showed, so a game still loading and a broken one read differently.
+    const shown = await screenText(page);
+    const waited = out.readyWaitMs < 0 ? ', after waiting ' + Math.round((Number(cfg.readyMs) || 0) / 1000) + ' s for one to appear' : '';
+    const said = shown ? ' — the screen read: "' + shown + '"' : ' — the screen showed no text';
+    say({ ok: false, webgl: out.webgl, errors: errors.slice(0, 5), readyWaitMs: out.readyWaitMs, screen: shown,
+      error: (out.started ? 'no game surface (canvas) appeared after pressing "' + out.started + '"' : 'no game surface (canvas) on the page, and no control that starts a game' + waited) + said });
+    throw null;
+  }
   // The tap that starts many games, focuses the canvas for the keyboard, and counts as the user gesture.
   await page.mouse.click(box.x + box.w / 2, box.y + box.h / 2);
   await page.waitForTimeout(400);
@@ -1384,6 +1413,7 @@ try {
   watch(mp);
   await mp.goto(cfg.base, { waitUntil: 'load', timeout: cfg.loadMs });
   await mp.waitForTimeout(1500);
+  await waitForGame(mp);
   const phoneStarted = await pressStart(mp);
   let mbox = await surface(mp);
   if (!mbox) { await startUntilSurface(mp, phoneStarted); mbox = await surface(mp); }

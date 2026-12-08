@@ -7310,6 +7310,18 @@ OUTCOME_UNEXPLAINED, and an "add credits" upsell, the exact upsell the refusal g
   wording "can’t modify the app to depict…").
 - Lock: `tests/aCurlyApostropheRefusalIsStillARefusal.test.ts`: real BR2616 lines, precision cases, and a census that
   all four readers call the normaliser. Reversion: 7 of 11 fail with the normaliser made an identity.
+## 2026-12-08 — Q-3777: a built app's text field is big enough to tap
+
+failedbr #2610/#2611: the phone-size check reported four of the app's own fields at 326×19 px on two builds of the same
+app. Root cause: the native-feel baseline (`/nbai-native.css`, written by `appDefaults` on every build) set field fonts
+to 16px but no height, so a field without padding of its own was 19px tall. That finding came from our own baseline,
+so the checker reported it on every build of the app.
+- Class: the touch baseline sized the text, not the target.
+- Fix: inputs that are typed into, and selects, get `min-height: 44px` under `(pointer: coarse)`, inside `:where()`
+  (zero specificity, so an app's own min-height always wins). Checkbox, radio, range, colour and file inputs keep
+  their size. One baseline file, no siblings (grep: no other lane ships its own field baseline).
+- Lock: `tests/aTextFieldIsBigEnoughToTap.test.ts` runs the real `mobileLayoutModule` in Chromium at 390×844 on the
+  BR2611 form. Reversion: 3 of 4 tests fail with the rule removed.
 ## 2026-12-08 — Q-3774: six racing builds scored "Controls 0" because the playtest pressed Pause first
 
 failedbr #2571–#2578: "Holding the accelerator moved nothing" on six builds, release gate blocked. The game was fine —

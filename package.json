@@ -74,7 +74,7 @@
     "clsx": "^2.1.1",
     "compression": "^1.8.2",
     "dockerode": "^5.0.1",
-    "dotenv": "^17.2.3",
+    "dotenv": "^18.0.10",
     "e2b": "^2.50.0",
     "es-module-lexer": "^3.0.3",
     "esbuild": "^0.28.2",

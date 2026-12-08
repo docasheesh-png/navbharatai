@@ -155,6 +155,7 @@
     "nanoid": "^3.3.17",
     "tar": "^8.0.5",
     "basic-ftp": "6.2.1",
+    "unzipper": "^0.12.5",
     "monaco-editor": {
       "dompurify": "^3.5.1"
     },

@@ -29,8 +29,14 @@
 import { kitTypeContract } from './kitTypeContract';
 import { GAME_PLAYER_BODY, GAME_PLAYER_BODY_PATH } from './GamePlayerBodyGenerator';
 import { ZOMBIE_WAVES_STARTER, ZOMBIE_WAVES_STARTER_PATH } from './GameZombieWavesStarter';
+import { HORROR_STARTER, HORROR_STARTER_PATH } from './GameHorrorStarter';
+import { TRAIN_SIM_STARTER, TRAIN_SIM_STARTER_PATH } from './GameTrainSimStarter';
+import { FLIGHT_SIM_STARTER, FLIGHT_SIM_STARTER_PATH } from './GameFlightSimStarter';
+import { VOXEL_STARTER, VOXEL_STARTER_PATH } from './GameVoxelStarter';
+import { RTS_STARTER, RTS_STARTER_PATH } from './GameRtsStarter';
 import { PHYSICS_SANDBOX_STARTER, PHYSICS_SANDBOX_STARTER_PATH } from './GamePhysicsSandboxStarter';
-import { FOOTBALL_STARTER, FOOTBALL_STARTER_PATH, BASKETBALL_STARTER, BASKETBALL_STARTER_PATH } from './GameSportsStarters';
+import { DRIVING_SIM_STARTER, DRIVING_SIM_STARTER_PATH } from './GameDrivingSimStarter';
+import { FOOTBALL_STARTER, FOOTBALL_STARTER_PATH, BASKETBALL_STARTER, BASKETBALL_STARTER_PATH, CRICKET_STARTER, CRICKET_STARTER_PATH } from './GameSportsStarters';
 import { GAME_ACTIONS, GAME_ACTIONS_PATH } from './GameActionsGenerator';
 import { GAME_AIM, GAME_AIM_PATH } from './GameAimGenerator';
 import { GAME_BULLET, GAME_BULLET_BIND, GAME_BULLET_PATH, GAME_BULLET_BIND_PATH } from './GameBulletCollisionGenerator';
@@ -86,7 +92,7 @@ import { audio } from './fx/audio';
 import { bindGameFeedback, type FeedbackContext } from './fx/feedback';
 // NavBharatAI's recorded sounds when this game was seeded with them; otherwise a stand-in that keeps built-in voices.
 import { loadSoundLibrary } from './fx/soundLibrary';
-import { TouchControls, DEFAULT_TOUCH_BUTTONS, type TouchControlsOptions, type HudElementSpec } from './ui/touchControls';
+import { TouchControls, DEFAULT_TOUCH_BUTTONS, chosenTouchMovement, type TouchControlsOptions, type HudElementSpec } from './ui/touchControls';
 import { AIM_TOUCH_BUTTON, type TouchButton } from './ui/touchControls';
 import type { MinimapOptions } from './ui/worldMap';
 // Every type GameOptions names is exported from here too, so the app can type its options without guessing their module
@@ -929,7 +935,8 @@ export class Game {
     if (inCar && this.touch.driveMode !== 'joystick') {
       drive = seatedHere ? !othersRead : !this.gameReadsButtons && this.seats.size === 0;
     }
-    this.touch.setLayout(drive ? 'drive' : 'move');
+    // 📱 Out of a car, a new game that chose Left / Right pads keeps them (an existing game's choice file is neutral: 'move', as today).
+    this.touch.setLayout(drive ? 'drive' : (chosenTouchMovement() === 'pads' ? 'pads' : 'move'));
     this.touch.setExitButton(drive && seatedHere);
   }
 
@@ -2948,6 +2955,7 @@ export function Hud({ game }: { game: Game }) {
 `;
 
 const TOUCH_CONTROLS = `import type { Input } from '../core/input';
+import { touchLayoutChoice } from './touchLayoutChoice';
 import { t, type StringKey } from '../core/strings';
 
 /**
@@ -2988,7 +2996,39 @@ export interface TouchButton {
  * camera chases the vehicle). The game shell switches to 'drive' by itself the moment the game drives a
  * vehicle, unless the game chose its own buttons or layout, or reads one of the action buttons itself.
  */
-export type TouchLayout = 'move' | 'drive';
+export type TouchLayout = 'move' | 'drive' | 'pads';
+
+/**
+ * 📱 PER-GENRE TOUCH LAYOUT, OPT-IN (game-maker plan P6, E10). Every game ships src/game/ui/touchLayoutChoice.ts, a small
+ * file whose NEUTRAL content ({}) means today's controls. A NEW build may carry movement: 'pads' in it (written by the
+ * platform, behind a flag): Left / Right pads under the left thumb instead of the joystick, action buttons kept. A plain
+ * import (not a bundler glob) so test harnesses that run the kit as a plain script keep working, and so the in-browser
+ * preview needs no glob expansion.
+ */
+/** The movement set the project's own choice file asks for, or null (neutral file, unknown value). */
+export function chosenTouchMovement(): 'pads' | null {
+  const m = (touchLayoutChoice as { movement?: unknown } | undefined)?.movement;
+  return m === 'pads' ? 'pads' : null;
+}
+
+/**
+ * 📱 PER-GENRE ACTION BUTTONS, OPT-IN (game-maker plan P6, E10 step 3). A NEW build may list its genre's own action buttons
+ * in touchLayoutChoice.ts (buttons: [{ action, label }]). null = the file does not choose buttons, so the kit's buttons of
+ * today (the game's own, or Attack / Jump / Use / Run) stay. An empty list is a choice: no action buttons (tap genres).
+ */
+export function chosenTouchButtons(): TouchButton[] | null {
+  const b = (touchLayoutChoice as { buttons?: unknown } | undefined)?.buttons;
+  if (!Array.isArray(b)) return null;
+  const out: TouchButton[] = [];
+  for (const x of b) {
+    if (!x || typeof x !== 'object') return null;
+    const action = (x as { action?: unknown }).action;
+    const label = (x as { label?: unknown }).label;
+    if (typeof action !== 'string' || !action || typeof label !== 'string') return null;
+    out.push({ action, label });
+  }
+  return out;
+}
 
 /** How a car is driven on a touch screen (TouchControlsOptions.drive). */
 export type DriveControls = 'pads' | 'tilt' | 'auto' | 'joystick';
@@ -3351,6 +3391,9 @@ const CSS = [
   '.nbg-tc.drive .nbg-tc-pedals{display:grid;grid-template-columns:' + PAD + 'px ' + PAD + 'px;gap:' + PAD_ROW_GAP + 'px ' + BTN_GAP + 'px}',
   '.nbg-tc-pedals .nbg-tc-btn[data-action="drift"]{grid-column:1/span 2;grid-row:1;width:auto;height:' + DRIFT_H + 'px}',
   '.nbg-tc.drive .nbg-tc-move,.nbg-tc.drive .nbg-tc-look,.nbg-tc.drive .nbg-tc-buttons{display:none}',
+  // 📱 The 'pads' layout (E10): Left / Right pads under the left thumb instead of the joystick; the action buttons stay.
+  '.nbg-tc.pads .nbg-tc-steer{display:flex}',
+  '.nbg-tc.pads .nbg-tc-move{display:none}',
   // Use (out of the car) shares the Drift row, only in a car the player got into; Drift takes the other half.
   '.nbg-tc-pedals .nbg-tc-btn[data-action="interact"]{display:none;grid-column:1;grid-row:1;width:auto;height:' + DRIFT_H + 'px}',
   '.nbg-tc.exit .nbg-tc-pedals .nbg-tc-btn[data-action="interact"]{display:grid}',
@@ -3479,7 +3522,8 @@ export class TouchControls {
 
     const buttons = document.createElement('div');
     buttons.className = 'nbg-tc-buttons';
-    for (const b of options.buttons ?? DEFAULT_TOUCH_BUTTONS) {
+    // 📱 A new game's genre buttons (touchLayoutChoice.ts) only when the game did not choose its own buttons.
+    for (const b of options.buttons ?? chosenTouchButtons() ?? DEFAULT_TOUCH_BUTTONS) {
       const id = this.controls.has(b.action) ? b.action + '#' + this.controls.size : b.action;
       const el = this.addButton(buttons, b, id);
       this.controls.set(id, el);
@@ -3502,6 +3546,8 @@ export class TouchControls {
     this.driveMode = resolveDriveControls(options.drive);
     if (this.driveMode === 'auto') this.root.classList.add('auto');
     if (options.layout === 'drive') this.setLayout('drive');
+    // 📱 A new game's own choice (touchLayoutChoice.ts) — only when the game did not choose its own buttons or layout.
+    else if (!options.layout && !options.buttons && chosenTouchMovement() === 'pads') this.setLayout('pads');
 
     const hint = document.createElement('div');
     hint.className = 'nbg-tc-hint';
@@ -3585,6 +3631,8 @@ export class TouchControls {
     this.current = layout;
     if (layout === 'drive') this.root.classList.add('drive');
     else this.root.classList.remove('drive');
+    if (layout === 'pads') this.root.classList.add('pads');
+    else this.root.classList.remove('pads');
     if (layout === 'drive' && this.driveMode === 'tilt') this.startTilt(); else this.stopTilt();
     this.holdAutoGas();
     // The pads were hidden until now, so their size is only known from here on.
@@ -5348,6 +5396,17 @@ export function gridStep(scale: number, minPx = 70): number {
 }
 `;
 
+export const TOUCH_LAYOUT_CHOICE_PATH = 'src/game/ui/touchLayoutChoice.ts';
+export const TOUCH_LAYOUT_CHOICE = String.raw`// TOUCH LAYOUT CHOICE — how this game shows movement on a phone.
+//
+// {} (neutral) = the kit's controls of today: a joystick under the left thumb. NavBharatAI writes
+// { movement: 'pads' } only into a NEW build whose genre is played with Left / Right (platformer, runner,
+// fighting, sports): Left / Right pads instead of the joystick, and the action buttons stay.
+// An existing game keeps this neutral file, so a kit update never changes its controls.
+// It may also list buttons: [{ action: 'jump', label: 'Jump' }] — the action buttons under the right thumb.
+// Change it yourself if you want the other movement: export const touchLayoutChoice = { movement: 'pads' };
+export const touchLayoutChoice: { movement?: 'pads'; buttons?: Array<{ action: string; label: string }> } = {};`;
+
 const FILES: Record<string, string> = {
   'src/game/Game.ts': GAME,
   'src/game/RacingRoadGame.tsx': RACING_ROAD_GAME,
@@ -5357,6 +5416,8 @@ const FILES: Record<string, string> = {
   'src/game/GameCanvas.tsx': GAME_CANVAS,
   'src/game/ui/Hud.tsx': HUD,
   'src/game/ui/touchControls.ts': TOUCH_CONTROLS,
+  // The touch movement this game chose (neutral {} = today's joystick); only a new build may say 'pads'.
+  [TOUCH_LAYOUT_CHOICE_PATH]: TOUCH_LAYOUT_CHOICE,
   // What the corner map and the full map draw beyond the markers: a world's places and roads, and the waypoint (2026-11-22).
   'src/game/ui/worldMap.ts': WORLD_MAP,
   // How a game grows: a list of small features, each guarded, added one file at a time (2026-11-21).
@@ -5371,7 +5432,7 @@ const FILES: Record<string, string> = {
   [GAME_CINEMATICS_PATH]: GAME_CINEMATICS,
 };
 
-export const GAME_SHELL_MODULES: readonly string[] = ['game', 'gamecanvas', 'hud', 'touchcontrols', 'worldmap', 'features', 'playerbody', 'actions', 'aim', 'bulletcollision', 'bulletbind', 'boundary', 'cinematics', 'racingroadgame', 'racecustom', 'lanerunnergame'];
+export const GAME_SHELL_MODULES: readonly string[] = ['game', 'gamecanvas', 'hud', 'touchcontrols', 'worldmap', 'features', 'playerbody', 'actions', 'aim', 'bulletcollision', 'bulletbind', 'boundary', 'cinematics', 'racingroadgame', 'racecustom', 'lanerunnergame', 'touchlayoutchoice'];
 
 
 /**
@@ -5443,7 +5504,7 @@ describe('the controls do what the keys say', () => {
  * `opts.zombieWavesStarter` / `opts.footballStarter` / `opts.basketballStarter` (game-maker plan P3): also write the ready 3D zombie-wave arena (GameZombieWavesStarter.ts) /
  * football match / basketball shooting game (GameSportsStarters.ts).
  */
-export function generateGameShell(include?: string[], opts: { zombieWavesStarter?: boolean; footballStarter?: boolean; basketballStarter?: boolean; physicsSandboxStarter?: boolean } = {}): GameShellResult {
+export function generateGameShell(include?: string[], opts: { zombieWavesStarter?: boolean; footballStarter?: boolean; basketballStarter?: boolean; cricketStarter?: boolean; physicsSandboxStarter?: boolean; horrorStarter?: boolean; busDrivingStarter?: boolean; trainSimStarter?: boolean; flightSimStarter?: boolean; voxelStarter?: boolean; rtsStarter?: boolean } = {}): GameShellResult {
   const wanted = Array.isArray(include) && include.length
     ? new Set(include.map((s) => String(s || '').trim().toLowerCase()).filter(Boolean))
     : null;
@@ -5466,6 +5527,8 @@ export function generateGameShell(include?: string[], opts: { zombieWavesStarter
     }
     // Game draws the touch controls, so it never ships without them (and they are useless alone).
     if (files['src/game/Game.ts']) files['src/game/ui/touchControls.ts'] = FILES['src/game/ui/touchControls.ts'];
+    // The touch controls import their layout choice, so it always ships with them.
+    if (files['src/game/ui/touchControls.ts']) files[TOUCH_LAYOUT_CHOICE_PATH] = FILES[TOUCH_LAYOUT_CHOICE_PATH];
     // Game's options name the minimap's look, and the Hud draws the world map: both read ui/worldMap.ts.
     if (files['src/game/Game.ts']) files['src/game/ui/worldMap.ts'] = FILES['src/game/ui/worldMap.ts'];
     // The feature host types against Game's context, and every game on the shell may grow by features.
@@ -5488,8 +5551,21 @@ export function generateGameShell(include?: string[], opts: { zombieWavesStarter
   // ⚽🏀 The sports starters ride with the shell, only for a request that asks for that sport drawn in 3D.
   if (opts.footballStarter) files[FOOTBALL_STARTER_PATH] = FOOTBALL_STARTER;
   if (opts.basketballStarter) files[BASKETBALL_STARTER_PATH] = BASKETBALL_STARTER;
+  if (opts.cricketStarter) files[CRICKET_STARTER_PATH] = CRICKET_STARTER;
   // 🧱 The physics sandbox starter rides with the shell, only when the request is a physics sandbox game.
   if (opts.physicsSandboxStarter) files[PHYSICS_SANDBOX_STARTER_PATH] = PHYSICS_SANDBOX_STARTER;
+  // 🕯️ The horror starter rides with the shell, only when the request is a horror game (not 2D).
+  if (opts.horrorStarter) files[HORROR_STARTER_PATH] = HORROR_STARTER;
+  // 🚆 The train simulator starter rides with the shell, only when the request is a train simulator game (not 2D).
+  if (opts.trainSimStarter) files[TRAIN_SIM_STARTER_PATH] = TRAIN_SIM_STARTER;
+  // 🚌 The bus driving simulator starter rides with the shell, only when the request is a bus driving game (not 2D).
+  if (opts.busDrivingStarter) files[DRIVING_SIM_STARTER_PATH] = DRIVING_SIM_STARTER;
+  // ✈️ The flight simulator starter rides with the shell, only when the request is a flight simulator game (not 2D).
+  if (opts.flightSimStarter) files[FLIGHT_SIM_STARTER_PATH] = FLIGHT_SIM_STARTER;
+  // 🧱 The voxel sandbox starter rides with the shell, only when the request is a voxel / block-building game (not 2D).
+  if (opts.voxelStarter) files[VOXEL_STARTER_PATH] = VOXEL_STARTER;
+  // ⚔️ The RTS starter rides with the shell, only when the request is an RTS / real-time strategy game (not 2D).
+  if (opts.rtsStarter) files[RTS_STARTER_PATH] = RTS_STARTER;
 
   return {
     files,
@@ -5626,11 +5702,52 @@ export function generateGameShell(include?: string[], opts: { zombieWavesStarter
           + 'and a best score. Render it once from src/App.tsx: <BasketballGame /> (props: title, subtitle, seconds, target). '
           + 'Make it the user\'s game by editing it or its props; never write a second basketball game.'
         : '')
+      + (opts.cricketStarter
+        ? '\n🏏 THE 3D CRICKET GAME ALREADY PLAYS ON DISK: src/game/CricketGame.tsx — a cricket ground with the pitch, creases, stumps, '
+          + 'boundary rope and stands; you are the batter at the popping crease in front of your stumps, facing the bowler; tap Shot '
+          + '(F / click / Shot on a phone) as the ball reaches the bat. The timing, the ball and the scoring are the India games pack\'s '
+          + 'tested play (src/game/board/cricket.ts, createCricketPlay); the match length and difficulty are src/game/cricketRules.ts. '
+          + 'Render it once from src/App.tsx: <CricketGame /> (props: title, subtitle). '
+          + 'Make it the user\'s game by editing it or its props; never write a second cricket game.'
+        : '')
       + (opts.physicsSandboxStarter
         ? '\n🧱 THE PHYSICS SANDBOX ALREADY PLAYS ON DISK: src/game/PhysicsSandboxGame.tsx — a walled yard where the player picks a tool '
           + '(Crate, Ball, Ragdoll, Blast, Clear) and taps the ground to drop it or set off a blast, on the kit\'s real rigid-body physics '
           + '(src/game/three/physics.ts, cannon-es). Render it once from src/App.tsx: <PhysicsSandboxGame /> (props: title, subtitle, maxProps). '
           + 'Make it the user\'s game by editing it or its props; never write a second physics sandbox beside it.'
-        : ''),
+        : '')
+      + (opts.horrorStarter
+        ? '\n🕯️ THE HORROR GAME ALREADY PLAYS ON DISK: src/game/HorrorGame.tsx — a first-person dark, fog-filled house, a flashlight with a battery '
+          + '(F / click / Light), three fuses to find, an exit door that unlocks when they are in, and a stalker that hunts by sight (walls block it) and '
+          + 'hears running. Render it once from src/App.tsx: <HorrorGame /> (props: title, subtitle, fuses, stalkerSpeed). '
+          + 'Make it the user\'s game by editing it or its props; never write a second horror game beside it.'
+        : '')
+      + (opts.trainSimStarter
+        ? '\n🚆 THE TRAIN SIMULATOR ALREADY PLAYS ON DISK: src/game/TrainSimGame.tsx — a locomotive and two coaches on the kit railway line, with stations '
+          + '(a platform and a signal each): stop at the platform mark and press Use (E / Doors) to open the doors so the waiting passengers get on and the '
+          + 'ones for this station get off; the signal turns green when the station is served. Render it once from src/App.tsx: <TrainSimGame /> (props: title, subtitle, stations). '
+          + 'Make it the user\'s game by editing it or its props; never write a second train game beside it.'
+        : '')
+      + (opts.busDrivingStarter
+        ? '\n🚌 THE BUS DRIVING SIMULATOR ALREADY PLAYS ON DISK: src/game/BusDrivingGame.tsx — the kit bus on a road with a line of bus stops: stop in the '
+          + 'bay on the left kerb and press Use (E / Doors) to open the doors so the waiting passengers get on and the ones for this stop get off. '
+          + 'Render it once from src/App.tsx: <BusDrivingGame /> (props: title, subtitle, stops). Make it the user\'s game by editing it or its props; never write a second driving game beside it.'
+        : '')
+      + (opts.flightSimStarter
+        ? '\n✈️ THE FLIGHT SIMULATOR ALREADY PLAYS ON DISK: src/game/FlightSimGame.tsx — the kit aircraft on a runway: take off with full throttle, fly through '
+          + 'a line of rings in the sky, then fly back and land gently on the runway (a hard or tilted touchdown is a crash). Render it once from src/App.tsx: '
+          + '<FlightSimGame /> (props: title, subtitle, rings). Make it the user\'s game by editing it or its props; never write a second flight game beside it.'
+        : '')
+      + (opts.voxelStarter
+        ? '\n🧱 THE VOXEL SANDBOX ALREADY PLAYS ON DISK: src/game/VoxelGame.tsx — a first-person block world of hills and trees: look at a block, Break '
+          + 'removes it and Place puts the chosen block (grass, dirt, stone, wood, leaves, sand) on the face looked at. Render it once from src/App.tsx: '
+          + '<VoxelGame /> (props: title, subtitle, size). Make it the user\'s game by editing it or its props; never write a second block world beside it.'
+        : '')
+      + (opts.rtsStarter
+        ? '\n⚔️ THE RTS ALREADY PLAYS ON DISK: src/game/RtsGame.tsx — a top-down battlefield: tap or drag a box to select your soldiers, '
+          + 'tap the ground to move them (they walk around the rocks) or an enemy to attack it; gold comes in over time, build a Barracks and '
+          + 'train soldiers, the enemy AI attacks, fog of war hides unseen ground. Render it once from src/App.tsx: <RtsGame /> (props: title, '
+          + 'subtitle). Make it the user\'s game by editing it or its props; never write a second RTS beside it.'
+        : '')
   };
 }

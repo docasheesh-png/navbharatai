@@ -5443,6 +5443,10 @@ The turn-end probe sweep (`src/server/AgentV3/scratchProbes.ts`, `buildPhases/tu
 
 The game photo judge (`src/server/AgentV3/gamePhotoJudge.ts`, Kadam 1, admin decision 2026-11-27). Unset means ON; `off` stops it. After a game turn's playtest, it asks at most three yes/no questions derived from THIS request (an item in the hero's hand, enemies on screen, ground/road not covered by haze or water, houses visible) about the playtest's proof pictures, in ONE vision-chain call with a hard 25 s limit (12 s per provider). Weak and Normal use the free vision chain (no Claude); Strong may reach Claude last. A clear NO becomes `GAME_DEFECT_ASK_NOT_MET` with the question and answer as evidence; YES, UNCLEAR, no reply, a timeout or no readable picture says nothing about the game. The call's REAL reported tokens go on the build's own usage ledger in billing phase `game-photo-judge`, so the markup and "a failed build is never charged" apply as for every build cost; unreported tokens are recorded as unmeasured, never estimated. A judge with no clear answer is a barren phase (the platform's cost). One admin-only `GAME_PHOTO_JUDGE` report line; the provider and model are in its admin-only detail.
 
+### RATE_GLM46V_IN / _OUT / _CACHE and RATE_GLM45V_IN / _OUT / _CACHE (code defaults: Z.ai's published prices; not set in Cloud Run) — 2026-12-05
+
+Rate-card rows for the paid GLM vision models in `src/server/AgentV3/providerRates.ts`. Defaults are quoted from the Z.ai price page already copied into that file (2026-09-16): `glm-4.6v` $0.30 in / $0.90 out / $0.05 cached-in; `glm-4.5v` $0.60 / $1.80 / $0.11 per 1M tokens. Before these rows, both ids fell through to the generic GLM-4.x coder line ($0.60 / $2.20), so a paid vision call on them (the game photo judge bills its call on the build since #4621) was over-billed. `glm-4.6v-flash` stays on the free `glm-flash` line. Set a key only to match a real invoice that differs from the published price. Locked by `tests/everyVisionModelHasARateCard.test.ts`.
+
 ## All providers in Chat + Professional (2026-11-29, owner t407u/t408u; NOT confirmed deployed)
 
 Code: `src/server/AI/AllProviders/`. Policy: `docs/claude/ROUTING_AND_BILLING.md` (2026-11-29 section). No new provider
@@ -5508,3 +5512,95 @@ Existing balances keep working in Chat, Professional and everywhere else.
 UI: Wallet & Billing's top-up, the gift purchase, the hosting plan and add-on cards, the publish-time
 server/database choice and the profile wallet card show "Recharge is currently closed." instead of a buy
 button. Tests: `tests/rechargeClosed.test.ts`, `tests/rechargeClosedLeavesBalancesAlone.test.ts`.
+
+### AGENTV3_GAME_INTENT_READER (code default: ON; not set in Cloud Run) — 2026-12-05
+
+Owner t421u (2026-12-05): "user ke words par nahi intention par game/app bane". On a new build whose words the keyword
+readers see as a game but whose genre family they cannot name ("zombie game", "gaadi wala game jisme police peeche
+aaye", "फुटबॉल गेम"), ONE small structured call through the same free router the intention reader uses
+(`src/server/AgentV3/gameIntentReader.ts`) reads the user's intention as JSON — isGame, genre-registry family, 2D/3D,
+key features — validated against the registry's families. The read family and a 3D view are appended under the user's
+own words as one `[intent: …]` line that only the kit seed's readers see; the user's words stay first. The reading only
+FILLS a gap: a family the keywords already named is never overridden, and a request the keywords do not see as a game
+(an app) is never asked and never made a game. A failure, a 4 s timeout, or an answer outside the registry leaves the
+keyword reading exactly as before. At most one call per build turn, recorded in the build's llmCalls ledger. `off`
+switches it off (no call).
+
+### AGENTV3_KIT_VERSION_STAMP (code default: ON; not set in Cloud Run) — 2026-12-06
+
+Game-maker plan P6 (E7, kit versioning), step 2. The platform writes (step 3: after the kit seed of a new build and the kit refresh of an edit turn)
+one small JSON file `src/game/nb-kit-version.json` that records, for each game-kit file the project holds, whether it is the
+current kit version, an older untouched kit version, or edited (`src/server/lib/gameKitVersion.ts`). The stamp is not a kit
+file and is never imported by the game. Default ON (owner rule t420u); `off` switches it off. Only the
+stamp path is ever written, only when its content would change; a stamp that cannot be read is left as it is.
+
+### AGENTV3_CRICKET_STARTER (code default: ON; not set in Cloud Run) — 2026-12-06
+
+Game-maker plan P3 (E5 #3). A cricket request drawn in 3D — a plain "cricket game banao" and Hindi "क्रिकेट गेम" are 3D
+unless the user says 2D — gets the ready 3D cricket batting game `src/game/CricketGame.tsx` with the shell
+(`src/server/lib/GameSportsStarters.ts`): the ground, pitch, stumps, boundary and stands, the batter at the popping crease
+facing the bowler, and tap Shot as the ball reaches the bat. Timing, ball flight and scoring are the India games pack's tested
+cricket play; the match length and difficulty are `src/game/cricketRules.ts`. The platform mounts it in `src/App.tsx` like the
+other ready starters. `off` switches it off: a cricket request then gets the flat kit and the cricket rules only, as before.
+A quiz about cricket never gets it.
+
+### AGENTV3_QUIZ_STARTER (code default: ON; not set in Cloud Run) — 2026-12-06
+
+A quiz / GK / trivia request (and Hindi क्विज़ / प्रश्नोत्तरी) that is not drawn in 3D gets the ready quiz game
+`src/game/quiz/QuizGame.ts` with the runtime (`src/server/lib/GameQuizStarter.ts`): start screen, one question at a time with
+four answers and a countdown, score and streak bonus, end screen with best score and Play again; bilingual built-in questions.
+The platform mounts it in `src/App.tsx` like the other ready starters. `off` switches it off: a quiz request then gets the
+shared kit only, as before. Quiz apps / websites are not games and never get it.
+
+### AGENTV3_SPACE_SHOOTER_STARTER (code default: ON; not set in Cloud Run) — 2026-12-06
+
+A space / spaceship shooter request (space shooter, galaga, space invaders, rocket shooting game, Hindi स्पेस शूटर) that is not
+drawn in 3D gets the ready vertical space shooter `src/game/spaceshooter/SpaceShooterGame.ts` with the 2D kit
+(`src/server/lib/GameSpaceShooterStarter.ts`, on the 2D canvas stage): the ship fires by itself, drag or arrow keys to move,
+asteroids and enemy ships in waves, a boss every third wave, double-shot and shield power-ups, three lives, score and best,
+Play again. The platform mounts it in `src/App.tsx` like the other ready starters. `off` switches it off: the request then gets
+the shared kit only, as before. A space shooter the user says is 3D keeps the 3D zombie-wave starter.
+
+### AGENTV3_ARCHERY_STARTER (code default: ON; not set in Cloud Run) — 2026-12-06
+
+An archery / bow-and-arrow request (Hindi तीरंदाज़ी / तीर से निशाना) that is not drawn in 3D gets the ready archery game
+`src/game/archery/ArcheryGame.ts` with the 2D kit (`src/server/lib/GameArcheryStarter.ts`, on the 2D canvas stage): drag back on
+the bow to aim and set the power, release to shoot; a moving target from round 2, wind that grows each round; 5 arrows a round,
+5 rounds; bullseye 10, then 8 / 6 / 4 / 2 by ring; score and best, Play again. The platform mounts it in `src/App.tsx` like the
+other ready starters. `off` switches it off: the request then gets the shared kit only, as before.
+
+### AGENTV3_FARMING_STARTER (code default: ON; not set in Cloud Run) — 2026-12-06
+
+A farming / kheti request (farming simulator, kheti, किसान, खेती) that is not drawn in 3D gets the ready farming game
+`src/game/farming/FarmingGame.ts` with the runtime (`src/server/lib/GameFarmingStarter.ts`): a field of plots, pick a seed, tap
+to plant (seeds cost coins), crops grow in real time (also while the game is closed), tap a ripe crop to harvest and sell, buy
+more plots; bilingual labels; play coins only, kept by the runtime's economy. The platform mounts it in `src/App.tsx` like the
+other ready starters. `off` switches it off: the request then gets the shared kit only, as before.
+
+### AGENTV3_HIDE_SEEK_STARTER (code default: ON; not set in Cloud Run) — 2026-12-06
+
+A hide-and-seek / lukka-chhipi request (Hindi लुका-छिपी) that is not drawn in 3D gets the ready hide-and-seek game
+`src/game/hideseek/HideSeekGame.ts` with the 2D kit (`src/server/lib/GameHideSeekStarter.ts`, on the 2D canvas stage): a
+playground seen from above; friends hide while you count; drag your seeker (or arrow keys) and tap a hiding spot next to you to
+look behind it; find every friend before the time runs out; 3 levels; bilingual hints; Play again. The platform mounts it in
+`src/App.tsx` like the other ready starters. `off` switches it off: the request then gets the shared kit only, as before.
+
+### AGENTV3_GAME_STARTER_AUTOMOUNT (code default: ON; not set in Cloud Run) — 2026-12-05
+
+Owner priority 3a (2026-12-05): the ready wave-1 starter (platformer, 2D runner, puzzle pack, rhythm, idle, zombie-wave
+arena, football, basketball, physics sandbox) that the kit seed laid down is mounted by the platform in `src/App.tsx`
+(`src/server/AgentV3/gameStarterMount.ts`, after the seed's recipes), so the built game plays from the first preview
+instead of waiting for the builder to mount it. Only when exactly ONE starter was laid down for the game (a plain
+"puzzle game" gets sudoku, 2048 and tetris to pick from, so none is mounted; the racing road / 3D lane runner modules and
+the open-world starter are never mounted over), only when the starter file is on disk, and only while `src/App.tsx` is
+still our untouched starter. A flat starter is mounted in a `useEffect` into a full-size div and disposed on unmount. `off`
+switches it off (App.tsx as before).
+
+### AGENTV3_GENRE_TOUCH_LAYOUT (code default: ON; not set in Cloud Run) — 2026-12-06
+
+Game-maker plan P6, E10 (owner design agreed 2026-12-06: touch layout is an opt-in option that defaults to today's
+behaviour). Every game ships `src/game/ui/touchLayoutChoice.ts`, neutral (`{}` = today's joystick). After the kit seed of a
+NEW build whose genre-registry family is played with Left / Right pads (platformer, runner, fighting, sports), the route
+(`src/server/routes/agentv3.ts`, `src/server/lib/touchLayoutChoiceWriter.ts`) writes `{ movement: 'pads' }` into that file,
+only when it is byte-exact the neutral kit version. Edit turns never write it, and a kit refresh only ever brings the
+neutral file, so an existing game's controls never change. `off` switches it off (new builds keep the joystick).

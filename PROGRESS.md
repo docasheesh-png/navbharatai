@@ -7232,6 +7232,36 @@ The admin picked a car from the game library. It showed in the preview, but once
 - The game-highway verge (`ROAD_VERGE`, `tests/theLandNeverRisesThroughTheRoad.test.ts`) is on `main`. Watch the next phone build for any
   land sliver over a highway near the player. Its sibling in the map's own road network stays open as Q-3768.
 
+### 2026-12-05 — Vision rate cards + the build tier at the vision call (follow-ups of #4621)
+- **Rate card.** `glm-4.6v` and `glm-4.5v` had no row in `realRateCard`: `realRateFor` sent them to the generic GLM-4.x coder line
+  ($0.60 / $2.20), so a paid GLM vision call was priced at 2× input / 2.4× output (4.6V) and 1.2× output (4.5V) — over-billing the user,
+  because a bill is real cost × markup. Own rows added from the Z.ai page already quoted in `providerRates.ts` (4.6V 0.30/0.90/0.05,
+  4.5V 0.60/1.80/0.11), matched after the free flash rule so `glm-4.6v-flash` stays $0. Env keys `RATE_GLM46V_*` / `RATE_GLM45V_*`
+  in ENV_REGISTRY. Census `tests/everyVisionModelHasARateCard.test.ts`: every model id the chain's own helpers can return (both tiers),
+  plus the gateway's vision models, must have an expected published price that `realRateFor` returns exactly.
+- **Tier routing: already correct, now proven.** The route passes `powerLevelReqEffective` (the clamped tier); Weak and Normal get
+  `{ allowClaude:false, tier:'free' }` → GLM flash → flash-lite → flash, no gemini-pro / Grok / Claude even with paid overrides set;
+  Strong gets the paid chain with Claude last. Locked per tier in the same test.
+- **Open root causes found (not changed here — each needs a decision or its own change):**
+  1. The build's ATTACHMENT read (`describeVisionAttachments`, route ~L11420) gives Normal `gemini → grok → claude` (Claude last), while
+     ROUTING_AND_BILLING's agent × tier table says Normal vision = Gemini → Grok. Changing it changes which models a tier may use, so it
+     is the admin's decision. Recommendation: follow the table (pass `noClaude` for Normal too), or amend the table if Claude-last is wanted.
+  2. That attachment read records NO cost at all (`describeVisionAttachments` returns text only), so its Gemini/Grok/Claude spend is
+     absent from the build's cost report and bill. Needs usage threaded out of `visionDescribe.ts` into the build ledger (the read runs
+     before `captureTurnUsage` exists in the route, so it needs a small helper of its own).
+  3. `runVisionChain` cannot express "user pays, cheap models only": `visionTier()` maps `allowClaude:false` to `'free'`, which also
+     reserves against the shared Free-tier daily cap (`vision-free`). So a Normal (or billed Weak) build's photo-judge Gemini call is
+     counted in NavBharatAI's free-user budget while also being on the user's bill, and is skipped when free users have exhausted the cap.
+     Needs a payer flag separate from the model allowance; which builds are "platform-paid" is the admin's call.
+  4. `glm-4.6v-flashx` (not on any chain) would match the `glm-4.7-flashx` row; no verified price for it is in the repo.
+### 2026-12-05 — Q-3730: a write that began before account deletion cannot land after it
+- One marker, `accountErasureStartedAt` on `session_revocations/{uid}`, written by DELETE /api/profile before any eraser
+  (`src/server/lib/accountErasure.ts`). New requests from that account are refused centrally (`readSessionCutoff`);
+  in-flight signing-key saves and native build creates re-read it inside their transaction and answer 410.
+- Signing-key events (save, export, delete, sign) now commit in the same transaction as the key row they describe.
+- Lock: `tests/aWriteCannotOutliveItsAccount.test.ts` (race, routes, order, census), proven by reversion.
+- Open limit: other user-scoped stores rely on the central refusal only (a request already past its identity check when
+  deletion starts). Extending the in-transaction check to them is the next step for this class.
 ## 2026-12-05 — A chat answer cut by its length limit no longer says "interrupted, please try again"
 
 User report (AI reply flagged "False or misleading"): a Hindi answer about differentiation formulas stopped after its
@@ -7250,7 +7280,7 @@ heading and `\frac{d}{dx}f(x`, then said "The response was interrupted. Please t
 - **Locked:** `tests/aLengthLimitIsNotAnInterruption.test.ts` (census) plus updated `runtime.test.ts`,
   `tieredChain.test.ts`, `testChatBot.test.ts`, `adminTestChatDoesNotChangeUserChat.test.ts`. Reverted, 5 tests failed.
 - **Open:** Q-3771 (the 250 default is a money decision for the admin; recommended 1024) and Q-3772 (this turn's exact
-  cause needs its usage log; the sentence comes only from the non-streaming path, which the web client never uses).
+
 ## 2026-12-05 — queue housekeeping: seven rows whose fixes merged on 2026-11-26 are closed
 
 Q-3462, Q-3465, Q-3466, Q-3467, Q-3468 (fixed in #4570, merged 2026-11-26) and Q-3463, Q-3470 (fixed in #4575,
@@ -7258,3 +7288,23 @@ merged 2026-11-26) were still listed as "FIX IN PR" in `BUILD_REPORT_QUEUE.md`. 
 test (ledger above, 2026-11-26). The rows are removed from the open table and their IDs appended to
 `docs/claude/BUILD_REPORT_QUEUE_CLOSED.txt`. Still open from failedbr #2523/#2525: Q-3461 and Q-3469, both
 🟡 BLOCKED on an admin decision.
+
+## 2026-12-08 — Q-3774: six racing builds scored "Controls 0" because the playtest pressed Pause first
+
+failedbr #2571–#2578: "Holding the accelerator moved nothing" on six builds, release gate blocked. The game was fine —
+the playtest's first action was `press "Pause"`. The click explorer had pressed Pause on the running race and seen Resume,
+`opensGameSession` took that as proof Pause opens the game, and a vouched label outranked every exclusion. Fix:
+`IN_GAME_ONLY` in `gamePlaytest.ts` (pause, respawn, quit/exit game, game over are never a start), applied before the
+vouched check in all three places (TS rank, `opensGameSession`, the in-browser rank). Locked by
+`tests/pauseIsNeverTheWayIntoAGame.test.ts`, reverted-and-failed.
+## 2026-12-08 — Q-3753: lost builds — the memory band measured the Node process, not the container
+
+**Evidence:** failedbr #2583–#2599 — twelve builds lost on 2026-11-28 (one user's back-to-back game builds, 278–910 s in).
+On the five reports read: no `BUILD_UNWATCHED` (the user was connected to the end), heartbeats to the last second, no
+`SERVER_MEMORY_HIGH`, and an unrecorded end (a SIGTERM would have drained them with a `deploy-drain` end).
+**Ruled out:** CPU throttling (withdrawn — the `--no-cpu-throttling` recommendation no longer stands), SIGTERM / deploy, a JS crash.
+**Root cause of the blind spot:** `serverMemoryPulse.ts` and `serverLoad.ts` read `process.memoryUsage().rss`; Cloud Run kills
+on the whole container's charge (child processes, native memory, in-memory /tmp files).
+**Fix:** `containerMemoryUsage` + `memoryHeldBytes` in `cgroupSelf.ts`, used by both. Locked by
+`tests/aLostBuildShowsItsServersMemory.test.ts` and `tests/cgroupOwnPath.test.ts` §4 (both reverted-and-failed).
+**Open (rule 6):** the kill itself is still unproven — needs Cloud Run logs or the next lost build's report.

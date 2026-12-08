@@ -1,10 +1,11 @@
 import { describe, it, expect, afterAll } from 'vitest';
 import ts from 'typescript';
+import { cricketRulesFileSource } from '../src/server/lib/BoardGamesGenerator';
 import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { GAME_RECIPES } from '../src/server/lib/gameRecipeLayers';
 import {
-  FOOTBALL_STARTER, FOOTBALL_STARTER_PATH, BASKETBALL_STARTER, BASKETBALL_STARTER_PATH,
+  FOOTBALL_STARTER, FOOTBALL_STARTER_PATH, BASKETBALL_STARTER, BASKETBALL_STARTER_PATH, CRICKET_STARTER, CRICKET_STARTER_PATH,
 } from '../src/server/lib/GameSportsStarters';
 
 // Game-maker plan P3 (E5 #3): the 3D football and basketball starters is written into the user's app beside the kit, so it must
@@ -37,6 +38,8 @@ describe('the 3D football and basketball starters typecheck beside the kit', () 
     const files: Record<string, string> = Object.assign({}, ...Object.values(GAME_RECIPES).map((g) => g().files));
     files[FOOTBALL_STARTER_PATH] = FOOTBALL_STARTER;
     files[BASKETBALL_STARTER_PATH] = BASKETBALL_STARTER;
+    files[CRICKET_STARTER_PATH] = CRICKET_STARTER;
+    files['src/game/cricketRules.ts'] = cricketRulesFileSource('cricket game');
     files['app-shims.d.ts'] = threeShim(Object.values(files)) + REACT_SHIM;
     rmSync(DIR, { recursive: true, force: true });
     for (const [p, c] of Object.entries(files)) { const f = join(DIR, p); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, c); }
@@ -45,7 +48,7 @@ describe('the 3D football and basketball starters typecheck beside the kit', () 
       lib: ['lib.esnext.d.ts', 'lib.dom.d.ts', 'lib.dom.iterable.d.ts'], jsx: ts.JsxEmit.ReactJSX,
       strict: true, isolatedModules: true, allowImportingTsExtensions: true, noEmit: true, skipLibCheck: true, types: [],
     });
-    const wanted = [join(DIR, FOOTBALL_STARTER_PATH), join(DIR, BASKETBALL_STARTER_PATH)];
+    const wanted = [join(DIR, FOOTBALL_STARTER_PATH), join(DIR, BASKETBALL_STARTER_PATH), join(DIR, CRICKET_STARTER_PATH)];
     const errors = ts.getPreEmitDiagnostics(program)
       .filter((d) => d.file && wanted.includes(d.file.fileName))
       .map((d) => { const at = d.file!.getLineAndCharacterOfPosition(d.start ?? 0); return `${at.line + 1} TS${d.code} ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`; });

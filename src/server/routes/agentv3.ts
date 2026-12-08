@@ -8,7 +8,7 @@ import { withReplyLanguage, replyVoiceForRequest, replyLanguageBinding } from '.
 import { createSteeringHandoff, STEERING_YIELD_REASON, steeringSalvage, plannedHandoffOutcome, oneShotOutcomeRecord } from '../AgentV3/steeringHandoff';
 import { createSandboxAdmissionBudget, sandboxAdmissionActuator } from '../AgentV3/sandboxAdmissionBudget';
 import { routerOneAccountingScope, bindRouterOneAccountingScope, routerOneAbortController, recordRouterOneRequestId, cataloguePricedRouterOneClient, cataloguePricedRouterOneRunner, cataloguePricedRouterOneText, recordRouterOneScopeUsage, routerOneCostUnconfirmed, routerOneCatalogueBuildCharges, recordRouterOneEstimatedBill } from '../AI/RouterOne/catalogueAccounting';
-import { kitHeldBackHandoff, planKitRefreshAgainstSandbox } from '../lib/gameRecipeLayers';
+import { kitHeldBackHandoff, planKitRefreshAgainstSandbox, syncKitVersionStamp } from '../lib/gameRecipeLayers';
 import { weakBuildAdmissionAsk } from '../AgentV3/weakBuildAdmissionAsk';
 import { PRO_SANDBOX_FEE_PCT, proSandboxFee, proSandboxFeeFields, proSubtotalNotice } from '../AgentV3/proSandboxFee';
 import { canaryFetch } from '../AgentV3/reliability/canarySpendGuard';
@@ -572,6 +572,10 @@ import type { TurnRunner } from '../AgentV3/ClaudeClient';
 import { withStopSignal } from '../AgentV3/stopSignal';
 import { withAnswerNotDeliberation } from '../AgentV3/answerNotDeliberate';
 import { AIRouterManager } from '../AI/AIRouterManager';
+import { kitIntentFor, kitIntentMessage, type KitIntent } from '../AgentV3/gameIntentReader';
+import { STARTER_MOUNTS, starterMountedHandoff, starterMountsFromRecipeInputs, type StarterMountId } from '../AgentV3/gameStarterMount';
+import { buildGenreSpec } from '../AgentV3/genreRegistry';
+import { genreTouchLayoutEnabled, planNewBuildTouchLayoutChoice, TOUCH_LAYOUT_CHOICE_PATH } from '../lib/touchLayoutChoiceWriter';
 import { buildDocumentContext } from '../lib/attachmentText';
 import { redactPII, redactEventForUser } from '../AgentV3/SourceSecretRedactor';
 import { userConversationView, userResultEvent } from '../AgentV3/userChargeView';
@@ -19632,8 +19636,37 @@ async function noteBuildOutcome(
         write: async (p, c) => { await actuator.writeFile(workspaceId, p, c); writtenFiles.set(p, c); preseededGolden.set(p, c); }, record: (issue) => buildDiag.record(issue),
         showMap: (card) => events.emit({ type: 'map_preview', card, ts: Date.now() }),
         ...(verified?.uid ? { savedMaps: () => listSavedMaps(verified.uid) } : {}) }), buildPrompt);
+      let kitRequestForTurn: string | null = null;
       if (intent === 'new_build' && !projectModuleRef && !isImportTurn) {
-        const kitPlan: GameKitRecipe[] = (() => { try { return gameKitPlan(gameTurnRequest(prompt, milestoneRequest), framework); } catch { return []; } })();
+        // 🧭 THE GAME IS BUILT FROM THE USER'S INTENTION, NOT ONLY THEIR WORDS (owner t421u, 2026-12-05). When the keyword readers
+        // did not name a game family ("gaadi wala game jisme police peeche aaye", "zombie game", any language), ONE structured
+        // call through the same free router the intention reader uses maps the request to a genre-registry family and view
+        // (gameIntentReader.ts); the read intent is appended to what the kit seed reads, never replacing the user's words. A
+        // failure, a timeout (4 s) or an answer outside the registry leaves the keyword reading exactly as before; an app
+        // request is never made a game. Kill switch AGENTV3_GAME_INTENT_READER=off.
+        const kitRequestRaw = gameTurnRequest(prompt, milestoneRequest);
+        let kitIntent: KitIntent = { request: kitRequestRaw, builderLine: '', outcome: 'not-asked', reading: null };
+        try {
+          const kwSpec = buildGenreSpec(kitRequestRaw, framework ?? 'vite-react');
+          kitIntent = await kitIntentFor(kitRequestRaw, { isGame: kwSpec.isGame, family: kwSpec.family },
+            async (p) => {
+              // Counted in the build's own call ledger (llmCalls), with the engine that answered; the free router is the same one
+              // the intention reader uses, so its private-turn / free-chain rules apply unchanged.
+              const t0 = Date.now();
+              const r = (await AIRouterManager.getRouter('free').route(p, 'You read what a user wants built. Reply with one JSON object only.')).response;
+              // answerTimeOf(null): this router response carries no answering-rung time, so none is claimed (aChainsClockIsNotItsAnswerersClock).
+              try { buildDiag.recordLlmCall({ ok: true, provider: r.provider, model: r.model, latencyMs: Date.now() - t0, ...answerTimeOf(null), promptPreview: p, responsePreview: r.content,
+                ...(r.usage ? { inputTokens: r.usage.inputTokens, outputTokens: r.usage.outputTokens } : {}) }); } catch { /* best-effort */ }
+              return r.content;
+            });
+        } catch { /* the keyword reading stands */ }
+        if (kitIntent.outcome !== 'not-asked' && kitIntent.outcome !== 'not-a-game-turn') {
+          try { buildDiag.record({ phase: 'build', severity: 'info', code: 'GAME_INTENT_READ', autoResolved: true, message: kitIntentMessage(kitIntent) }); } catch { /* best-effort */ }
+        }
+        const kitRequest = kitIntent.request;
+        if (kitRequest !== kitRequestRaw) kitRequestForTurn = kitRequest;
+        if (kitIntent.builderLine) buildPrompt = `${kitIntent.builderLine}\n\n---\n\n${buildPrompt}`;
+        const kitPlan: GameKitRecipe[] = (() => { try { return gameKitPlan(kitRequest, framework); } catch { return []; } })();
         if (kitPlan.length === 0) {
           gameKitSkipReason = gameKitFrameworkSupported(framework)
             ? 'this request is not a game the kit serves'
@@ -19675,11 +19708,17 @@ async function noteBuildOutcome(
               let kitAssetsStatus = '';
               let kitMediaDetail = ' · 3D assets not prepared';
               platformSeedInFlight = true;
+              // ▶️ The starters the seed asks its recipes for, and the shell's module list (gameStarterMount.ts).
+              const kitStarterInputs: Array<Record<string, unknown> | undefined> = [];
+              let kitShellInclude: string[] | undefined;
+              let starterMounted: StarterMountId | null = null;
               try {
                 for (const recipe of kitPlan) {
                   if (abort.signal.aborted) break;
                   // A 2D plan takes the effects layer's SOUND half only — its particles would install three.js.
-                  const recipeInput = gameKitRecipeInput(recipe, kitPlan, gameTurnRequest(prompt, milestoneRequest));
+                  const recipeInput = gameKitRecipeInput(recipe, kitPlan, kitRequest);
+                  kitStarterInputs.push(recipeInput);
+                  if (recipe === 'generate_game_shell' && Array.isArray(recipeInput?.include)) kitShellInclude = (recipeInput!.include as unknown[]).filter((v): v is string => typeof v === 'string');
                   const recipeStartedAt = Date.now();
                   const r = await dispatcher.dispatch({ id: `game-kit-${recipe}`, name: 'run_recipe', input: { name: recipe, ...(recipeInput ? { input: recipeInput } : {}) } }, 'architect', { signal: abort.signal });
                   kitResults.push({ recipe, ok: !r.is_error, content: String(r.content ?? ''), ms: Date.now() - recipeStartedAt });
@@ -19692,6 +19731,15 @@ async function noteBuildOutcome(
                 // unless at least as many files landed as recipes that said they succeeded.
                 const recipeFiles = [...writtenFiles].filter(([p, c]) => writtenBeforeKit.get(p) !== c).length;
                 downgradeEmptyKitSeedSuccesses(kitResults, recipeFiles);
+                // ▶️ THE READY STARTER PLAYS FROM THE FIRST PREVIEW (owner priority 3a): the ONE wave-1 starter the seed laid down is
+                // mounted in src/App.tsx while that file is still our untouched starter — inside the seed, so the write is the
+                // platform's (preseededGolden / kitSeededFiles), never billed or counted as the builder's. Kill switch
+                // AGENTV3_GAME_STARTER_AUTOMOUNT=off.
+                try {
+                  if (kitResults.some((r) => r.ok) && !abort.signal.aborted) {
+                    starterMounted = await dispatcher.mountSeededStarter(starterMountsFromRecipeInputs(kitStarterInputs), kitShellInclude, kitPlan.includes('generate_game_shell'));
+                  }
+                } catch { starterMounted = null; }
                 // 🎧🧊 The 3D assets and the recorded sounds are prepared SIDE BY SIDE (seedMedia.ts, Q-3471 — failedbr #2523 ran
                 // them one after the other: 21.4 s + 13.8 s). Both still wait for the recipes: the assets need the 3D layer and
                 // starter player file, the sounds the kit's audio module. Each part keeps its floor: a failed asset step leaves
@@ -19739,19 +19787,24 @@ async function noteBuildOutcome(
                 buildDiag.record({ phase: 'build', severity: 'info', code: 'GAME_KIT_SEEDED', autoResolved: true, message: gameKitSeededMessage(kitResults, kitFiles, Date.now() - kitStartedAt),
                   detail: `recipes ${(kitRecipesMs / 1000).toFixed(1)} s (${seedRecipeTimes(kitResults)})` + kitMediaDetail });
                 if (localGameAssetHandoff) buildPrompt = `${localGameAssetHandoff}\n\n${buildPrompt}`;
+                if (starterMounted) {
+                  buildDiag.record({ phase: 'build', severity: 'info', code: 'GAME_STARTER_MOUNTED', autoResolved: true,
+                    message: `The ready ${STARTER_MOUNTS[starterMounted].label} starter is mounted in src/App.tsx, so the game plays from the first preview.` });
+                  buildPrompt = `${starterMountedHandoff(starterMounted)}\n\n${buildPrompt}`;
+                }
                 // 🖥️ The mounted game goes on screen NOW, before the builder's first call (seedPreview.ts, Q-3233).
-                const seedPreview = await startPreviewAfterSeed({ seeded: gameKitSeeded, alreadyUp: !!lastPreviewUrl, port: oneShotDevPort(framework),
+                const seedPreview = await startPreviewAfterSeed({ seeded: gameKitSeeded, starterMounted: starterMounted !== null, alreadyUp: !!lastPreviewUrl, port: oneShotDevPort(framework),
                   run: (command) => actuator.runCommand(workspaceId, command), portUrl: (port) => actuator.getPortUrl(workspaceId, port), record: (issue) => buildDiag.record(issue) });
                 if (seedPreview) { lastPreviewUrl = applyPreviewDomain(seedPreview.url); events.emit({ type: 'preview', url: lastPreviewUrl, ts: Date.now() }); buildPrompt = `${SEED_PREVIEW_HANDOFF}\n\n${buildPrompt}`; }
                 // A race whose course the request does not describe runs on the kit's endless 12-piece track
                 // (endlessRaceCourse.ts, owner 2026-11-18): said in the handoff, and the builder's code is checked for it.
-                const endlessRace = gameKitSeeded.includes('generate_game_3d') && wantsEndlessRaceCourse(gameTurnRequest(prompt, milestoneRequest));
+                const endlessRace = gameKitSeeded.includes('generate_game_3d') && wantsEndlessRaceCourse(kitRequest);
                 if (endlessRace) {
                   dispatcher.requireEndlessRaceCourse();
                   buildDiag.record({ phase: 'build', severity: 'info', code: 'RACE_COURSE_ENDLESS', autoResolved: true,
                     message: 'The request is a race and says nothing about its course, so the builder is instructed to use NavBharatAI\'s editable endless road library (twelve 10–100 km maps by default). Actual use is checked separately.' });
                 }
-                buildPrompt = `${gameKitHandoffBlock(kitResults, { flat: !wantsSceneObjects(gameTurnRequest(prompt, milestoneRequest)), request: gameTurnRequest(prompt, milestoneRequest), endlessRaceCourse: endlessRace })}\n\n---\n\n${buildPrompt}`;
+                buildPrompt = `${gameKitHandoffBlock(kitResults, { flat: !wantsSceneObjects(kitRequest), request: kitRequest, endlessRaceCourse: endlessRace })}\n\n---\n\n${buildPrompt}`;
                 // 🧩 The objects the user named that neither the library nor the kit provides go to the Object Forge, said per
                 // object, and checked after the build (forgeForMissing.ts, admin 2026-11-20). Only a 3D kit, only with the Forge on.
                 const missingObjects = forgeAssignment(gameTurnRequest(prompt, milestoneRequest), REVIEWED_GAME_ASSETS, { kit3D: gameKitSeeded.includes('generate_game_3d'), forgeOn: objectForgeEnabled() });
@@ -19787,10 +19840,53 @@ async function noteBuildOutcome(
         }
       }
 
+      // 🧬 THE KIT VERSION STAMP (game-maker plan P6, E7 step 3): after the kit seed (a new build) or the kit refresh (an edit
+      // turn), record which kit version each kit file of this project is, in src/game/nb-kit-version.json. Only that file is
+      // written, only when its content would change, and never when it could not be read. Kill switch
+      // AGENTV3_KIT_VERSION_STAMP=off (default on). Best-effort: a failure leaves the project exactly as it was.
+      if (!isImportTurn && !projectModuleRef && (intent === 'new_build' || intent === 'edit_existing')) {
+        try {
+          const stampFiles = { ...(projectFilesAtTurnStart ?? {}), ...Object.fromEntries(writtenFiles) };
+          const stampResult = await syncKitVersionStamp(stampFiles, {
+            read: (p) => actuator.readFile(workspaceId, p),
+            write: async (p, c) => { await actuator.writeFile(workspaceId, p, c); writtenFiles.set(p, c); preseededGolden.set(p, c); },
+          });
+          if (stampResult === 'written') {
+            buildDiag.record({ phase: 'build', severity: 'info', code: 'KIT_VERSION_STAMP_WRITTEN', autoResolved: true,
+              message: 'Recorded which kit version each kit file of this game is, in src/game/nb-kit-version.json.' });
+          }
+        } catch { /* the stamp is bookkeeping: a failure leaves the project exactly as it was */ }
+      }
+      // 📱 PER-GENRE TOUCH LAYOUT, NEW BUILDS ONLY (game-maker plan P6, E10 step 2): after the kit seed, a NEW build whose genre
+      // is played with Left / Right pads (platformer, runner, fighting, sports) gets { movement: 'pads' } in its own
+      // src/game/ui/touchLayoutChoice.ts. Only when that file is byte-exact the neutral kit version, and never on an edit turn,
+      // so an existing game's controls never change (a kit refresh brings only the neutral file). Kill switch
+      // AGENTV3_GENRE_TOUCH_LAYOUT=off. Best-effort: a failure leaves the project exactly as it was.
+      if (intent === 'new_build' && !projectModuleRef && !isImportTurn && genreTouchLayoutEnabled()) {
+        try {
+          // The sandbox is the truth. Absent = nothing to change; unreadable = leave it as it is.
+          let live: string | null | undefined;
+          try {
+            const c = await actuator.readFile(workspaceId, TOUCH_LAYOUT_CHOICE_PATH);
+            live = typeof c === 'string' ? c : undefined;
+          } catch (e) { live = isNotFoundError(e) ? null : undefined; }
+          if (typeof live === 'string') {
+            const family = buildGenreSpec(kitRequestForTurn ?? gameTurnRequest(prompt, milestoneRequest), framework ?? 'vite-react').family;
+            const choicePlan = planNewBuildTouchLayoutChoice(intent, family, live);
+            if (choicePlan) {
+              await actuator.writeFile(workspaceId, choicePlan.path, choicePlan.content);
+              writtenFiles.set(choicePlan.path, choicePlan.content);
+              preseededGolden.set(choicePlan.path, choicePlan.content);
+              buildDiag.record({ phase: 'build', severity: 'info', code: 'GENRE_TOUCH_LAYOUT_PADS', autoResolved: true,
+                message: `This new ${family} game shows Left / Right pads instead of the joystick on a phone (src/game/ui/touchLayoutChoice.ts).` });
+            }
+          }
+        } catch { /* the touch choice is optional: a failure leaves the project exactly as it was */ }
+      }
       // BR1954: existing-game edits, skipped/failed seeds and golden games also receive the contract.
       // Reuse held source, including only acknowledged refresh/seed changes; no project reset or paid probe.
       try {
-        const gameHandoff = gameTurnHandoff(gameTurnRequest(prompt, milestoneRequest), {
+        const gameHandoff = gameTurnHandoff(kitRequestForTurn ?? gameTurnRequest(prompt, milestoneRequest), {
           ...(projectFilesAtTurnStart ?? {}), ...Object.fromEntries(writtenFiles),
         }, { writingRun: expectsArtifacts, moduleTurn: !!projectModuleRef, importTurn: isImportTurn, stopped: abort.signal.aborted });
         gameContract = gameHandoff.contract;

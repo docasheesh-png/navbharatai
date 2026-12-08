@@ -1,0 +1,69 @@
+name: Weekly free starter playtest (no model calls)
+
+# NB-10 (owner pt426u, 2026-12-06: "han test karo, aur kharcha kiye bina").
+#
+# Plays the platform's own ready game starters once a week in a headless Chromium with the software renderer
+# (CPU only), using the platform's own playtest (src/server/AgentV3/gamePlaytest.ts). The starters are laid down by
+# the kit generators exactly as the seed does, so NO model is called: no API cost, no production, no secrets,
+# no Firestore. The repo is public, so GitHub-hosted runner minutes are free.
+#
+# It does not replace the paid weekly game bench (.github/workflows/game-bench-weekly.yml), which measures what a
+# model builds on top of the kit. This one measures whether the ready starters themselves still play.
+# Never runs on a pull request or a push (it would add ~30-60 min to every CI run).
+on:
+  schedule:
+    # Saturday 20:17 UTC = Sunday 01:47 IST.
+    - cron: '17 20 * * 6'
+  workflow_dispatch: {}
+
+concurrency:
+  group: starter-playtest-weekly
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  starter-playtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.23.4'
+          cache: 'npm'
+
+      - run: npm ci
+
+      - name: Install the browser the playtest uses (Playwright + Chromium)
+        run: |
+          mkdir -p "$RUNNER_TEMP/starter-browser"
+          npm install --prefix "$RUNNER_TEMP/starter-browser" --no-save --ignore-scripts playwright@1.57.0
+          "$RUNNER_TEMP/starter-browser/node_modules/.bin/playwright" install --with-deps chromium
+          echo "STARTER_BENCH_PLAYWRIGHT=$RUNNER_TEMP/starter-browser/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+
+      - name: Play every ready starter (no model calls)
+        env:
+          STARTER_BENCH_OUT: ${{ runner.temp }}/starter-playtest
+        run: npx tsx scripts/starter-playtest-bench.ts
+
+      - name: Write the job summary
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/starter-playtest/starter-playtest.md" ]; then
+            cat "$RUNNER_TEMP/starter-playtest/starter-playtest.md" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "## Free starter playtest bench" >> "$GITHUB_STEP_SUMMARY"
+            echo "No result file was written. See the job log." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload the result
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: starter-playtest-${{ github.run_id }}
+          path: ${{ runner.temp }}/starter-playtest/*
+          if-no-files-found: warn
+          retention-days: 90

@@ -7281,3 +7281,14 @@ OUTCOME_UNEXPLAINED, and an "add credits" upsell, the exact upsell the refusal g
   wording "can’t modify the app to depict…").
 - Lock: `tests/aCurlyApostropheRefusalIsStillARefusal.test.ts`: real BR2616 lines, precision cases, and a census that
   all four readers call the normaliser. Reversion: 7 of 11 fail with the normaliser made an identity.
+## 2026-12-08 — Q-3753: lost builds — the memory band measured the Node process, not the container
+
+**Evidence:** failedbr #2583–#2599 — twelve builds lost on 2026-11-28 (one user's back-to-back game builds, 278–910 s in).
+On the five reports read: no `BUILD_UNWATCHED` (the user was connected to the end), heartbeats to the last second, no
+`SERVER_MEMORY_HIGH`, and an unrecorded end (a SIGTERM would have drained them with a `deploy-drain` end).
+**Ruled out:** CPU throttling (withdrawn — the `--no-cpu-throttling` recommendation no longer stands), SIGTERM / deploy, a JS crash.
+**Root cause of the blind spot:** `serverMemoryPulse.ts` and `serverLoad.ts` read `process.memoryUsage().rss`; Cloud Run kills
+on the whole container's charge (child processes, native memory, in-memory /tmp files).
+**Fix:** `containerMemoryUsage` + `memoryHeldBytes` in `cgroupSelf.ts`, used by both. Locked by
+`tests/aLostBuildShowsItsServersMemory.test.ts` and `tests/cgroupOwnPath.test.ts` §4 (both reverted-and-failed).
+**Open (rule 6):** the kill itself is still unproven — needs Cloud Run logs or the next lost build's report.

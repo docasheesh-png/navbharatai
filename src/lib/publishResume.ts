@@ -35,9 +35,14 @@ export const PUBLISH_INTENT_KEY = 'nb_publish_after_github';
 /** How long a written intent stays valid. Longer than any OAuth round trip, shorter than a habit. */
 export const PUBLISH_INTENT_TTL_MS = 10 * 60 * 1000;
 
+/** Which Publish screen to reopen. `selfhost` = "I host it myself", where Connect GitHub was pressed. */
+export type PublishIntentView = 'choose' | 'selfhost';
+
 interface StoredIntent {
   workspaceId: string;
   at: number;
+  /** Absent on intents written before 2026-12-08 — those reopen the main choices, as they always did. */
+  view?: PublishIntentView;
 }
 
 /**
@@ -45,11 +50,13 @@ interface StoredIntent {
  *
  * Never throws: a storage that refuses to write costs the resume, and the publish itself is unharmed.
  */
-export function rememberPublishIntent(store: IntentStore | null | undefined, workspaceId: string, now = Date.now()): void {
+export function rememberPublishIntent(
+  store: IntentStore | null | undefined, workspaceId: string, now = Date.now(), view: PublishIntentView = 'choose',
+): void {
   const id = String(workspaceId ?? '').trim();
   if (!store || !id) return;
   try {
-    store.setItem(PUBLISH_INTENT_KEY, JSON.stringify({ workspaceId: id, at: now } satisfies StoredIntent));
+    store.setItem(PUBLISH_INTENT_KEY, JSON.stringify({ workspaceId: id, at: now, view } satisfies StoredIntent));
   } catch { /* no resume; never a broken publish */ }
 }
 
@@ -61,19 +68,31 @@ export function rememberPublishIntent(store: IntentStore | null | undefined, wor
  * for a decision they made ten minutes and one app ago.
  */
 export function takePublishIntent(store: IntentStore | null | undefined, workspaceId: string, now = Date.now()): boolean {
+  return takePublishIntentView(store, workspaceId, now) !== null;
+}
+
+/**
+ * The same one-shot read, answering WHICH screen to reopen — or null when nothing should open.
+ *
+ * The user who pressed Connect GitHub on "I host it myself" comes back to that screen, not to the top
+ * of Publish with the option folded away (2026-12-08). Anything unrecognised reopens the main choices.
+ */
+export function takePublishIntentView(
+  store: IntentStore | null | undefined, workspaceId: string, now = Date.now(),
+): PublishIntentView | null {
   const id = String(workspaceId ?? '').trim();
-  if (!store || !id) return false;
+  if (!store || !id) return null;
   let raw: string | null = null;
-  try { raw = store.getItem(PUBLISH_INTENT_KEY); } catch { return false; }
-  if (!raw) return false;
+  try { raw = store.getItem(PUBLISH_INTENT_KEY); } catch { return null; }
+  if (!raw) return null;
   try { store.removeItem(PUBLISH_INTENT_KEY); } catch { /* consumed in memory regardless */ }
   let parsed: unknown;
-  try { parsed = JSON.parse(raw); } catch { return false; }
+  try { parsed = JSON.parse(raw); } catch { return null; }
   const intent = parsed as Partial<StoredIntent> | null;
-  if (!intent || typeof intent.workspaceId !== 'string' || typeof intent.at !== 'number') return false;
-  if (intent.workspaceId !== id) return false;
-  if (!Number.isFinite(intent.at) || now - intent.at > PUBLISH_INTENT_TTL_MS || intent.at > now) return false;
-  return true;
+  if (!intent || typeof intent.workspaceId !== 'string' || typeof intent.at !== 'number') return null;
+  if (intent.workspaceId !== id) return null;
+  if (!Number.isFinite(intent.at) || now - intent.at > PUBLISH_INTENT_TTL_MS || intent.at > now) return null;
+  return intent.view === 'selfhost' ? 'selfhost' : 'choose';
 }
 
 /** The browser's session storage, or null where it is unavailable. Session-scoped on purpose: the */

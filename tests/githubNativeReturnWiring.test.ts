@@ -19,7 +19,8 @@ import { join } from 'path';
 const read = (rel: string) => readFileSync(join(__dirname, '..', rel), 'utf8');
 const app = read('src/App.tsx');
 const modals = read('src/components/panels/AppModals.tsx');
-const hook = read('src/hooks/useGitHubConnect.ts');
+// CHANGED 2026-12-08: the native sentinel lives in the ONE shared starter (lib/githubOauthStart.ts).
+const hook = read('src/lib/githubOauthStart.ts');
 
 /**
  * The native deep-link listener, sliced from its registration to the end of its callback.

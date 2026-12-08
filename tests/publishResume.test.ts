@@ -97,3 +97,19 @@ describe('nothing here may break a publish', () => {
     expect(takePublishIntent(store, 'ws-1', 5_000)).toBe(false);
   });
 });
+
+// 2026-12-08: Connect GitHub pressed on "I host it myself" brings the user back to THAT screen.
+import { takePublishIntentView } from '../src/lib/publishResume';
+describe('the intent remembers which screen asked', () => {
+  it('selfhost comes back as selfhost', () => {
+    const store = memoryStore();
+    rememberPublishIntent(store, 'ws-1', 1_000, 'selfhost');
+    expect(takePublishIntentView(store, 'ws-1', 2_000)).toBe('selfhost');
+    expect(takePublishIntentView(store, 'ws-1', 3_000)).toBeNull();
+  });
+  it('an intent written before views existed reopens the main choices', () => {
+    const store = memoryStore();
+    store.setItem(PUBLISH_INTENT_KEY, JSON.stringify({ workspaceId: 'ws-1', at: 1_000 }));
+    expect(takePublishIntentView(store, 'ws-1', 2_000)).toBe('choose');
+  });
+});

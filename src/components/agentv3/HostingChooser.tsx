@@ -40,6 +40,7 @@ import {
   DEPLOY_BACKEND_FAILURE, PUSH_APP_FAILURE, PUSH_APP_UNCONFIRMED_LINE,
   pushSavedLine, repoFactOf, type PushAppResult,
 } from './pushAppFeedback';
+import { selfHostStep, hostImportLinks, repoUrl } from './selfHostSetup';
 
 export interface HostingProvider {
   id: string;
@@ -102,7 +103,7 @@ export interface HostingChooserProps {
    * Open straight on the published-apps list (the 3-dot menu) instead of the publish choices.
    * The list is the same one this sheet already loads — a second implementation would drift.
    */
-  initialView?: 'choose' | 'myapps';
+  initialView?: 'choose' | 'myapps' | 'selfhost';
   /** Take the app off NavBharatAI hosting. Resolves to an honest message; the caller shows it. */
   onUnpublish?: () => Promise<void>;
   /**
@@ -151,8 +152,15 @@ export interface HostingChooserProps {
   ownRepo?: OwnRepoInfo | null;
   /** Whether a GitHub account is already connected (token present) — governs the "I host it myself" CTA. */
   githubConnected?: boolean;
-  /** Start the GitHub connect flow (reuses the panel's existing OAuth redirect). */
-  onConnectGitHub?: () => void;
+  /**
+   * Start the GitHub connect flow (the shared starter in lib/githubOauthStart.ts). `from` names the
+   * screen that asked, so the web round trip brings the user back to it.
+   */
+  onConnectGitHub?: (from?: 'choose' | 'selfhost') => void;
+  /** A sign-in is in flight — the Connect button says so instead of looking dead. */
+  githubConnecting?: boolean;
+  /** Why the last sign-in could not start (the server's own words), or ''. */
+  githubConnectError?: string;
   /** Authenticated fetch, so the data gate can ask the server about THIS user's workspace. */
   /**
    * The third parameter is the request ceiling (see lib/longRequest.ts). It is part of the contract
@@ -253,10 +261,10 @@ const NBAI_HOST_ID = 'firebase'; // our platform-paid static host = "NavBharatAI
 export function HostingChooser({
   providers, onDeploy, onClose, busy, publishStatus, workspaceId, customDomainsEnabled, customDomainPriceInr, navActions,
   liveUrl, onUnpublish, onRollback, onLoadMyApps, onUnpublishApp, siteAnalytics, onLoadSiteAnalytics, onLoadRollbackChoices, onLoadSiteConfig, onSaveSiteConfig,
-  ownRepo, githubConnected, onConnectGitHub, onRepoPushed, authedFetch, onOpenDatabaseSettings, onOpenApkBuilder,
+  ownRepo, githubConnected, githubConnecting, githubConnectError, onConnectGitHub, onRepoPushed, authedFetch, onOpenDatabaseSettings, onOpenApkBuilder,
   publishRefusalCode, backendKeySource, deployRepo, serverHalf, initialView,
 }: HostingChooserProps) {
-  const [view, setView] = useState<'choose' | 'domain' | 'selfhost' | 'myapps'>(initialView === 'myapps' ? 'myapps' : 'choose');
+  const [view, setView] = useState<'choose' | 'domain' | 'selfhost' | 'myapps'>(initialView === 'myapps' ? 'myapps' : initialView === 'selfhost' ? 'selfhost' : 'choose');
   // VISITOR COUNTS (ROADMAP §13, 1.1): loaded the moment a live app is on screen, because "did
   // anyone come?" is the first question after publishing and should not need a click to answer.
   const [analyticsDays, setAnalyticsDays] = useState<7 | 30>(7);
@@ -352,9 +360,12 @@ export function HostingChooser({
     keySource: backendKeySource ?? serverHalf?.keySource ?? null,
     workspaceId,
   });
+  // Which "I host it myself" step this app is on — from the same wider repo fact the backend card uses.
+  const selfStep = selfHostStep({ ownRepo, deployRepo, githubConnected });
   const [backendBusy, setBackendBusy] = useState(false);
   const [backendLines, setBackendLines] = useState<string[]>([]);
   const [pushBusy, setPushBusy] = useState(false);
+  const [selfhostLines, setSelfhostLines] = useState<string[]>([]);
 
   /**
    * Create a private repo in the USER'S OWN GitHub account and save this app to it.
@@ -373,7 +384,7 @@ export function HostingChooser({
    * is never told "nothing was changed" over a save that was completing behind them. Bounded, read-only,
    * and a lost poll is not a failed push.
    */
-  const awaitRepoFact = async (): Promise<void> => {
+  const awaitRepoFact = async (say: (lines: string[]) => void, context: 'backend' | 'selfhost'): Promise<void> => {
     if (!authedFetch || !workspaceId) return;
     const DEADLINE = Date.now() + 3 * 60_000;
     while (Date.now() < DEADLINE) {
@@ -382,19 +393,22 @@ export function HostingChooser({
         const r = await authedFetch(`/api/agentv3/conversations/${encodeURIComponent(workspaceId)}`);
         const fact = repoFactOf(await r.json().catch(() => null));
         if (fact) {
-          setBackendLines([pushSavedLine({ fullName: `${fact.owner}/${fact.repo}`, ...fact })]);
+          say([pushSavedLine({ fullName: `${fact.owner}/${fact.repo}`, ...fact }, context)]);
           onRepoPushed?.(fact);
           return;
         }
       } catch { /* a lost poll is not a failed push — try again inside the window */ }
     }
-    setBackendLines([PUSH_APP_UNCONFIRMED_LINE]);
+    say([PUSH_APP_UNCONFIRMED_LINE]);
   };
 
-  const pushAppToGitHub = async (): Promise<void> => {
+  const pushAppToGitHub = async (context: 'backend' | 'selfhost' = 'backend'): Promise<void> => {
     if (pushBusy || !authedFetch) return;
+    // Each screen reports into its OWN lines, so a save started on "I host it myself" is not announced
+    // on the backend card (and vice versa) with the other screen's next step.
+    const say = context === 'selfhost' ? setSelfhostLines : setBackendLines;
     setPushBusy(true);
-    setBackendLines([]);
+    say([]);
     try {
       let githubToken: string | undefined;
       try { githubToken = localStorage.getItem('gh_token') || undefined; } catch { /* optional */ }
@@ -410,15 +424,15 @@ export function HostingChooser({
       if (!res.ok || !data?.ok) {
         // The server's own reason — it knows whether the token expired, the sandbox was empty, or the
         // push itself failed. A generic "could not save" is what made this area feel dead.
-        setBackendLines([data?.error || 'Could not save your app to GitHub. Your app is safe here — try again.']);
+        say([data?.error || 'Could not save your app to GitHub. Your app is safe here — try again.']);
         return;
       }
-      setBackendLines([pushSavedLine(data as PushAppResult)]);
+      say([pushSavedLine(data as PushAppResult, context)]);
       onRepoPushed?.({ owner: String(data.owner ?? ''), repo: String(data.repo ?? '') });
     } catch (e) {
-      setBackendLines([fetchFailureLine(e, PUSH_APP_FAILURE)]);
+      say([fetchFailureLine(e, PUSH_APP_FAILURE)]);
       // Our own timer fired — the server is still pushing. Watch for the fact rather than assume.
-      if (isFetchTimeout(e)) void awaitRepoFact();
+      if (isFetchTimeout(e)) void awaitRepoFact(say, context);
     } finally {
       setPushBusy(false);
     }
@@ -859,63 +873,133 @@ export function HostingChooser({
             ))}
           </div>
         ) : view === 'selfhost' ? (
+          /*
+            "I HOST IT MYSELF" — every state has the button that moves it forward (2026-12-08).
+            The connected-but-not-imported state used to end in a paragraph with no control, although
+            the app was usually already in a repo of the user's own. See selfHostSetup.ts.
+          */
           <div className="p-4 flex flex-col gap-3">
             <button onClick={() => setView('choose')} className="text-[11px] text-muted hover:text-ink self-start">← Back</button>
-            {ownRepo ? (
-              <div className="rounded-xl border border-line bg-raised p-4 flex flex-col gap-2.5">
-                <div className="flex items-center gap-2">
-                  <GitBranch className="w-4 h-4 text-success" />
-                  <span className="text-[13px] font-bold text-ink">Connected — {ownRepo.owner}/{ownRepo.repo}</span>
-                </div>
-                <p className="text-[11.5px] text-muted leading-relaxed">
-                  NavBharatAI writes your code to the <code className="text-muted">{ownRepo.workBranch}</code> branch
-                  and opens a pull request. It only merges into <code className="text-muted">{ownRepo.baseBranch}</code> once
-                  your checks are green — we never push straight to your live branch.
-                </p>
-                <p className="text-[11.5px] text-muted leading-relaxed">
-                  Connect this exact repo in your own hosting dashboard — Vercel, Netlify, Render, or Cloudflare
-                  Pages all have an &quot;Import Git Repository&quot; option. Once connected there, every merge into
-                  <code className="text-muted"> {ownRepo.baseBranch}</code> deploys automatically through YOUR
-                  account. NavBharatAI never touches your hosting or sees your deploy credentials.
-                </p>
-                <a
-                  href={`https://github.com/${ownRepo.owner}/${ownRepo.repo}`}
-                  target="_blank" rel="noopener noreferrer"
-                  className="w-full py-2 rounded-lg border border-line bg-card hover:border-line hover:text-ink text-muted text-[11.5px] font-semibold flex items-center justify-center gap-2 transition-colors"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  View repo on GitHub
-                </a>
-              </div>
-            ) : !githubConnected ? (
+            {selfStep.kind === 'connect' ? (
               <div className="rounded-xl border border-line bg-raised p-4 flex flex-col gap-2.5">
                 <div className="flex items-center gap-2">
                   <GitBranch className="w-4 h-4 text-muted" />
-                  <span className="text-[13px] font-bold text-ink">Connect GitHub first</span>
+                  <span className="text-[13px] font-bold text-ink">Step 1 of 3 — Connect GitHub</span>
                 </div>
                 <p className="text-[11.5px] text-muted leading-relaxed">
-                  To use your own hosting, NavBharatAI needs to write code into a GitHub repo you own — nothing
-                  else. Connect your GitHub account to get started.
+                  To use your own hosting, NavBharatAI saves this app into a private GitHub repo in your own
+                  account — nothing else. Connect your GitHub account to start.
                 </p>
                 <button
-                  onClick={() => onConnectGitHub?.()}
-                  className="w-full py-2.5 rounded-lg bg-zinc-100 hover:bg-white text-zinc-900 text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+                  onClick={() => onConnectGitHub?.('selfhost')}
+                  disabled={!onConnectGitHub || githubConnecting}
+                  className="w-full py-2.5 rounded-lg bg-accent hover:opacity-90 disabled:opacity-60 text-on-accent text-xs font-bold flex items-center justify-center gap-2 transition-opacity"
                 >
-                  <GitBranch className="w-3.5 h-3.5" />
-                  Connect GitHub
+                  {githubConnecting ? <TirangaLoader size={14} /> : <GitBranch className="w-3.5 h-3.5" />}
+                  {githubConnecting ? 'Opening GitHub…' : 'Connect GitHub'}
                 </button>
+                {githubConnectError && (
+                  <p className="flex items-start gap-1.5 text-[11px] text-danger leading-relaxed">
+                    <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" />{githubConnectError}
+                  </p>
+                )}
+              </div>
+            ) : selfStep.kind === 'save' ? (
+              <div className="rounded-xl border border-line bg-raised p-4 flex flex-col gap-2.5">
+                <div className="flex items-center gap-2">
+                  <GitBranch className="w-4 h-4 text-success" />
+                  <span className="text-[13px] font-bold text-ink">Step 2 of 3 — Save this app to your GitHub</span>
+                </div>
+                <p className="text-[11.5px] text-muted leading-relaxed">
+                  GitHub is connected. NavBharatAI will create a private repo in your account and save this
+                  app&apos;s code there. Later builds keep it up to date.
+                </p>
+                <button
+                  onClick={() => void pushAppToGitHub('selfhost')}
+                  disabled={pushBusy || busy || !authedFetch || !workspaceId}
+                  className="w-full py-2.5 rounded-lg bg-accent hover:opacity-90 disabled:opacity-60 text-on-accent text-xs font-bold flex items-center justify-center gap-2 transition-opacity"
+                >
+                  {pushBusy ? <TirangaLoader size={14} /> : <GitBranch className="w-3.5 h-3.5" />}
+                  {pushBusy ? 'Saving to GitHub…' : 'Save this app to my GitHub'}
+                </button>
+                {onConnectGitHub && (
+                  <button onClick={() => onConnectGitHub('selfhost')} className="text-[11px] text-muted hover:text-ink self-start underline">
+                    Use a different GitHub account
+                  </button>
+                )}
               </div>
             ) : (
               <div className="rounded-xl border border-line bg-raised p-4 flex flex-col gap-2.5">
                 <div className="flex items-center gap-2">
                   <GitBranch className="w-4 h-4 text-success" />
-                  <span className="text-[13px] font-bold text-ink">GitHub connected ✓</span>
+                  <span className="text-[13px] font-bold text-ink">Step 3 of 3 — Connect it on your host</span>
                 </div>
-                <p className="text-[11.5px] text-muted leading-relaxed">
-                  This app isn't linked to one of your own repos yet. Import your existing repo (paste its URL
-                  when you start a build, or ask NavBharatAI to import it) and this app's changes will go there
-                  as pull requests instead — ready for your own host's auto-deploy to pick up.
+                <p className="text-[11.5px] text-body leading-relaxed">
+                  Your app&apos;s code is in <span className="font-semibold">{selfStep.owner}/{selfStep.repo}</span>.
                 </p>
+                {selfStep.mode === 'own-repo' ? (
+                  <p className="text-[11.5px] text-muted leading-relaxed">
+                    NavBharatAI writes your code to the <code className="text-muted">{selfStep.workBranch}</code> branch
+                    and opens a pull request. It only merges into <code className="text-muted">{selfStep.baseBranch}</code> once
+                    your checks are green — we never push straight to your live branch.
+                  </p>
+                ) : (
+                  <p className="text-[11.5px] text-muted leading-relaxed">
+                    Every build here saves to this repo while GitHub is connected. Press &quot;Save latest
+                    version&quot; any time to send what you see now.
+                  </p>
+                )}
+                <p className="text-[11.5px] text-muted leading-relaxed">
+                  Open your host below, choose &quot;Import Git Repository&quot; and pick this repo. After that,
+                  every change deploys automatically through YOUR account. NavBharatAI never touches your
+                  hosting or sees your deploy credentials.
+                </p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {hostImportLinks(selfStep.owner, selfStep.repo).map((h) => (
+                    <button
+                      key={h.name}
+                      onClick={() => openExternalUrl(h.url)}
+                      className="py-2 rounded-lg border border-line bg-card hover:text-ink text-muted text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <ExternalLink className="w-3 h-3" />{h.name}
+                    </button>
+                  ))}
+                </div>
+                {repoUrl(selfStep.owner, selfStep.repo) && (
+                  <button
+                    onClick={() => openExternalUrl(repoUrl(selfStep.owner, selfStep.repo))}
+                    className="w-full py-2 rounded-lg border border-line bg-card hover:text-ink text-muted text-[11.5px] font-semibold flex items-center justify-center gap-2 transition-colors"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    View repo on GitHub
+                  </button>
+                )}
+                {selfStep.mode === 'mirror' && (githubConnected ? (
+                  <button
+                    onClick={() => void pushAppToGitHub('selfhost')}
+                    disabled={pushBusy || busy || !authedFetch || !workspaceId}
+                    className="w-full py-2 rounded-lg bg-accent hover:opacity-90 disabled:opacity-60 text-on-accent text-[11.5px] font-bold flex items-center justify-center gap-2 transition-opacity"
+                  >
+                    {pushBusy ? <TirangaLoader size={14} /> : <GitBranch className="w-3.5 h-3.5" />}
+                    {pushBusy ? 'Saving to GitHub…' : 'Save latest version'}
+                  </button>
+                ) : onConnectGitHub && (
+                  <button
+                    onClick={() => onConnectGitHub('selfhost')}
+                    disabled={githubConnecting}
+                    className="w-full py-2 rounded-lg border border-line bg-card hover:text-ink text-muted text-[11.5px] font-semibold flex items-center justify-center gap-2 transition-colors"
+                  >
+                    <GitBranch className="w-3.5 h-3.5" />
+                    {githubConnecting ? 'Opening GitHub…' : 'Reconnect GitHub to save new changes'}
+                  </button>
+                ))}
+              </div>
+            )}
+            {selfhostLines.length > 0 && (
+              <div className="rounded-lg border border-line bg-raised px-3 py-2 flex flex-col gap-1">
+                {selfhostLines.map((line) => (
+                  <span key={line} className="text-[11.5px] text-body leading-relaxed whitespace-pre-wrap break-words">{line}</span>
+                ))}
               </div>
             )}
           </div>
@@ -981,7 +1065,7 @@ export function HostingChooser({
                 </ol>
                 {backendOffer.cta === 'connect-github' && onConnectGitHub && (
                   <button
-                    onClick={() => onConnectGitHub()}
+                    onClick={() => onConnectGitHub('choose')}
                     className="py-2 px-3 rounded-lg border border-line bg-card hover:border-line text-body text-[11.5px] font-semibold transition-colors self-start"
                   >
                     Connect GitHub
@@ -992,7 +1076,7 @@ export function HostingChooser({
                     them no control at all, because every push lived inside the build route. */}
                 {backendOffer.cta === 'push-to-github' && (
                   <button
-                    onClick={() => void pushAppToGitHub()}
+                    onClick={() => void pushAppToGitHub('backend')}
                     disabled={pushBusy || busy}
                     className="py-2 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-on-accent text-[11.5px] font-bold flex items-center justify-center gap-2 transition-colors self-start"
                   >
@@ -1485,7 +1569,7 @@ export function HostingChooser({
                 className="w-full py-2 rounded-lg border border-line bg-card hover:border-line hover:text-ink text-muted text-[11.5px] font-semibold flex items-center justify-center gap-2 transition-colors"
               >
                 <GitBranch className="w-3.5 h-3.5" />
-                {ownRepo ? `Connected: ${ownRepo.owner}/${ownRepo.repo}` : 'Set up'}
+                {selfStep.kind === 'linked' ? `Connected: ${selfStep.owner}/${selfStep.repo}` : 'Set up'}
               </button>
             </div>
             </>)}

@@ -136,9 +136,12 @@ describe('every place a GitHub token enters the web client checks the nonce', ()
     expect(body).toContain("consumeGithubNonce(browserStorage('session'), GITHUB_WEB_NONCE_KEY, e.data.nonce, Date.now())");
   });
 
-  it('both web sign-in starters send a nonce', () => {
-    expect(read('src/hooks/useGitHubConnect.ts')).toContain('beginGithubOauthAttempt(browserStorage(\'session\'), GITHUB_WEB_NONCE_KEY');
-    expect(read('src/components/agentv3/AgentV3Panel.tsx')).toContain('beginGithubOauthAttempt(browserStorage(\'session\'), GITHUB_WEB_NONCE_KEY');
+  // CHANGED 2026-12-08: there were two web starters, and the Pro panel's copy had drifted (no native
+  // flow). Both now call the ONE starter, so the nonce is asserted there and both are asserted to use it.
+  it('the one web sign-in starter sends a nonce, and both buttons use it', () => {
+    expect(read('src/lib/githubOauthStart.ts')).toContain('beginGithubOauthAttempt(browserStorage(\'session\'), GITHUB_WEB_NONCE_KEY');
+    expect(read('src/hooks/useGitHubConnect.ts')).toContain('planGithubOauth(');
+    expect(read('src/components/agentv3/AgentV3Panel.tsx')).toContain('startGithubOauth()');
   });
 
   it('🔒 the callback\'s popup page never writes the token into storage itself', () => {

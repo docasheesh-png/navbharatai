@@ -50,7 +50,9 @@ import { usePublishState } from '../../hooks/usePublishState';
 import { pendingActions, badgeAt, badgeLabelAt } from '../../lib/actionNavigator';
 import { usePreviewDwell } from '../../hooks/usePreviewDwell';
 import { ActionDot } from '../ActionDot';
-import { rememberPublishIntent, takePublishIntent, browserIntentStore } from '../../lib/publishResume';
+import { rememberPublishIntent, takePublishIntentView, browserIntentStore } from '../../lib/publishResume';
+import { startGithubOauth, isNativeShell } from '../../lib/githubOauthStart';
+import { announceGithubConnected, onGithubConnected } from '../../lib/githubTokenStore';
 import { getStoredMotionMode, resolveReduceMotion, systemPrefersReducedMotion } from '../../lib/a11y';
 import { authedFetch } from '../../lib/authedFetch';
 const ConnectedServices = lazy(() => import('./ConnectedServices').then((m) => ({ default: m.ConnectedServices })));
@@ -143,7 +145,6 @@ import { sanitizeFirestoreData } from '../../lib/firestoreUtils';
  *  to its claimed-id + random-sessionId check for those. */
 import { doc, setDoc, deleteDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { authJsonHeaders, authedHeaders } from '../../lib/authHeaders';
-import { beginGithubOauthAttempt, browserStorage, GITHUB_WEB_NONCE_KEY } from '../../lib/githubOauthNonce';
 
 /**
  * AgentV3Panel — NavBharatAI Pro (Vargen 3.0), a Claude-Code-style chat
@@ -904,38 +905,55 @@ export function AgentV3Panel({ userId, email, resume, freshOpenNonce, openPrevie
     if (showImportModal) { setRepoSearch(''); setPushResult(null); setPushCommitMsg(''); void loadGhRepos(); }
   }, [showImportModal, loadGhRepos]);
 
-  // Full-page OAuth redirect — the SAME proven flow the app-level GitHub connect uses (the
-  // callback returns to this exact URL with #gh_token, which App.tsx stores in localStorage).
-  // A redirect can't be killed by mobile popup blockers, unlike window.open.
-  const connectGitHub = useCallback(async () => {
-    if (ghConnecting) return; // guard against the 5-6 rapid taps — one connect at a time
+  // GitHub sign-in — the ONE shared starter (lib/githubOauthStart.ts), the same one the app-level
+  // connect uses. On the web it is a full-page redirect (a popup is killed by mobile browsers); in the
+  // phone app it opens the in-app browser and the token comes back through App.tsx's deep-link
+  // listener. This used to be a private copy that knew only the web half, so on the phone app
+  // Publish → "I host it myself" → Connect GitHub never connected (2026-12-08).
+  const connectGitHub = useCallback(async (): Promise<boolean> => {
+    if (ghConnecting) return false; // guard against the 5-6 rapid taps — one connect at a time
     setGhConnecting(true);
     setGhReposError('');
     try {
-      const state = window.location.href.split('#')[0];
-      const redirectUri = 'https://navbharatai.com/api/github/callback';
-      const reqUrl = new URL(`${window.location.origin}/api/auth/github/url`);
-      reqUrl.searchParams.set('redirect_uri', redirectUri);
-      reqUrl.searchParams.set('state', state);
-      // Q-623: the same one-time nonce as the app-level connect — the token that comes back is stored
-      // only if it carries this tab's nonce (see lib/githubOauthNonce.ts).
-      const nonceHeader = beginGithubOauthAttempt(browserStorage('session'), GITHUB_WEB_NONCE_KEY, Date.now());
-      const response = await fetch(reqUrl.toString(), { headers: nonceHeader });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok || typeof data?.url !== 'string' || !data.url) throw new Error('Could not start GitHub sign-in — try again.');
-      const githubUrl = new URL(data.url);
-      if (data.clientId) githubUrl.searchParams.set('client_id', String(data.clientId));
-      githubUrl.searchParams.set('redirect_uri', redirectUri);
-      if (data.scope) githubUrl.searchParams.set('scope', String(data.scope));
-      if (data.state) githubUrl.searchParams.set('state', String(data.state));
-      window.location.href = githubUrl.toString();
-      // NOTE: on success the line above navigates away, so `ghConnecting` intentionally stays true
-      // (the button keeps showing "Connecting…") until the page leaves — never flickers back to idle.
+      const plan = await startGithubOauth();
+      // WEB: the page is leaving, so `ghConnecting` intentionally stays true (the button keeps saying
+      // "Connecting…") until it does. NATIVE: nothing navigates — the in-app browser sits on top and
+      // the wait ends when the token arrives or the app comes back to the foreground (see below).
+      return plan.native;
     } catch (e) {
       setGhReposError(e instanceof Error ? e.message : 'Could not start GitHub sign-in.');
       setGhConnecting(false); // real failure → let the user tap again
+      return false;
     }
   }, [ghConnecting]);
+
+  // WHETHER GITHUB IS CONNECTED, AS STATE — not a read of localStorage at render time. A token stored
+  // by the native deep-link listener (or another tab) re-renders nothing on its own, so the Publish
+  // sheet kept saying "Connect GitHub first" over a sign-in that had already finished.
+  const [ghConnected, setGhConnected] = useState(() => !!ghToken());
+  useEffect(() => {
+    const refresh = () => {
+      const has = !!ghToken();
+      setGhConnected(has);
+      if (has) { setGhConnecting(false); setGhReposError(''); }
+    };
+    const unsubscribe = onGithubConnected(refresh);
+    // The user backed out of the in-app browser: no token will come, so stop saying "Connecting…".
+    // A short grace lets a real deep link land first (it races the resume on some platforms).
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      window.setTimeout(() => { refresh(); if (isNativeShell()) setGhConnecting(false); }, 1500);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { unsubscribe(); document.removeEventListener('visibilitychange', onVisible); };
+  }, []);
+
+  // The import picker was open while the phone app's sign-in finished: load the list now that a token
+  // exists, instead of leaving the "Connect GitHub" state on screen over a working connection.
+  useEffect(() => {
+    if (ghConnected && showImportModal) void loadGhRepos();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ghConnected]);
 
   // "Wrong account?" — drop the current GitHub connection so the user can connect a DIFFERENT one
   // (without logging out of NavBharatAI). Clears the same keys App.tsx binds to the user, then
@@ -946,6 +964,7 @@ export function AgentV3Panel({ userId, email, resume, freshOpenNonce, openPrevie
       localStorage.removeItem('gh_token_signal');
       localStorage.removeItem('gh_owner_uid');
     } catch { /* storage unavailable */ }
+    setGhConnected(false);
     setGhRepos(null);
     setGhReposError('auth');
   }, []);
@@ -969,6 +988,7 @@ export function AgentV3Panel({ userId, email, resume, freshOpenNonce, openPrevie
         localStorage.setItem('gh_token', tok);
         localStorage.setItem('gh_token_signal', tok); // notify other tabs, same as the OAuth flow
       } catch { /* storage unavailable */ }
+      announceGithubConnected();
       setPastedToken('');
       setShowTokenPaste(false);
       setGhReposError('');
@@ -3373,8 +3393,8 @@ export function AgentV3Panel({ userId, email, resume, freshOpenNonce, openPrevie
   // Hosting Phase 1 — the "Publish" chooser (host on NavBharatAI vs bring-your-own), opened from Deploy.
   const [showHostingChooser, setShowHostingChooser] = useState(false);
   /** `myapps` when the 3-dot menu asked for the list; Publish itself always opens the choices. */
-  const [hostingChooserView, setHostingChooserView] = useState<'choose' | 'myapps'>('choose');
-  const openHostingChooser = (view: 'choose' | 'myapps' = 'choose') => {
+  const [hostingChooserView, setHostingChooserView] = useState<'choose' | 'myapps' | 'selfhost'>('choose');
+  const openHostingChooser = (view: 'choose' | 'myapps' | 'selfhost' = 'choose') => {
     setHostingChooserView(view);
     setShowHostingChooser(true);
   };
@@ -3394,7 +3414,8 @@ export function AgentV3Panel({ userId, email, resume, freshOpenNonce, openPrevie
    */
   useEffect(() => {
     if (!state.workspaceId) return;
-    if (takePublishIntent(browserIntentStore(), state.workspaceId)) openHostingChooser('choose');
+    const reopen = takePublishIntentView(browserIntentStore(), state.workspaceId);
+    if (reopen) openHostingChooser(reopen);
   }, [state.workspaceId]);
   // The verify-number sheet, opened by an import the server refused for a missing verified number.
   const [verifyPhoneOpen, setVerifyPhoneOpen] = useState(false);
@@ -4614,11 +4635,15 @@ export function AgentV3Panel({ userId, email, resume, freshOpenNonce, openPrevie
           navActions={navActions}
           customDomainPriceInr={customDomainPriceInr}
           ownRepo={state.ownRepo}
-          githubConnected={!!ghToken()}
-          onConnectGitHub={() => {
-            // Written BEFORE the navigation, because after it this component no longer exists.
-            rememberPublishIntent(browserIntentStore(), state.workspaceId);
-            void connectGitHub();
+          githubConnected={ghConnected}
+          githubConnecting={ghConnecting}
+          githubConnectError={ghReposError && ghReposError !== 'auth' ? ghReposError : ''}
+          onConnectGitHub={(from) => {
+            // Written BEFORE the navigation, because after it this component no longer exists. On the
+            // web the page leaves; in the phone app nothing navigates and the sheet simply stays open,
+            // so the intent is dropped again once the in-app browser has opened.
+            rememberPublishIntent(browserIntentStore(), state.workspaceId, Date.now(), from === 'selfhost' ? 'selfhost' : 'choose');
+            void connectGitHub().then((native) => { if (native) takePublishIntentView(browserIntentStore(), state.workspaceId); });
           }}
           authedFetch={authedFetch}
           // Lands on the database FORM, not the settings root — sending the user to a menu mid-publish

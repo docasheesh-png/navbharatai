@@ -180,7 +180,9 @@ describe('both ends are really connected', () => {
   const route = readFileSync(join(process.cwd(), 'src/server/routes/githubAuth.ts'), 'utf8');
   const ret = readFileSync(join(process.cwd(), 'src/lib/githubOauthReturn.ts'), 'utf8');
   const app = readFileSync(join(process.cwd(), 'src/App.tsx'), 'utf8');
-  const hook = readFileSync(join(process.cwd(), 'src/hooks/useGitHubConnect.ts'), 'utf8');
+  // CHANGED 2026-12-08: the handshake moved from the hook into the ONE shared starter both GitHub
+  // buttons call (lib/githubOauthStart.ts), so the device-flow assertions read it there.
+  const hook = readFileSync(join(process.cwd(), 'src/lib/githubOauthStart.ts'), 'utf8');
 
   it('the redeem endpoint takes its uid from a VERIFIED identity, never the body', () => {
     // Trusting a body-supplied uid would reduce the whole scheme to "tell me whose ticket this is".
@@ -220,7 +222,7 @@ describe('both ends are really connected', () => {
   it('Q-629: the app asks for the DEVICE flow, with its one-time nonce in a header', () => {
     expect(hook).toContain("reqUrl.searchParams.set('handoff', 'device')");
     expect(hook).toContain('beginGithubOauthAttempt(browserStorage(\'local\'), GITHUB_DEVICE_NONCE_KEY');
-    expect(hook).toContain('const response = await fetch(reqUrl.toString(), { headers: nonceHeader });');
+    expect(hook).toContain('const response = await doFetch(reqUrl.toString(), { headers: nonceHeader });');
     expect(hook).not.toContain("searchParams.set('handoff', 'ticket')");
   });
 });

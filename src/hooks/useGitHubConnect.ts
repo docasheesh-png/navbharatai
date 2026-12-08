@@ -5,11 +5,7 @@
 // injected; App.tsx destructures the SAME identifiers back, so every JSX/effect caller is unchanged.
 
 import { clearGithubConnection } from '../lib/githubTokenStore';
-import {
-  beginGithubOauthAttempt, browserStorage, GITHUB_DEVICE_NONCE_KEY, GITHUB_WEB_NONCE_KEY,
-} from '../lib/githubOauthNonce';
-import { Capacitor } from '@capacitor/core';
-import { Browser } from '@capacitor/browser';
+import { GITHUB_OAUTH_REDIRECT_URI, isNativeShell, openGithubOauth, planGithubOauth } from '../lib/githubOauthStart';
 export interface GitHubConnectDeps {
   activeView: any;
   currentSessionId: string;
@@ -41,81 +37,33 @@ export function useGitHubConnect(deps: GitHubConnectDeps) {
     localStorage.setItem('github_oauth_return_active_screen', 'git');
 
     // NATIVE (Capacitor) app: OAuth must open in an IN-APP browser and return via the app's custom URL
-    // scheme, or the user is stranded on the website in an external browser (the reported bug). On the
-    // web everything below is byte-for-byte unchanged.
-    let isNative = false;
-    try {
-      isNative = Capacitor.isNativePlatform?.() === true;
-    } catch { /* web — not native */ }
-
-    // Pass the current URL as state so the server knows where to return the user. On native we send a
-    // fixed sentinel instead, which tells the server callback to redirect the token back into the app
-    // via its own custom scheme (see githubAuth.ts NATIVE_OAUTH_STATE).
-    const state = isNative ? 'nbai-native' : window.location.href.split('#')[0];
-    
-    // ALWAYS HARDCODE THE SECURE PRODUCTION REDIRECT URI PER USER DIRECTIVE
-    const redirectUri = "https://navbharatai.com/api/github/callback";
+    // scheme, or the user is stranded on the website in an external browser. The handshake itself —
+    // state, nonce, device handoff, URL — lives in ONE module (lib/githubOauthStart.ts) so no second
+    // "Connect GitHub" button can drift away from it again (the Publish → Set up bug, 2026-12-08).
+    const isNative = isNativeShell();
 
     setGithubRedirectingMessage('Opening GitHub authorization popup... Please wait or verify your browser popup block settings.');
-    
+
     try {
       addLog('Initiating secure GitHub OAuth handshake...', 'info');
-      
-      const reqUrl = new URL(`${window.location.origin}/api/auth/github/url`);
-      reqUrl.searchParams.set('redirect_uri', redirectUri);
-      reqUrl.searchParams.set('state', state);
-
-      // A ONE-TIME NONCE FOR THIS ATTEMPT (Q-623 web, Q-629 native). The server signs it into `state`;
-      // the token is accepted on return ONLY with this exact nonce, then the nonce is deleted.
-      //
-      //   • WEB: kept in this tab's sessionStorage and echoed back beside the token, so a planted
-      //     `#gh_token=` link — which cannot know it — is discarded.
-      //   • NATIVE: the deep link carries a TICKET, never the token (a custom scheme is claimable by any
-      //     installed app, and this token has `repo workflow`). The ticket is redeemed by presenting
-      //     this nonce, so it works for a user who is not signed in to NavBharatAI yet.
-      if (isNative) reqUrl.searchParams.set('handoff', 'device');
-      const nonceHeader = isNative
-        ? beginGithubOauthAttempt(browserStorage('local'), GITHUB_DEVICE_NONCE_KEY, Date.now())
-        : beginGithubOauthAttempt(browserStorage('session'), GITHUB_WEB_NONCE_KEY, Date.now());
-
-      const response = await fetch(reqUrl.toString(), { headers: nonceHeader });
-      
-      if (!response.ok) {
-        throw new Error('Failed to retrieve GitHub Authorization parameters from server context.');
-      }
-      
-      const data = await response.json();
-      if (!data.url) {
-        throw new Error('Oauth URL parameters returned from server are invalid.');
-      }
-
-      // Safe URL construction using native browser URL constructor instead of string-concats
-      const githubUrl = new URL(data.url);
-      if (data.clientId) githubUrl.searchParams.set('client_id', data.clientId);
-      githubUrl.searchParams.set('redirect_uri', redirectUri);
-      if (data.scope) githubUrl.searchParams.set('scope', data.scope);
-      if (data.state) githubUrl.searchParams.set('state', data.state);
-
-      const finalOAuthUrl = githubUrl.toString();
+      const plan = await planGithubOauth({ native: isNative, returnUrl: window.location.href, origin: window.location.origin });
 
       // Populate diagnosis details for in-app floating overlay popup debug representation
       setGithubDebugData({
-        oauthUrl: finalOAuthUrl,
-        redirectUri: redirectUri,
+        oauthUrl: plan.url,
+        redirectUri: GITHUB_OAUTH_REDIRECT_URI,
         currentDomain: window.location.origin,
-        callbackUrl: redirectUri
+        callbackUrl: GITHUB_OAUTH_REDIRECT_URI
       });
 
       addLog('Redirecting to GitHub for secure authentication...', 'info');
       setGithubRedirectingMessage('Opening GitHub… Please wait.');
 
       if (isNative) {
-        // In-app browser (Custom Tab / SFSafariViewController). The app stays underneath; on success the
-        // callback deep-links back via com.navbharat.ai://github-callback, which App.tsx's appUrlOpen
-        // listener catches (it stores the token and closes this browser). No page navigation, so the app
-        // is never replaced by the website.
+        // In-app browser. On success the callback deep-links back via com.navbharat.ai://github-callback,
+        // which App.tsx's appUrlOpen listener catches (it stores the token and closes this browser).
         try {
-          await Browser.open({ url: finalOAuthUrl, presentationStyle: 'popover' });
+          await openGithubOauth(plan);
         } catch (e: any) {
           addLog(`Could not open the in-app browser: ${e?.message || e}`, 'error');
           setGithubRedirectingMessage('Could not open GitHub. Please try again.');
@@ -123,17 +71,7 @@ export function useGitHubConnect(deps: GitHubConnectDeps) {
         return;
       }
 
-      setTimeout(() => {
-        try {
-          if (window.self !== window.top) {
-            window.top.location.href = finalOAuthUrl;
-          } else {
-            window.location.href = finalOAuthUrl;
-          }
-        } catch (e) {
-          window.location.href = finalOAuthUrl;
-        }
-      }, 600);
+      setTimeout(() => { void openGithubOauth(plan); }, 600);
     } catch (err: any) {
       addLog(`Failed to initiate GitHub OAuth: ${err.message}`, 'error');
       setGithubRedirectingMessage(`Authentication Flow Failed: ${err.message}`);

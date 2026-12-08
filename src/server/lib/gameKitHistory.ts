@@ -325,7 +325,9 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "43777cbc4b47d46176395c9a28b82bcb27b0e06178f5dc6d344433caf87ebf48",
     "5b2a10e54a14ea360a068c6aa015b3e9f3244dc810bdfafbe8b59c7338ea195f",
     "2ea369a1ebe62eda1a0800d4e9a2feb0d5129c3105c519e29be32e83b49bb823",
-    "92dd084f7c74fbf5d1409ab1b035ea5be295118d02e832b4de8c0efc8e096c42"
+    "92dd084f7c74fbf5d1409ab1b035ea5be295118d02e832b4de8c0efc8e096c42",
+    "d5b3734fafe24a50241a36de1cbca4b5463e0cc6d2bbd87d36b131851948d3e9",
+    "b2800feddca64a296ae163f2c057701ffebb341395769db9db189ad9d56824f9"
   ],
   "src/game/athree/sky.ts": [
     "32c209e29681a69852896fea713e956df10c8aa3253eccd7ec2f1d3354eb70c3",

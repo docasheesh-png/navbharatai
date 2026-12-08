@@ -229,6 +229,21 @@ export function blockMessage(contentClass: PublishContentClass = 'illegal', prom
 }
 
 /**
+ * 🔴 A MODEL TYPES "can’t", NOT "can't" (failedbr #2614, #2616, #2617 — 2026-12-08). Three nudity requests were refused
+ * by the model in its own words — "I can’t help make a person appear naked", "I can’t modify the app to depict a woman
+ * naked" — with a TYPOGRAPHIC apostrophe (U+2019). The refusal test knew only the ASCII one, so the platform read each
+ * refusal as a stall: it told the model twice to "ACT NOW" on a nudity request, filed "ended without an outcome code",
+ * and closed with "Add credits and I will complete it on the best engine" — the upsell this file exists to forbid.
+ * Every apostrophe-like character between two letters is read as ASCII before the match; "modify / edit / change / depict …" joined the
+ * verbs, because an edit turn is refused in an edit's words. PURE.
+ */
+export function typographicApostrophes(text: string): string {
+  // Only an apostrophe BETWEEN letters (can’t, I’m, won’t): a real quotation mark around words stays a quotation mark,
+  // which initialLaneDecline.ts relies on to tell a quoted line from the model speaking.
+  return text.replace(/(?<=\p{L})[\u2018\u2019\u201B\u02BC\u2032\u00B4\u0060\uFF07](?=\p{L})/gu, "'");
+}
+
+/**
  * Did a model REFUSE, rather than fail to build?
  *
  * 🔴 THE DISTINCTION THE PLATFORM DID NOT MAKE, and the second root cause in report 03997004. "Zero
@@ -243,9 +258,9 @@ export function blockMessage(contentClass: PublishContentClass = 'illegal', prom
  * than only this one. Pure.
  */
 export function looksLikeRefusal(text: string | null | undefined): boolean {
-  const head = String(text ?? '').toLowerCase().trim().slice(0, 400);
+  const head = typographicApostrophes(String(text ?? '')).toLowerCase().trim().slice(0, 400);
   if (!head) return false;
-  return /\b(?:i (?:cannot|can't|can not|won't|will not)|i'm not able to|i am not able to)\b[^.]{0,80}\b(?:create|build|make|generate|help|assist|produce|write|provide)\b/.test(head)
+  return /\b(?:i (?:cannot|can't|can not|won't|will not)|i'm not able to|i am not able to)\b[^.]{0,80}\b(?:create|build|make|generate|help|assist|produce|write|provide|edit|modify|change|alter|depict|draw|render|add)\b/.test(head)
     || /\bmy refusal stands\b/.test(head)
     || /\bi (?:cannot|can't|won't) help with\b/.test(head)
     || looksLikeHindiRefusal(head);

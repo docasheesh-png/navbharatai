@@ -494,6 +494,12 @@ export const FINISH_NOW_STEER = '[FINISH NOW] The app is ready and the user\'s w
 /** Q-2946, layer 2: said once to any build whose wallet is nearly spent (an edit cannot be judged "ready"). */
 export const WALLET_NEARLY_SPENT_STEER = '[WALLET NEARLY SPENT] The user\'s balance is almost used up. Finish exactly what the user asked, check it works, and write your summary. Do NOT start optional work — palette or colour clean-ups, refactors, extra features or polish nobody asked for — that would stop this build before it can hand the app over.';
 /** Q-2946: the result of any tool the model still asks for after that. */
+/**
+ * failedbr #2619: the app looked ready, the wallet was nearly spent, and FINISH_NOW stopped every tool, while the
+ * builder's last edit (new required fields in a shared type) had not been compiled. The app shipped with a production
+ * build that failed. When the compile is behind the latest edit, the builder finishes AFTER one compile instead.
+ */
+export const FINISH_AFTER_COMPILE_STEER = '[WALLET NEARLY SPENT] The app looks ready, but your latest edit has not been compiled yet. Run the typecheck once and fix any error it reports, so the app still builds; then write your summary. Do not start polish or extra features.';
 export const FINISH_NOW_REFUSAL = 'Not run — the app is ready and the user\'s wallet is nearly spent, so this build is finishing. Write your summary now.';
 
 export function buildTimedOut(startMs: number, maxBuildMs: number | undefined, nowMs: number): boolean {
@@ -2019,7 +2025,11 @@ export class AgentRunner {
                 // Q-2946: a ready app on a nearly-spent wallet FINISHES — told so, and held to it by `finishOnly`.
                 let nearlySpent = false;
                 try { nearlySpent = this.opts.finishWhenReady?.() === true; } catch { nearlySpent = false; }
-                if (nearlySpent) {
+                const compileBehind = nearlySpent && typeof dispatcher.typecheckBehindLatestEdit === 'function' && dispatcher.typecheckBehindLatestEdit();
+                if (compileBehind) {
+                  doneText = `${doneText}\n\n${FINISH_AFTER_COMPILE_STEER}`;
+                  try { this.opts.onNote?.({ code: 'FINISH_WAITS_FOR_COMPILE', message: 'The app looked ready and the wallet was nearly spent, but the latest edit had not been compiled, so the build was asked to compile and fix it before finishing.' }); } catch { /* observation only */ }
+                } else if (nearlySpent) {
                   finishOnly = true;
                   doneText = `${doneText}\n\n${FINISH_NOW_STEER}`;
                   try { this.opts.onNote?.({ code: 'FINISHED_AT_READY', message: 'The app was ready and the wallet was nearly spent, so the build finished instead of starting extra work.' }); } catch { /* observation only */ }

@@ -56,8 +56,9 @@ describe('📍 every reader that hands an error to the builder carries its site'
   const dispatcher = readFileSync('src/server/AgentV3/ToolDispatcher.ts', 'utf8');
   const playtest = readFileSync('src/server/AgentV3/gamePlaytest.ts', 'utf8');
   it('the three render checks that feed the preview repair prompt', () => {
-    const located = agentv3.match(/consoleErrs = renderJudgingConsole\(filterActionableErrors\(\(await actuator\.getConsoleErrors\([^\n]*\.map\(locatedErrorText\)\)/g) ?? [];
-    expect(located.length).toBe(3);
+    // Q-3760: the three checks read through ONE closure (readJudgedConsole), which keeps each error's site.
+    expect(agentv3).toContain('const judged = renderJudgingConsole(filterActionableErrors(cap.errors).map(locatedErrorText));');
+    expect(agentv3.match(/consoleErrs = await readJudgedConsole\(/g)?.length).toBe(3);
   });
   it("the builder's own console_errors tool", () => {
     expect(dispatcher).toContain('errors.slice(0, 30).map((e) => `- [${e.kind}] ${locatedErrorText(e)}`)');

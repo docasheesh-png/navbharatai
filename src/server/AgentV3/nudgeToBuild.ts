@@ -37,7 +37,7 @@
  * down wrongly costs ONE turn: the build ends with the model's own words, `ok: false`, and — by the
  * billing law — **no charge**, and the user re-sends. Nudging wrongly costs a working app.
  */
-import { looksLikeRefusal } from '../lib/promptSafety';
+import { looksLikeRefusal, typographicApostrophes } from '../lib/promptSafety';
 
 /** Question marks a user of this product actually types — Latin, full-width CJK, and Arabic/Urdu. */
 const QUESTION_MARKS = /[?？؟]$/;
@@ -103,7 +103,7 @@ const INDIRECT_QUESTION = new RegExp([
 ].join('|'), 'i');
 
 export function turnAskedTheUser(text: string | null | undefined): boolean {
-  const lines = String(text ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
+  const lines = typographicApostrophes(String(text ?? '')).split('\n').map((l) => l.trim()).filter(Boolean);
   const last = lines[lines.length - 1];
   if (last === undefined) return false;
   const tail = withoutTrailingDecoration(last);

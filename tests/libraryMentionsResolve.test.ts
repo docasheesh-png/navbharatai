@@ -42,7 +42,7 @@ describe('build #2565: a library pick is the exact library item, never a missing
     const out = expandLibraryMentions(BUILD_2565);
     expect(out).not.toMatch(/@(?:character|model|car):/);
     expect(out).toContain('the Young Man from the NavBharatAI library (library id: "lib12-young-man") (as my player character) ki hero banana hai');
-    expect(out).toContain('aur the Q7 Ranger Man from the NavBharatAI library (library id: "q7-ranger-man") (worn by the hostile characters) ko enemy bot');
+    expect(out).toContain('aur the Ranger Man from the NavBharatAI library (library id: "q7-ranger-man") (worn by the hostile characters) ko enemy bot');
     expect(out.startsWith('ek pubg jaisa game banao!\njahan 10km*10km ka map ho')).toBe(true);
     expect(libraryPicksIn(out)).toEqual([{ id: 'lib12-young-man', role: 'player' }, { id: 'q7-ranger-man', role: 'enemy' }]);
   });

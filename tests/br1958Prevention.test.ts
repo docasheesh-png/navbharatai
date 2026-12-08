@@ -227,7 +227,7 @@ describe('BR1958 review safeguards: explicit dimensions, actual script reads and
     expect(compilerRepairProven({ ok: true, verified: false })).toBe(false);
     expect(compilerRepairProven({ ok: false, verified: true })).toBe(false);
     expect(compilerRepairProven({ ok: true, verified: true })).toBe(true);
-    expect(route()).toContain('Type errors were not verified as resolved after the agentic build and one repair pass.');
+    expect(route()).toContain('message: typecheckGateOutcomeMessage(repairNotRun)');
   });
 });
 

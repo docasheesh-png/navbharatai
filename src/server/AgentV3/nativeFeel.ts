@@ -200,6 +200,14 @@ body {
   input, select, textarea {
     font-size: max(16px, 1rem);
   }
+  /* A TEXT FIELD A THUMB CAN HIT (failedbr 2610 and 2611, 2026-12-08). The 16px rule above sets the font
+     only, so an input with no padding of its own is 19px tall on a phone: the phone-size check measured
+     four such fields (326 by 19) on two builds of the same app. 44px is the touch target the build rule
+     asks for. :where() keeps this at zero specificity, so any min-height the app sets wins; box types
+     that are not typed into (checkbox, radio, range, colour, file) keep their own size. */
+  :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]), select) {
+    min-height: 44px;
+  }
   /* A finger has no hover. Without this, a tapped control keeps its hover look afterwards, which
      reads as a stuck button; and a real pressed state is what makes a tap feel answered. */
   a:hover, button:hover, [role="button"]:hover { }
@@ -268,7 +276,7 @@ export function nativeFeelBuildRule(env: NodeJS.ProcessEnv = process.env): strin
   if (!nativeFeelEnabled(env)) return [];
   return [
     '    • 📱 MAKE IT FEEL LIKE AN APP, NOT A WEB PAGE. NavBharatAI already injects the baseline (safe-area',
-    '      variables, instant taps, no tap flash, 16px inputs, a pressed state) — do NOT re-declare those.',
+    '      variables, instant taps, no tap flash, 16px inputs at least 44px tall, a pressed state) — do NOT re-declare those.',
     '      What only YOU can do, per element:',
     '      – Give every text input the right keyboard: `inputMode="numeric"` for amounts/PIN/OTP, `"tel"`,',
     '        `"email"`, `"search"`, `"decimal"`; plus `autoComplete`, and `enterKeyHint="search|send|done"`.',

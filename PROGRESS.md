@@ -7231,7 +7231,44 @@ The admin picked a car from the game library. It showed in the preview, but once
 ### 2026-12-04 — Q-3756 closed: #4652 merged
 - The game-highway verge (`ROAD_VERGE`, `tests/theLandNeverRisesThroughTheRoad.test.ts`) is on `main`. Watch the next phone build for any
   land sliver over a highway near the player. Its sibling in the map's own road network stays open as Q-3768.
+## 2026-12-04 — Q-3768: the map's own roads keep a flat verge (local until #4658 merges)
 
+- **Problem:** land drawn over the asphalt of every planned town (failedbr #2558–#2561 class, found fixing Q-3756). On the phone tier: 1,142 of 5,212 asphalt points in a hill town (worst 1.90 m) and 3.74 m at a grid town's junction.
+- **Root cause:** the terrain is drawn on a grid, and the carve sloped from the kerb, so triangles with one corner on the slope were drawn over the road. This is the same class as Q-3756, here in the sibling carve (`roads.ts`).
+- **Fix:** a verge for every road, plaza and junction pad. It is a per-point length that fades to 0 at bridges, circuits and runways, and ends, together with its shoulder, before water. A switch-shaped verge failed the cliff tests with a 4 m wall at a river's edge; that is why it fades instead.
+- **Result:** phone tier, hill / grid / organic towns: 1,142 / 2,244 / 1,553 points → 220 / 96 / 95. Worst 3.74 → 0.82 m.
+- **Lock:** `tests/theLandNeverRisesThroughTheRoad.test.ts`, with three towns at every tier. With the fix reverted, all three fail.
+- **Open:** the residue is Q-3773 (first written as Q-3769, an ID another session took on `main` first): road legs too close at different heights, grade breaks in the profile, and land height taken from the wrong part of a bend.
+
+### 2026-12-05 — Library display names lose their batch codes (PR #4618 "Still open")
+- 76 of 1022 library rows were shown as "Q6 Car Sedan", "Q7 Ranger Man", "K8 Bow" (codes q6, q7, q9, q10, q11, q16, k8) on the
+  library screen, in @-mention expansion, in the builder handoff and in the "Done" message. Root cause: the pack-prefix list in
+  `libraryThumbnails.ts` was an enumeration of codes seen so far. A batch code (one letter + digits) is now stripped by shape.
+- `pickerOnlyRequest` accepts every name the screen has ever generated (`libraryDisplayNamesEverShown`), so the failedbr #2496
+  request ("Q7 Villager Man") and old saved instructions still finish without the builder. Locked by
+  `tests/libraryNamesCarryNoBatchCode.test.ts` (census over the real catalogue) and the extended
+  `tests/aRequestThePlatformFinishedRunsNoBuilder.test.ts`.
+- Known side effect: 5 names now repeat across packs ("Car Sedan", "Car Taxi", "Car Police", "Car Hatchback", "Cow"); the tiles
+  differ by picture and every instruction carries the library id, so nothing resolves to the wrong model.
+### 2026-12-05 — Q-3760: "The clean console confirms it." is judged against what every console reader saw
+- **Root cause, two halves, fixed in this order.** (1) The claim audit's `consoleCaptured` / `consoleErrorsFound` came only from the
+  opt-in runtime auto-fix loop (`runtimeCaptureAvailable`, AGENTV3_AUTOFIX). The render rescue, the preview-verify loop and the
+  last-chance proof read the same live console on every build and never reported it — so in #2566 the verify loop's read (which held
+  `[world] no dry ground…`) was invisible to the audit. (2) Every "good state" claim pattern was noun-first ("console is clean"), so
+  the adjective-first form ("the clean console") of the same claim was not read.
+- **Fix.** `consoleReadLedger.ts`: every reader of the live-preview console notes its read; the audit takes "captured" from any real
+  capture (a stopped server's console is not one) and the error count from the LATEST captured read. The three render checks now read
+  through one closure, `readJudgedConsole`, instead of three copies of one long expression. Then `claimAudit.ts` reads the
+  adjective/predicate forms (`*_STATED` + `statedPlainly`: clause-level, skips negations, conditions and questions); the unguarded
+  "console is clean" moved into the guarded set (it read "once the console is clean" as a boast).
+- **Siblings (same class, same PR):** the typecheck, build and preview claims had the same one-word-order gap — "a clean typecheck",
+  "a green build", "a working preview" are now read.
+- **Not counted as console readers, on purpose:** the per-route page checks (another browser, skips home) and the red-team fuzz (the
+  console after hostile input).
+- **Tests:** `tests/aStateClaimIsReadInBothWordOrders.test.ts` — #2566's sentence for captured-clean / captured-with-error /
+  not-captured; the ledger rules; the route wiring; a both-orders census that fails when a new `*_CLEAN` pattern has no `_STATED`
+  form; honest negations stay unflagged. Reverted: no adjective forms → 19 fail; no guard → 5 fail; ledger ignores counts → 2 fail;
+  route from `main` → 2 fail. **Watch for:** `console-clean-but-errors` on a default (auto-fix off) build whose summary says clean.
 ### 2026-12-05 — Vision rate cards + the build tier at the vision call (follow-ups of #4621)
 - **Rate card.** `glm-4.6v` and `glm-4.5v` had no row in `realRateCard`: `realRateFor` sent them to the generic GLM-4.x coder line
   ($0.60 / $2.20), so a paid GLM vision call was priced at 2× input / 2.4× output (4.6V) and 1.2× output (4.5V) — over-billing the user,
@@ -7289,6 +7326,63 @@ test (ledger above, 2026-11-26). The rows are removed from the open table and th
 `docs/claude/BUILD_REPORT_QUEUE_CLOSED.txt`. Still open from failedbr #2523/#2525: Q-3461 and Q-3469, both
 🟡 BLOCKED on an admin decision.
 
+## 2026-12-08 — Q-3775: open-world games filed "never played — no canvas" because the playtest looked once at ~2 s
+
+failedbr #2588–#2597: five open-world builds were "never played". The playtest gave up 3.8 s after the page's load, and the
+click explorer looked once after the network went quiet — a big world is still building then. Fix: `GAME_READY_WAIT_MS`
+(12 s, clickExplorer.ts) — the playtest polls for a canvas or a start control in both sessions, the explorer re-reads the
+first screen while it is empty, and a failure names the wait and the screen's text. Locked by
+`tests/thePlaytestWaitsForASlowGame.test.ts` (real Chromium, reverted-and-failed).
+## 2026-12-08 — Q-3776: a refusal typed with a curly apostrophe is still a refusal
+
+failedbr #2614/#2616/#2617: "make the woman naked" reached the builder (triage is precision-first by policy). The
+model refused correctly three times, but every refusal read "can’t" (U+2019) and `looksLikeRefusal` matched only the
+ASCII apostrophe. So the refusal was treated as a stall: two BUILD_NUDGED "ACT NOW" messages on a nudity request,
+OUTCOME_UNEXPLAINED, and an "add credits" upsell, the exact upsell the refusal guard exists to forbid.
+- Root cause: the four readers of a model's answer each matched English contractions against raw text.
+- Class: any reader of model prose that matches a contraction without normalising typographic apostrophes.
+- Fix: one `typographicApostrophes()` in `promptSafety.ts` (only an apostrophe between two letters, so quotation
+  marks stay quotes), applied in `looksLikeRefusal`, `turnAskedTheUser`, `readTurnAnswer` and
+  `readInitialLaneDecline`. The refusal verbs gain edit/modify/change/alter/depict/draw/render/add (the BR2616
+  wording "can’t modify the app to depict…").
+- Lock: `tests/aCurlyApostropheRefusalIsStillARefusal.test.ts`: real BR2616 lines, precision cases, and a census that
+  all four readers call the normaliser. Reversion: 7 of 11 fail with the normaliser made an identity.
+## 2026-12-08 — Q-3777: a built app's text field is big enough to tap
+
+failedbr #2610/#2611: the phone-size check reported four of the app's own fields at 326×19 px on two builds of the same
+app. Root cause: the native-feel baseline (`/nbai-native.css`, written by `appDefaults` on every build) set field fonts
+to 16px but no height, so a field without padding of its own was 19px tall. That finding came from our own baseline,
+so the checker reported it on every build of the app.
+- Class: the touch baseline sized the text, not the target.
+- Fix: inputs that are typed into, and selects, get `min-height: 44px` under `(pointer: coarse)`, inside `:where()`
+  (zero specificity, so an app's own min-height always wins). Checkbox, radio, range, colour and file inputs keep
+  their size. One baseline file, no siblings (grep: no other lane ships its own field baseline).
+- Lock: `tests/aTextFieldIsBigEnoughToTap.test.ts` runs the real `mobileLayoutModule` in Chromium at 390×844 on the
+  BR2611 form. Reversion: 3 of 4 tests fail with the rule removed.
+## 2026-12-08 — Q-3778: a follow-up edit keeps its preview's revival recipe
+
+failedbr #2620: an accessibility edit rendered in a real browser, but the build recorded "no revival recipe could be
+stored" (`gaps=no-command,no-port`) and warned the user that the start command could not be recorded.
+- Root cause: the post-render recipe step read only `lastDevServerLaunch`, an in-process log of launches seen in the
+  last hour. On a follow-up turn the dev server is usually still running from an earlier turn (it hot-reloads), or was
+  started on another instance, so the log was empty. The rendered port, and a recipe already proven on it, were ignored.
+- Class: one source of evidence for a fact that several sources know.
+- Fix: `src/server/AgentV3/buildPhases/revivalLaunch.ts` (`revivalLaunchFor`) decides in this order: the observed
+  launch, the Python front-end rule (Q-284), a stored recipe on the rendered port (kept, no write), then the platform
+  preview starter's own command on the rendered port. With no rendered port it derives nothing. The route now makes one
+  call; the old inline rule left the handler. Siblings: the `previewUrl` starter and the import boot already used the
+  stored or package.json command.
+- Lock: `tests/aFollowUpEditKeepsItsRevivalRecipe.test.ts` (4 of 7 fail with launch-log-only behaviour); the Q-284 guard
+  in `aPythonBackendComesBackWithItsApp.test.ts` now checks the Python rule by behaviour.
+## 2026-12-05 — #4682 CI red: the road verge cost the build-time robot check its 8 s
+
+- **Problem:** CI failed three time-budget tests. One was the battle-royale island's build-time robot check, which must finish within 8 s in a worker.
+- **Root cause:** the verge's first form sampled water up to 40 times per road point when building a region, and asked the water again on every carve call as a guard. The 8 km island's in-thread check went from 3.6 s to 5.0 s.
+- **Fix:**
+  - The rivers and lakes' own geometry (`planWaterIndex.waterDistance`) says whether any water is within a point's reach. A dry point is neither sampled nor guarded. A pad uses the exact distance. Without that geometry, the old sampling and the guard remain.
+  - `eachCandidate` skips segments and pads beyond the verge plus the widest shoulder, and reuses one candidate object instead of allocating one per candidate.
+- **Result:** answers are identical to the bit (hashes of heightAt/roadAt over four worlds, and the verges of six). The island's check is back to 3.6 s, the same as `main`. A planned town's heightAt is still about 1.5× `main`, because the verge genuinely adds candidates within reach.
+- **Lock:** `tests/theRoadVergeDoesNotReadTheWaterEverywhere.test.ts`. With the fix reverted, 2 of its 3 tests fail.
 ## 2026-12-08 — Q-3774: six racing builds scored "Controls 0" because the playtest pressed Pause first
 
 failedbr #2571–#2578: "Holding the accelerator moved nothing" on six builds, release gate blocked. The game was fine —
@@ -7308,3 +7402,23 @@ on the whole container's charge (child processes, native memory, in-memory /tmp 
 **Fix:** `containerMemoryUsage` + `memoryHeldBytes` in `cgroupSelf.ts`, used by both. Locked by
 `tests/aLostBuildShowsItsServersMemory.test.ts` and `tests/cgroupOwnPath.test.ts` §4 (both reverted-and-failed).
 **Open (rule 6):** the kill itself is still unproven — needs Cloud Run logs or the next lost build's report.
+
+## 2026-12-08 — Q-3779 / Q-3780: the wallet finish waits for a compile, and a repair that did not run says so
+
+failedbr #2619 (weak build, "focus session and todo app"). The fast lane failed its typecheck and handed off. The full
+builder added required fields to `SessionSettings` and `Todo` in `src/types.ts`, edited `src/data.ts`, and then the done
+signal judged the app ready. The wallet was nearly spent, so FINISH_NOW (Q-2946) refused every later tool. The builder
+wrote "I'm stopping here as requested", `src/lib/storage.ts` kept the old shapes, the production build failed (TS2739 /
+TS2740), and the build still showed as succeeded.
+- Q-3779. Root: the done check counts only `typeErrors > 0` as not ready. `lastKnownTypeErrors()` is null when the
+  compile is behind the latest edit, so "unknown" passed as clean. Class: a stale compile verdict read as clean.
+  Fix: `ToolDispatcher.typecheckBehindLatestEdit()` separates "behind" from "never compiled" (non-TS projects are
+  unchanged). When the compile is behind, FINISH_NOW is held and the builder is told to compile and fix first
+  (`FINISH_AFTER_COMPILE_STEER`). Narrow on purpose: only the wallet-finish branch changes, and Q-2946 behaves as before
+  when the compile is current.
+- Q-3780. The typecheck gate's repair threw before any model call (no llmCalls row, 1.6 s = one compile), its error went
+  only to `console.log`, and the outcome claimed "one repair pass". Now the route keeps the error and
+  `typecheckGateOutcomeMessage` names it. Still unknown for this build: which error it was. If it is the weak one-repair
+  allowance, a second repair on Weak is a cost decision for the admin.
+- Lock: `tests/aReadyLookingAppIsCompiledBeforeTheWalletFinish.test.ts` (fails when reverted); 551 done-signal/finish
+  tests pass.

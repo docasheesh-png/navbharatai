@@ -143,7 +143,11 @@ describe('🔒 every render verdict asks for its own window', () => {
   it('no render check reads the console from the start of the build any more', () => {
     // tsc and vitest cannot see which window a call asks for — that is how three sites shared the bug.
     expect(route).not.toMatch(/getConsoleErrors\(workspaceId, buildStartedAt\)/);
-    expect(route.match(/renderCheckConsoleSince\(\{ checkStartedAt: /g)?.length).toBe(3);
+    // Q-3760: the three checks read through ONE closure, which asks for the check's own window; each check passes
+    // its own start time to it (and the closure also reports the read to the claim audit's console ledger).
+    expect(route.match(/renderCheckConsoleSince\(\{ checkStartedAt[ ,:]/g)?.length).toBe(1);
+    expect(route).toMatch(/const readJudgedConsole = async \(checkStartedAt: number[^]{0,200}renderCheckConsoleSince\(\{ checkStartedAt, buildStartedAt \}\)/);
+    expect(route.match(/await readJudgedConsole\(/g)?.length).toBe(3);
   });
 
   it('each check takes its start time BEFORE it opens the page', () => {
@@ -151,7 +155,7 @@ describe('🔒 every render verdict asks for its own window', () => {
       const declared = route.indexOf(`const ${name} = Date.now()`);
       expect(declared, name).toBeGreaterThan(-1);
       const browsed = route.indexOf('actuator.browseUrl(', declared);
-      const read = route.indexOf(`checkStartedAt: ${name}`, declared);
+      const read = route.indexOf(`readJudgedConsole(${name},`, declared);
       expect(browsed, name).toBeGreaterThan(declared);
       expect(read, name).toBeGreaterThan(browsed);
     }

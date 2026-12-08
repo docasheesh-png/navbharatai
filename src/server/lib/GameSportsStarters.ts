@@ -868,6 +868,343 @@ export function BasketballGame(props: BasketballGameProps = {}) {
   </>;
 }`;
 
+export const CRICKET_STARTER_PATH = 'src/game/CricketGame.tsx';
+
+export const CRICKET_STARTER = String.raw`// 🏏 THE 3D CRICKET STARTER — a ready, playable cricket batting game on the game shell (NavBharatAI).
+//
+// A cricket ground: the pitch with its creases, the stumps at both ends, the boundary rope, the stands. You are the
+// batter, standing IN FRONT of your stumps at the popping crease and facing the bowler (every place comes from the India
+// games pack's cricketLayout()). The bowler bowls; tap Shot (F / click / Shot on a phone) as the ball reaches
+// the bat. The timing decides the shot — the India games pack's tested play (createCricketPlay, src/game/board/cricket.ts)
+// measures the tap against the moment THIS ball reaches the bat, sends a scoring shot off the bat (a four along the
+// ground, a six over the rope), and scores the ball by itself. You bat the first innings; then you bat the chase. The
+// match's length and difficulty are the game's own file, src/game/cricketRules.ts (CRICKET_RULES).
+//
+//   <CricketGame title="Gully Cup" />               (render it once from src/App.tsx)
+//
+// Props: title, subtitle.
+import { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { GameCanvas } from './GameCanvas';
+import type { GameContext } from './Game';
+import { events } from './core/events';
+import { state, addScore, setStatus } from './core/state';
+import { Entities } from './systems/entities';
+import { holdItem } from './play/playerBody';
+import {
+  cricketLayout, createCricketPlay, summary,
+  STUMPS_HEIGHT, STUMPS_WIDTH, PITCH_WIDTH,
+  type CricketPlay,
+} from './board/cricket';
+import { CRICKET_RULES } from './cricketRules';
+
+/** How the cricket starter plays. Every field is optional. */
+export interface CricketGameProps {
+  title?: string;
+  subtitle?: string;
+}
+
+interface Hud { line: string; banner: string; cue: string; over: boolean }
+
+const BALL_RADIUS = 0.036;
+function groundTexture(boundary: number): THREE.CanvasTexture | null {
+  const size = 1024;
+  const canvas = document.createElement('canvas');
+  canvas.width = size; canvas.height = size;
+  const g = canvas.getContext('2d');
+  if (!g) return null;
+  const ppm = size / (boundary * 2 + 30);
+  const c = size / 2;
+  g.fillStyle = '#3f8f3a';
+  g.fillRect(0, 0, size, size);
+  // Mowing stripes.
+  g.fillStyle = 'rgba(255,255,255,0.05)';
+  for (let i = 0; i < 16; i += 2) g.fillRect(0, (i * size) / 16, size, size / 16);
+  // The boundary rope.
+  g.strokeStyle = '#f8fafc';
+  g.lineWidth = 0.35 * ppm;
+  g.beginPath(); g.arc(c, c, boundary * ppm, 0, Math.PI * 2); g.stroke();
+  // The 30-yard circle.
+  g.strokeStyle = 'rgba(255,255,255,0.55)';
+  g.lineWidth = 0.12 * ppm;
+  g.setLineDash([1.2 * ppm, 0.9 * ppm]);
+  g.beginPath(); g.arc(c, c, 27.4 * ppm, 0, Math.PI * 2); g.stroke();
+  g.setLineDash([]);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function pitchTexture(): THREE.CanvasTexture | null {
+  const ppm = 60;
+  const w = Math.round((PITCH_WIDTH + 0.6) * ppm), h = Math.round(24 * ppm);
+  const canvas = document.createElement('canvas');
+  canvas.width = w; canvas.height = h;
+  const g = canvas.getContext('2d');
+  if (!g) return null;
+  g.fillStyle = '#c9a96e';
+  g.fillRect(0, 0, w, h);
+  // Creases at both ends: the bowling crease (through the stumps) and the popping crease 1.22 m in front of it.
+  g.strokeStyle = '#f8fafc';
+  g.lineWidth = 0.05 * ppm;
+  for (const end of [0, 1]) {
+    const stumpsZ = end === 0 ? 12 - 10.06 : 12 + 10.06;
+    const popZ = end === 0 ? stumpsZ + 1.22 : stumpsZ - 1.22;
+    g.beginPath(); g.moveTo(0, stumpsZ * ppm); g.lineTo(w, stumpsZ * ppm); g.stroke();
+    g.beginPath(); g.moveTo(0, popZ * ppm); g.lineTo(w, popZ * ppm); g.stroke();
+  }
+  return new THREE.CanvasTexture(canvas);
+}
+
+function stumps(scene: THREE.Scene, at: { x: number; z: number }, name: string) {
+  const group = new THREE.Group();
+  const wood = new THREE.MeshStandardMaterial({ color: 0xf1e3b8, roughness: 0.6 });
+  const gap = STUMPS_WIDTH / 2;
+  for (const s of [-gap, 0, gap]) {
+    const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.0175, 0.0175, STUMPS_HEIGHT, 8), wood);
+    stump.position.set(s, STUMPS_HEIGHT / 2, 0);
+    stump.castShadow = true;
+    group.add(stump);
+  }
+  for (const b of [-gap / 2, gap / 2]) {
+    const bail = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, gap + 0.01, 6), wood);
+    bail.rotation.z = Math.PI / 2;
+    bail.position.set(b, STUMPS_HEIGHT + 0.006, 0);
+    group.add(bail);
+  }
+  group.position.set(at.x, 0, at.z);
+  group.name = name;
+  scene.add(group);
+  return group;
+}
+
+function batMesh(): THREE.Object3D {
+  const bat = new THREE.Group();
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.108, 0.56, 0.04), new THREE.MeshStandardMaterial({ color: 0xe8d3a1, roughness: 0.6 }));
+  blade.position.y = -0.34;
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.3, 8), new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.8 }));
+  handle.position.y = 0.09;
+  bat.add(blade, handle);
+  bat.userData.nbSubject = 'cricket bat';
+  return bat;
+}
+
+function createCricket(props: CricketGameProps) {
+  const boundary = Number.isFinite(CRICKET_RULES.boundary) ? CRICKET_RULES.boundary : 65;
+  const layout = cricketLayout({ boundary });
+  let play: CricketPlay = createCricketPlay({
+    layout, overs: CRICKET_RULES.overs, wickets: CRICKET_RULES.wickets, teams: CRICKET_RULES.teams,
+    difficulty: CRICKET_RULES.difficulty, speed: CRICKET_RULES.speed,
+  });
+  let ctx: GameContext | null = null;
+  let ballMesh: THREE.Mesh | null = null;
+  let banner = '';
+  let bannerFor = 0;
+  let bowlIn = 1.2;
+  let ended = false;
+  const offs: Array<() => void> = [];
+
+  const say = (text: string, seconds = 1.6) => { banner = text; bannerFor = seconds; };
+
+  const standAtTheCrease = () => {
+    if (!ctx) return;
+    // Only when the batter moved (a movement pad, a restart): teleport resets the walking state, so not every frame.
+    const at = ctx.player.object.position;
+    if (Math.hypot(at.x - layout.batter.x, at.z - layout.batter.z) > 0.05) {
+      try { ctx.player.teleport(layout.batter.x, 0, layout.batter.z); } catch { /* older shell */ }
+    }
+    if (ctx.hero) ctx.hero.root.rotation.y = layout.batter.yaw;
+    ctx.player.object.rotation.y = layout.batter.yaw;
+  };
+
+  const resetMatch = () => {
+    play = createCricketPlay({
+      layout, overs: CRICKET_RULES.overs, wickets: CRICKET_RULES.wickets, teams: CRICKET_RULES.teams,
+      difficulty: CRICKET_RULES.difficulty, speed: CRICKET_RULES.speed,
+    });
+    play.onBall = onBall;
+    ended = false;
+    bowlIn = 1.2;
+    banner = '';
+    standAtTheCrease();
+  };
+
+  const onBall = (ball: { runs: number; out: string | null; shot: string }) => {
+    if (ball.out) say('OUT! ' + ball.out, 1.6);
+    else if (ball.runs === 6) say('SIX!', 1.6);
+    else if (ball.runs === 4) say('FOUR!', 1.6);
+    else if (ball.runs > 0) say(ball.runs + (ball.runs === 1 ? ' run' : ' runs'), 1.2);
+    else say('Dot ball', 1.0);
+    if (ball.runs > 0) addScore(ball.runs);
+  };
+
+  const setup = (c: GameContext): THREE.Object3D[] => {
+    ctx = c;
+    const scene = c.scene;
+    const solid: THREE.Object3D[] = [];
+    // THE GROUND: a slab whose top is y = 0, returned from setup so the players stand on it.
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(boundary * 2 + 40, 1, boundary * 2 + 40), new THREE.MeshStandardMaterial({ color: 0x3f8f3a, roughness: 1 }));
+    floor.position.y = -0.5;
+    floor.receiveShadow = true;
+    floor.name = 'cricket-ground';
+    scene.add(floor);
+    solid.push(floor);
+    const tex = groundTexture(boundary);
+    if (tex) {
+      const grass = new THREE.Mesh(new THREE.PlaneGeometry(boundary * 2 + 30, boundary * 2 + 30), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }));
+      grass.rotation.x = -Math.PI / 2;
+      grass.position.y = 0.005;
+      grass.receiveShadow = true;
+      grass.name = 'cricket-grass';
+      scene.add(grass);
+    }
+    const pt = pitchTexture();
+    const pitch = new THREE.Mesh(
+      new THREE.PlaneGeometry(PITCH_WIDTH + 0.6, 24),
+      pt ? new THREE.MeshStandardMaterial({ map: pt, roughness: 0.9 }) : new THREE.MeshStandardMaterial({ color: 0xc9a96e, roughness: 0.9 }),
+    );
+    pitch.rotation.x = -Math.PI / 2;
+    pitch.position.y = 0.012;
+    pitch.receiveShadow = true;
+    pitch.name = 'cricket-pitch';
+    scene.add(pitch);
+
+    stumps(scene, layout.strikerStumps, 'striker-stumps');
+    stumps(scene, layout.bowlerStumps, 'bowler-stumps');
+
+    // Stands round the ground, outside the rope.
+    const standMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 });
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      const stand = new THREE.Mesh(new THREE.BoxGeometry(2 * (boundary + 9) * Math.sin(Math.PI / 24) + 1, 6 + (i % 3), 8), standMat);
+      stand.position.set(Math.sin(a) * (boundary + 9), 3, Math.cos(a) * (boundary + 9));
+      stand.rotation.y = a;
+      stand.name = 'stand';
+      scene.add(stand);
+    }
+
+    // The other players: the bowler at his release, the wicketkeeper and the umpire, all kit people.
+    const people = new Entities(c);
+    const still = { speed: 0, chaseSpeed: 0, detectRadius: 0, loseRadius: 0, attackRadius: 0, separation: 0, separationRadius: 0, turnRate: 0, patrolRadius: 0 };
+    const place = (spot: { x: number; z: number; yaw: number }, kind: string, shirt: number) => {
+      const e = people.spawn({ x: spot.x, z: spot.z, kind, hostile: false, patrolRadius: 0, ai: still, body: { shirt, trousers: 0xf8fafc } });
+      if (e) e.object.rotation.y = spot.yaw;
+    };
+    place(layout.bowler.release, 'bowler', 0x1d4ed8);
+    place(layout.keeper, 'keeper', 0x1d4ed8);
+    place(layout.umpire, 'umpire', 0xf8fafc);
+    place(layout.nonStriker, 'non-striker', 0xdc2626);
+
+    ballMesh = new THREE.Mesh(new THREE.SphereGeometry(BALL_RADIUS, 16, 12), new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.5 }));
+    ballMesh.castShadow = true;
+    ballMesh.name = 'cricket-ball';
+    scene.add(ballMesh);
+
+    // You are the batter: at the crease, in front of your stumps, facing the bowler, bat in hand.
+    standAtTheCrease();
+    try { holdItem(c, batMesh(), 'right'); } catch { /* no hand to hold it: the batter plays without a visible bat */ }
+
+    play.onBall = onBall;
+    offs.push(events.on('GAME_STARTED', resetMatch));
+    return solid;
+  };
+
+  const update = (c: GameContext, dt: number) => {
+    if (!ctx) return;
+    if (bannerFor > 0) { bannerFor -= dt; if (bannerFor <= 0) banner = ''; }
+    const playing = state.status === 'playing';
+    standAtTheCrease();
+
+    if (playing && !ended) {
+      // THE SHOT: one tap per ball, measured by the rules against the moment the ball reaches the bat.
+      if (c.input.wasPressed('attack')) {
+        const shot = play.swing(false);
+        if (shot) { try { c.hero?.act('bat'); } catch { /* no pose: the shot still counts */ } }
+      }
+      play.update(dt);
+      if (play.phase === 'ready') {
+        bowlIn -= dt;
+        if (bowlIn <= 0) { play.bowlNext(); bowlIn = 1.4; }
+      }
+      if (play.phase === 'over' && !ended) {
+        ended = true;
+        // You batted both innings, so the match ending is the end of your game, whichever team the result names.
+        say(play.match.result ?? 'Match over', 60);
+        setStatus('won');
+      }
+    }
+
+    if (ballMesh) {
+      const b = play.ball();
+      ballMesh.position.set(b.x, b.y, b.z);
+    }
+    try {
+      (window as unknown as { __nbGame?: { report?: (r: { ball: { x: number; y: number; z: number } }) => void } }).__nbGame?.report?.({ ball: play.ball() });
+    } catch { /* no hook: an older shell */ }
+  };
+
+  const hud = (): Hud => {
+    const until = play.untilBat();
+    const cue = play.phase === 'bowling' && until < 0.6 && until > -0.15 ? 'Shot!' : '';
+    return { line: summary(play.match), banner, cue, over: ended };
+  };
+
+  const dispose = () => {
+    for (const off of offs.splice(0)) off();
+  };
+
+  return { setup, update, hud, dispose, layout };
+}
+
+/** The ready 3D cricket batting game: <CricketGame title="Gully Cup" />. */
+export function CricketGame(props: CricketGameProps = {}) {
+  const game = useRef<ReturnType<typeof createCricket> | null>(null);
+  if (!game.current) game.current = createCricket(props);
+  const g = game.current;
+  useEffect(() => () => { g.dispose(); }, [g]);
+  const [hud, setHud] = useState<Hud>(() => g.hud());
+  useEffect(() => { const id = setInterval(() => setHud(g.hud()), 100); return () => clearInterval(id); }, [g]);
+  const turned = useRef(false);
+  const options = {
+    camera: 'third-person' as const,
+    lighting: 'day' as const,
+    gameId: 'cricket-starter',
+    crosshair: false,
+    pointerLock: false,
+    touchControls: { buttons: [{ action: 'attack', label: 'Shot' }] },
+    startScreen: {
+      title: props.title ?? 'Cricket',
+      subtitle: props.subtitle ?? 'Tap Shot as the ball reaches your bat. Time it well for fours and sixes.',
+      controls: { touch: 'Tap Shot as the ball reaches the bat', keyboard: 'F or click: Shot · Esc to pause' },
+    },
+    setup: (ctx: GameContext) => g.setup(ctx),
+    update: (ctx: GameContext, dt: number) => g.update(ctx, dt),
+  };
+  const chip = { background: '#0f172acc', color: 'white', borderRadius: 8, padding: '4px 12px', fontSize: 16, fontWeight: 700 } as const;
+  return <>
+    <GameCanvas options={options} onReady={(shell) => {
+      // The kit's third-person camera rests on the +Z side of the player. The bowler is towards +Z, so turn the camera
+      // half a circle: it stands behind the batter and looks down the pitch at the bowler.
+      try {
+        if (!turned.current) {
+          turned.current = true;
+          shell.rig.look(Math.PI / 0.0025, 0);
+        }
+      } catch { /* an older rig: the player turns the view by hand */ }
+    }} />
+    <div style={{ position: 'fixed', top: 10, left: 0, right: 0, display: 'flex', justifyContent: 'center', gap: 8, pointerEvents: 'none', zIndex: 5 }}>
+      <span style={chip}>🏏 {hud.line}</span>
+    </div>
+    {hud.cue && !hud.banner && <div style={{ position: 'fixed', top: '62%', left: 0, right: 0, textAlign: 'center', color: '#fef08a', fontSize: 30, fontWeight: 800, pointerEvents: 'none', zIndex: 5, textShadow: '0 2px 6px #000' }}>
+      {hud.cue}
+    </div>}
+    {hud.banner && <div style={{ position: 'fixed', top: '24%', left: 0, right: 0, textAlign: 'center', color: '#fde68a', fontSize: 34, fontWeight: 800, pointerEvents: 'none', zIndex: 5, textShadow: '0 2px 6px #000' }}>
+      {hud.banner}
+    </div>}
+  </>;
+}
+`;
+
 export interface SportsStarterFiles {
   files: Record<string, string>;
   dependencies: Array<{ name: string; version: string }>;
@@ -877,7 +1214,7 @@ export interface SportsStarterFiles {
 /** The starters as recipe output, so the kit history (scripts/gameKitHistory.mjs) records every version it writes. */
 export function generateSportsStarters(): SportsStarterFiles {
   return {
-    files: { [FOOTBALL_STARTER_PATH]: FOOTBALL_STARTER, [BASKETBALL_STARTER_PATH]: BASKETBALL_STARTER },
+    files: { [FOOTBALL_STARTER_PATH]: FOOTBALL_STARTER, [BASKETBALL_STARTER_PATH]: BASKETBALL_STARTER, [CRICKET_STARTER_PATH]: CRICKET_STARTER },
     dependencies: [],
     instructions: '',
   };

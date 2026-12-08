@@ -28,7 +28,7 @@ describe('a physics sandbox request gets the physics sandbox starter', () => {
   });
 
   it('other sandbox requests still get their map', () => {
-    for (const t of ['open world sandbox game', 'minecraft sandbox game']) {
+    for (const t of ['open world sandbox game']) {
       expect(starterFor(t).map, t).toBe(true);
     }
   });

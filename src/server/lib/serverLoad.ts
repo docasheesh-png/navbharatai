@@ -29,7 +29,7 @@
  * request, and the UI must say so. Presenting it as "the server" would be the same mistake as
  * building a live-sandbox count from one process's memory.
  */
-import { effectiveMemoryLimitBytes } from './cgroupSelf';
+import { containerMemoryUsage, effectiveMemoryLimitBytes, memoryHeldBytes } from './cgroupSelf';
 import { monitorEventLoopDelay, type IntervalHistogram } from 'node:perf_hooks';
 import { readFileSync } from 'node:fs';
 import type { Request, Response, NextFunction } from 'express';
@@ -200,8 +200,12 @@ class ServerLoadSampler {
     if (this.memoryLimit === undefined) this.memoryLimit = readMemoryLimitBytes();
 
     const rss = process.memoryUsage().rss;
+    // The percentage is of what the CONTAINER holds, not this process alone (Q-3753): the label says "of the container
+    // limit", and the host kills the container on its whole charge — child processes and in-memory files included.
+    let held = rss;
+    try { held = memoryHeldBytes(rss, containerMemoryUsage((p) => readFileSync(p, 'utf8'))); } catch { /* the process alone */ }
     const memoryPercent = this.memoryLimit && this.memoryLimit > 0
-      ? Math.round((rss / this.memoryLimit) * 1000) / 10
+      ? Math.round((held / this.memoryLimit) * 1000) / 10
       : null;
 
     let p50: number | null = null;

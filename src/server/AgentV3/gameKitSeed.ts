@@ -1,4 +1,5 @@
 import { librarySubjectOf } from './characterSwap';
+import { requestOwnWords } from './gameIntentReader';
 // THE GAME KIT IS LAID DOWN BY THE PLATFORM, NOT LEFT TO THE MODEL'S CHOICE.
 //
 // 🔴 ADMIN REPORT 2026-10-11, build 46e2d74b ("Create an racing game for Nokia c 2-01", Weak tier). Admin,
@@ -76,6 +77,12 @@ import { analyzeRequirementGaps } from '../lib/RequirementGapAnalyzer';
 import { gameLanguageForRequest, gameLanguageHandoff } from './gameLanguage';
 import { wantsSceneObjects, heroObjectContract, namesFlatGame } from '../lib/heroObjectSpec';
 import { namesPhysicsSandbox } from './physicsSandboxWords';
+import { namesHorror } from './horrorWords';
+import { namesTrainSim } from './trainSimWords';
+import { namesBusDriving } from './drivingSimWords';
+import { namesFlightSim } from './flightSimWords';
+import { namesVoxel } from './voxelWords';
+import { namesRts } from './rtsWords';
 import { world2dIntent } from './world2dIntent';
 import { ACTION_VISIBLE_RULE } from './actionVisibility';
 import { PLACES_LINE_PREFIX, placesLine, worldRegionsFor, worldSettingFrom, worldSettingRule } from './worldSetting';
@@ -89,17 +96,18 @@ export type GameKitRecipe = 'generate_game_runtime' | 'generate_game_3d' | 'gene
 /** Cricket is in the India games pack's rules engines, in English or Hindi. */
 /** A match-3 request in its usual words (it reads as genre 'puzzle'). */
 const MATCH3 = /\bmatch[-\s]?(?:3|three)\b|\bcandy\s*crush\b|\bbejewell?ed\b|\b(?:gems?|jewels?|candies|candy|tiles?)\b[^.!?\n]{0,40}\bmatch(?:ing)?\b|\bmatch(?:ing)?\b[^.!?\n]{0,40}\b(?:gems?|jewels?|candies|candy|tiles?)\b/i;
-const CRICKET = /\bcricket\b|क्रिकेट/i;
+// Roman-Hindi spellings of क्रिकेट: kriket, kiriket, crickat, criccket.
+const CRICKET = /\bcricket\b|\b(?:k|c)ri+c*ket\b|\bkiriket\b|\bcric+kat\b|क्रिकेट/i;
 /** The puzzle-pack games, by the words people use for them (English and Hindi). */
 const PUZZLE_WORDS: ReadonlyArray<[PuzzleStarterId, RegExp]> = [
   ['sudoku', /\bsudoku\b|सुडोकू/i],
   ['2048', /\b2048\b/],
   ['tetris', /\btetris\b|टेट्रिस/i],
-  ['snake', /\bsnake\b|साँप|सांप/i],
+  ['snake', /\bsnake\b|\bsa+n+p\b|साँप|सांप/i],
   ['flappy', /\bflappy\b|फ्लैपी|फ़्लैपी/i],
   ['breakout', /\bbreakout\b|\bbrick[\s-]?breaker\b/i],
 ];
-const SNAKE_LADDER = /\bsnake\s*(?:and|&|n)?\s*ladders?\b|साँप\s*(?:और\s*)?सीढ़ी|सांप\s*सीढ़ी/i;
+const SNAKE_LADDER = /\bsnake\s*(?:and|&|n)?\s*ladders?\b|\bsa+n+p\s*(?:aur\s*|or\s*|and\s*|&\s*)?(?:seedhi|sidhi|seerhi|sirhi)\b|साँप\s*(?:और\s*)?सीढ़ी|सांप\s*सीढ़ी/i;
 // Puzzles the pack does not hold: a plain "puzzle game" for one of them must not be handed sudoku, 2048 and tetris.
 const OTHER_PUZZLE = /\b(?:word|jigsaw|crosswords?|sliding|memory|water[\s-]?sort|hidden[\s-]?object|escape[\s-]?room|maze|logic|nonogram|picross|trivia|quiz)\b[^.!?\n]{0,20}\bpuzzles?\b|\bpuzzles?\b[^.!?\n]{0,20}\b(?:words?|jigsaw|crossword)\b|\b(?:crosswords?|jigsaw|nonogram|picross|minesweeper)\b/i;
 const BOARD_OR_MATCH3 = /\b(?:ludo|chess|carrom|monopoly|board\s*game)\b/i;
@@ -121,7 +129,7 @@ export function puzzleStartersFor(request: string | null | undefined): PuzzleSta
   } catch { return []; }
 }
 
-const FOOTBALL = /\b(?:football|soccer)\b|फुटबॉल|फ़ुटबॉल/i;
+const FOOTBALL = /\b(?:football|soccer|f[ou]+tb[oa]l)\b|फुटबॉल|फ़ुटबॉल/i;
 const BASKETBALL = /\bbasketball\b|बास्केटबॉल/i;
 /**
  * Does the request want the India games pack's SPORTS rules? Cricket and football are the two sports the pack has rules for
@@ -194,7 +202,25 @@ export function gameKitPlan(prompt: string | null | undefined, framework?: strin
     // map reader, so "physics sandbox game" was handed a big map and the on-foot starter beside it. A physics sandbox is a
     // small walled yard of props; it gets no map and no on-foot starter.
     const physicsSandbox = physicsSandboxWanted(text);
-    const map: GameKitRecipe[] = !physicsSandbox && athreeMapEnabled() && athreeMapIntent({ prompt: text, seedKey: 'seed-plan' }).use ? ['generate_athree_map'] : [];
+    // 🧟 A ZOMBIE-WAVE ARENA IS NOT AN OPEN WORLD (CI of the keyword-gap PR #4689, coverage benchmark): once a zombie word made
+    // the game 3D, "zombie survival game" also got the big map and the on-foot open-world starter beside the walled zombie
+    // arena. The arena is a small walled space; it gets no map unless the user asked for a big / open world.
+    const zombieArena = zombieArenaFromZombieWord(text);
+    // 🕯️ A HORROR HOUSE IS NOT AN OPEN WORLD (game-maker plan P5, E5 #11): "horror survival game" read as a big map with the
+    // on-foot starter beside the house. A horror request that gets the horror starter gets no map and no on-foot starter.
+    // A horror request that asks for a big / open world in the user's own words keeps the big map, like the zombie arena.
+    const horrorHouse = horrorStarterWanted(text) && !largeWorldIntent(requestOwnWords(text)).wants;
+    // 🚆 A TRAIN SIMULATOR IS A LINE, NOT AN OPEN WORLD (game-maker plan P5, E5 #8): a train simulator request that gets the
+    // train starter gets no big map, unless the user asked for a big / open world in their own words.
+    const trainLine = trainSimWanted(text) && !largeWorldIntent(requestOwnWords(text)).wants;
+    // ✈️ A FLIGHT SIMULATOR HAS ITS OWN RUNWAY (game-maker plan P5, E5 #8): a flight simulator request that gets the flight
+    // starter gets no big map, unless the user asked for a big / open world in their own words.
+    const flightRunway = flightSimWanted(text) && !largeWorldIntent(requestOwnWords(text)).wants;
+    // 🧱 A VOXEL SANDBOX IS ITS OWN BLOCK WORLD (game-maker plan P5, E5 #9): no big map beside it unless the user asked for one.
+    const voxelWorld = voxelWanted(text) && !voxelBigWorldWish(text);
+    // ⚔️ AN RTS IS ITS OWN BATTLEFIELD (game-maker plan P5, E5 #10): no big map beside it unless the user asked for one.
+    const rtsField = rtsWanted(text) && !largeWorldIntent(requestOwnWords(text)).wants;
+    const map: GameKitRecipe[] = !horrorHouse && !trainLine && !flightRunway && !voxelWorld && !rtsField && !physicsSandbox && !zombieArena && athreeMapEnabled() && athreeMapIntent({ prompt: text, seedKey: 'seed-plan' }).use ? ['generate_athree_map'] : [];
     // 🧍 AND THE PLAYER IS PUT ON IT (failedbr #2485, 2026-11-21 — "map aya hi nahi, bas ek character … hawa me move kar raha
     // hai"). The map and the shell were laid side by side with nothing joining them, and the join was left to the builder.
     // A game played on foot on the big map gets the open-world starter after the shell: a player standing on the map,
@@ -221,6 +247,13 @@ export function gameKitPlan(prompt: string | null | undefined, framework?: strin
   let genre = 'unknown';
   try { genre = buildGameContract(text).genre; } catch { /* no genre: the shared kit only */ }
   if (MOVING_2D_GENRES.has(genre)) flat.push('generate_game_2d');
+  // 🚀 The space shooter starter stands on the 2D canvas stage, so a space shooter the genre reader did not read as a moving 2D
+  // genre ("galaga jaisa game banao") gets the 2D kit too.
+  if (spaceShooterStarterWanted(text) && !flat.includes('generate_game_2d')) flat.push('generate_game_2d');
+  // 🏹 The archery starter stands on the 2D canvas stage too.
+  if (archeryStarterWanted(text) && !flat.includes('generate_game_2d')) flat.push('generate_game_2d');
+  // 🙈 The hide-and-seek starter stands on the 2D canvas stage too.
+  if (hideSeekStarterWanted(text) && !flat.includes('generate_game_2d')) flat.push('generate_game_2d');
   // A match-3 is a 'puzzle' to the genre reader, and its rules engine lives in the same pack (2026-11-20).
   if (genre === 'board' || genre === 'card' || sportsRulesWanted(text) || (genre === 'puzzle' && MATCH3.test(text))) flat.push('generate_board_games');
   return flat;
@@ -368,6 +401,66 @@ function runnerDrawnIn3D(text: string): boolean {
   try { return buildGameContract(text).genre === 'runner'; } catch { return false; }
 }
 
+/** A football, basketball or zombie GAME (English or Hindi), read from the user's words. PURE. */
+// "Plants vs Zombies" is a tower-defense title, not a zombie shooter.
+const ZOMBIE_WORDS = /(?<!plants\s{0,3}(?:vs\.?|versus)\s{0,3})(?:\bzombies?\b|\bzombi\b)|ज़ॉम्बी|जोम्बी|जॉम्बी|जॉंबी/i;
+
+/**
+ * 🧟 A ZOMBIE WORD ONLY ADDS THE ZOMBIE ARENA TO A GAME OF NO OTHER NAMED KIND (independent review of the keyword-gap PR,
+ * 2026-12-05). "zombie tower defense game", "zombie runner game", "zombie racing game", "zombie platformer game" and
+ * "zombie idle game" name another kind of game (the contract's genre, or a family word) and keep that kind's own build,
+ * as on main. The intent reader's line under the user's words is not the user's words. PURE.
+ */
+const OTHER_GAME_KIND_WORDS = /\b(?:rts|real[\s-]?time\s+strategy|tower\s*defen[cs]e|horror|scary|haunted|voxel|archery|rhythm|idle|tycoon|clicker|hide\s*(?:and|&|n)\s*seek)\b|टॉवर\s*डिफेंस|हॉरर|डरावना|रिदम|आइडल|टाइकून/i;
+function zombieWordAddsArena(request: string): boolean {
+  if (!ZOMBIE_WORDS.test(request)) return false;
+  const own = requestOwnWords(request);
+  // Read from the user's own words: an appended intent line ("[intent: physics sandbox game 3d]") is not the user.
+  if (namesPhysicsSandbox(own)) return false;
+  if (OTHER_GAME_KIND_WORDS.test(own) || CRICKET.test(own) || FOOTBALL.test(own) || BASKETBALL.test(own)) return false;
+  try { const g = buildGameContract(own).genre; return g === 'unknown' || g === 'shooter'; } catch { return false; }
+}
+
+/**
+ * 🧟 The zombie word gives the walled zombie-wave arena, and the user did not ask for a big / open world. Such a game is
+ * no open world: no big map and no on-foot starter beside the arena. PURE.
+ */
+function zombieArenaFromZombieWord(text: string): boolean {
+  // The big-world wish is read from the user's own words: an appended intent line is not the user.
+  return zombieWordAddsArena(text) && !largeWorldIntent(requestOwnWords(text)).wants;
+}
+
+/**
+ * 🏏 Kill switch for the ready 3D cricket starter (game-maker plan P3, E5 #3). Default ON (owner rule t420u); only the exact
+ * word "off" switches it off, and a cricket request then gets the flat kit and the India games pack's cricket rules, as before.
+ */
+export function cricketStarterEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return String(env.AGENTV3_CRICKET_STARTER ?? '').trim().toLowerCase() !== 'off';
+}
+
+/** A cricket game (not a quiz about cricket) that gets the ready 3D cricket starter. PURE. */
+export function cricketStarterWanted(request: string | null | undefined, env: Record<string, string | undefined> = process.env): boolean {
+  const text = String(request ?? '');
+  // One starter per game: a request that also names football or basketball keeps that sport's starter.
+  if (!CRICKET.test(text) || FOOTBALL.test(text) || BASKETBALL.test(text) || !cricketStarterEnabled(env) || !turnIsGame(text)) return false;
+  try { return buildGameContract(text).genre !== 'quiz'; } catch { return true; }
+}
+
+export function starterSportOrZombieGame(text: string): boolean {
+  if (!turnIsGame(text)) return false;
+  try { if (buildGameContract(text).genre === 'quiz') return false; } catch { /* no contract */ }
+  return FOOTBALL.test(text) || BASKETBALL.test(text) || zombieWordAddsArena(text);
+}
+
+/**
+ * 🖼️ The user drew the football / basketball / zombie game flat: "2d", or a SIDE-SCROLLING game, or the flat dino runner
+ * (the same side-scrolling / dino words the runner rule reads). Independent review of the keyword-gap PR, 2026-12-05:
+ * "side scrolling zombie game" was made 3D with the zombie-wave arena. PURE.
+ */
+function sportOrZombieDrawnFlat(text: string): boolean {
+  return namesFlatGame(text) || FLAT_RUNNER.test(text);
+}
+
 export function gameKitWants3D(prompt: string | null | undefined): boolean {
   const text = String(prompt ?? '');
   // A keypad phone the user named (Q-846) has no WebGL: never three.js under its game, whatever else it says.
@@ -381,6 +474,29 @@ export function gameKitWants3D(prompt: string | null | undefined): boolean {
   // the 3D shell carries the LaneRunner starter. An unnamed runner ("an endless runner through a jungle temple") got the 2D
   // kit. It is 3D now, unless the request says 2D / side-scrolling, or names the flat dino runner.
   if (runnerDrawnIn3D(text)) return !namesFlatGame(text);
+  // ⚽🏀🧟 A FOOTBALL, BASKETBALL OR ZOMBIE GAME IS 3D UNLESS THE USER SAYS 2D (owner t420u follow-up b, 2026-12-05): the ready
+  // starters for these (the 3D football match, the 3D basketball shooting game, the zombie-wave arena) are 3D, so a plain
+  // "football game" / "basketball game" / "zombie game" — and Hindi "फुटबॉल गेम" — got the flat kit and no starter.
+  if (starterSportOrZombieGame(text)) return !sportOrZombieDrawnFlat(text);
+  // 🏏 A CRICKET GAME IS 3D UNLESS THE USER SAYS 2D (game-maker plan P3, E5 #3): the ready cricket batting starter is a 3D
+  // ground, so a plain "cricket game banao" — and Hindi "क्रिकेट गेम" — got the flat kit and the rules only.
+  if (cricketStarterWanted(text)) return !namesFlatGame(text);
+  // 🕯️ A HORROR GAME IS A DARK 3D HOUSE (game-maker plan P5, E5 #11): first-person corridors, fog and a flashlight
+  // need the 3D shell; a horror request got the flat kit and the builder wrote the house by hand. 3D unless it says 2D.
+  if (horrorWordAddsHouse(text)) return !namesFlatGame(text);
+  // 🚆 A TRAIN SIMULATOR IS 3D (game-maker plan P5, E5 #8): the ready train simulator starter is a 3D train on a railway
+  // line with stations and signals. 3D unless the user says 2D.
+  if (trainSimWanted(text)) return true;
+  // 🚌 A BUS DRIVING SIMULATOR IS 3D (game-maker plan P5, E5 #8): the ready bus driving starter is a 3D bus on a road with
+  // bus stops, so a bus driving request got the flat kit and no starter. 3D unless the user says 2D.
+  if (busDrivingWanted(text)) return true;
+  // ✈️ A FLIGHT SIMULATOR IS 3D (game-maker plan P5, E5 #8): the ready flight simulator starter is a 3D aircraft over a runway.
+  // 3D unless the user says 2D.
+  if (flightSimWanted(text)) return true;
+  // 🧱 A VOXEL SANDBOX IS 3D (game-maker plan P5, E5 #9): the ready voxel starter is a 3D block world. 3D unless the user says 2D.
+  if (voxelWanted(text)) return true;
+  // ⚔️ AN RTS IS 3D (game-maker plan P5, E5 #10): the ready RTS starter is a 3D top-down battlefield. 3D unless the user says 2D.
+  if (rtsWanted(text)) return true;
   if (!wantsSceneObjects(text)) return false;
   // A royale is drawn in 3D — the ONE royale reader (failedbr #2475: the private list here had no "bgmi").
   if (SAYS_3D.test(text) || DRAWN_IN_3D.test(text) || asksForBattleRoyale(text)) return true;
@@ -437,10 +553,257 @@ export function physicsSandboxWanted(request: string | null | undefined): boolea
   try { return turnIsGame(text) && !namesFlatGame(text); } catch { return false; }
 }
 
+/**
+ * 🕯️ A HORROR WORD ONLY ADDS THE HORROR HOUSE TO A GAME OF NO OTHER NAMED KIND (independent review of the horror PR,
+ * 2026-12-05). "horror tower defense game", "horror racing game", "horror platformer game", "scary runner game" and
+ * "horror idle game" name another kind of game and keep that kind's own build, as on main. Read from the user's own
+ * words: the intent reader's line under them is not the user's words. PURE.
+ */
+const HORROR_OTHER_KIND_WORDS = /\b(?:rts|real[\s-]?time\s+strategy|tower\s*defen[cs]e|voxel|archery|rhythm|idle|tycoon|clicker|hide\s*(?:and|&|n)\s*seek|racing|race|runner|running|platformer|platform|puzzles?|board\s*game|chess|ludo|carrom|quiz|trivia|match[\s-]?3)\b|टॉवर\s*डिफेंस|रेसिंग|दौड़|प्लेटफॉर्मर|पहेली/i;
+function horrorWordAddsHouse(request: string): boolean {
+  if (!namesHorror(request)) return false;
+  const own = requestOwnWords(request);
+  if (namesPhysicsSandbox(own)) return false;
+  if (HORROR_OTHER_KIND_WORDS.test(own) || CRICKET.test(own) || FOOTBALL.test(own) || BASKETBALL.test(own)) return false;
+  try { const g = buildGameContract(own).genre; return g === 'unknown' || g === 'shooter'; } catch { return false; }
+}
+
+/** Does the request get the ready horror starter? Only a game the words call horror / scary / haunted, never one it says is 2D. PURE. */
+export function horrorStarterWanted(request: string | null | undefined): boolean {
+  const text = String(request ?? '');
+  if (!horrorWordAddsHouse(text)) return false;
+  try { return turnIsGame(text) && !namesFlatGame(text); } catch { return false; }
+}
+
+/**
+ * 🚆 A TRAIN WORD ONLY ADDS THE TRAIN SIMULATOR TO A GAME OF NO OTHER NAMED KIND (game-maker plan P5, E5 #8). A train word
+ * beside another named kind ("train racing game", "horror train game") keeps that kind's own build. Read from the user's
+ * own words: the intent reader's line under them is not the user's words. PURE.
+ */
+const TRAIN_OTHER_KIND_WORDS = /\b(?:rts|real[\s-]?time\s+strategy|tower\s*defen[cs]e|voxel|archery|rhythm|idle|tycoon|clicker|hide\s*(?:and|&|n)\s*seek|racing|race|runner|running|platformer|platform|puzzles?|horror|scary|haunted|zombie|bus|flight|airplane|aeroplane|aircraft|helicopter|football|soccer|basketball|cricket)\b|टॉवर\s*डिफेंस|रेसिंग|दौड़|बस|उड़ान|फ्लाइट|फ़्लाइट/i;
+
+/** Does the request get the ready train simulator starter? Only a game the words call a train / railway simulator, never one it says is 2D. PURE. */
+export function trainSimWanted(request: string | null | undefined): boolean {
+  const text = String(request ?? '');
+  if (!namesTrainSim(text)) return false;
+  const own = requestOwnWords(text);
+  if (TRAIN_OTHER_KIND_WORDS.test(own) || namesPhysicsSandbox(own)) return false;
+  try {
+    const g = buildGameContract(own).genre;
+    if (!(g === 'unknown' || g === 'simulator')) return false;
+  } catch { return false; }
+  try { return turnIsGame(text) && !namesFlatGame(text); } catch { return false; }
+}
+
+/**
+ * ✈️ A FLIGHT WORD ONLY ADDS THE FLIGHT SIMULATOR TO A GAME OF NO OTHER NAMED KIND (game-maker plan P5, E5 #8). A flight word
+ * beside another named kind ("flight racing game", "horror flight game") keeps that kind's own build. Read from the user's
+ * own words: the intent reader's line under them is not the user's words. PURE.
+ */
+const FLIGHT_OTHER_KIND_WORDS = /\b(?:rts|real[\s-]?time\s+strategy|tower\s*defen[cs]e|voxel|archery|rhythm|idle|tycoon|clicker|hide\s*(?:and|&|n)\s*seek|racing|race|runner|running|platformer|platform|puzzles?|horror|scary|haunted|zombie|bus|trains?|railway|football|soccer|basketball|cricket|shooter|combat|battle|war)\b|टॉवर\s*डिफेंस|रेसिंग|दौड़|बस|ट्रेन/i;
+
+/** Does the request get the ready flight simulator starter? Only a game the words call a flight / plane simulator, never one it says is 2D. PURE. */
+export function flightSimWanted(request: string | null | undefined): boolean {
+  const text = String(request ?? '');
+  if (!namesFlightSim(text)) return false;
+  const own = requestOwnWords(text);
+  if (FLIGHT_OTHER_KIND_WORDS.test(own) || namesPhysicsSandbox(own)) return false;
+  try {
+    const g = buildGameContract(own).genre;
+    if (!(g === 'unknown' || g === 'simulator')) return false;
+  } catch { return false; }
+  try { return turnIsGame(text) && !namesFlatGame(text); } catch { return false; }
+}
+
+/** Does the request get the ready bus driving simulator starter? Only a game the words call a bus driving / bus simulator, never one it says is 2D. PURE. */
+export function busDrivingWanted(request: string | null | undefined): boolean {
+  const text = String(request ?? '');
+  if (!namesBusDriving(text)) return false;
+  // A bus word beside another named kind of game ("bus racing game", "bus runner game") keeps that kind's own build.
+  const own = requestOwnWords(text);
+  if (BUS_OTHER_KIND_WORDS.test(own) || namesPhysicsSandbox(own)) return false;
+  try {
+    const g = buildGameContract(own).genre;
+    if (!(g === 'unknown' || g === 'simulator')) return false;
+  } catch { return false; }
+  try { return turnIsGame(text) && !namesFlatGame(text); } catch { return false; }
+}
+
+// Another simulator the user's own words name (a train or a flight simulator) keeps its own build too (review of the bus PR, 2026-12-05).
+const BUS_OTHER_KIND_WORDS = /\b(?:rts|real[\s-]?time\s+strategy|tower\s*defen[cs]e|voxel|archery|rhythm|idle|tycoon|clicker|hide\s*(?:and|&|n)\s*seek|racing|race|runner|running|platformer|platform|puzzles?|horror|scary|haunted|zombie|trains?|railway|rail|flight|airplane|aeroplane|plane|aircraft|jets?|helicopter|football|soccer|basketball|cricket)\b|टॉवर\s*डिफेंस|रेसिंग|दौड़|ट्रेन|रेल|उड़ान|फ्लाइट|फ़्लाइट/i;
+/**
+ * 🧱 A VOXEL WORD ONLY ADDS THE VOXEL SANDBOX TO A GAME OF NO OTHER NAMED KIND (game-maker plan P5, E5 #9). A voxel word beside
+ * another named kind ("voxel racing game", "horror minecraft") keeps that kind's own build. Read from the user's own words.
+ * PURE.
+ */
+const VOXEL_OTHER_KIND_WORDS = /\b(?:rts|real[\s-]?time\s+strategy|tower\s*defen[cs]e|archery|rhythm|idle|tycoon|clicker|hide\s*(?:and|&|n)\s*seek|racing|race|runner|running|platformer|platform|puzzles?|horror|scary|haunted|zombie|bus|trains?|railway|flight|airplane|plane|football|soccer|basketball|cricket|shooter)\b|टॉवर\s*डिफेंस|रेसिंग|दौड़/i;
+
+/**
+ * 🧱 "SANDBOX" IN A VOXEL REQUEST IS THE GENRE'S NAME, NOT A BIG-WORLD WISH (game-maker plan P5, E5 #9): "voxel sandbox game"
+ * read as free-roam and lost the voxel starter to the big map. Only when the big-world evidence is the bare word sandbox and
+ * the user names voxel / minecraft / block building. PURE.
+ */
+function voxelBigWorldWish(request: string): boolean {
+  const lw = largeWorldIntent(requestOwnWords(request));
+  if (!lw.wants) return false;
+  return !(lw.evidence.trim().toLowerCase() === 'sandbox' && namesVoxel(request));
+}
+
+/** Does the request get the ready voxel sandbox starter? Only a game the words call voxel / minecraft / block building, never one it says is 2D. PURE. */
+export function voxelWanted(request: string | null | undefined): boolean {
+  const text = String(request ?? '');
+  if (!namesVoxel(text)) return false;
+  const own = requestOwnWords(text);
+  if (VOXEL_OTHER_KIND_WORDS.test(own) || namesPhysicsSandbox(own)) return false;
+  try {
+    const g = buildGameContract(own).genre;
+    if (!(g === 'unknown' || (g as string) === 'sandbox')) return false;
+  } catch { return false; }
+  try { return turnIsGame(text) && !namesFlatGame(text); } catch { return false; }
+}
+
+/**
+ * ⚔️ AN RTS WORD ONLY ADDS THE RTS TO A GAME OF NO OTHER NAMED KIND (game-maker plan P5, E5 #10). An RTS word beside
+ * another named kind ("rts racing game", "horror rts") keeps that kind's own build. Read from the user's own words.
+ * PURE.
+ */
+const RTS_OTHER_KIND_WORDS = /\b(?:tower\s*defen[cs]e|voxel|archery|rhythm|idle|tycoon|clicker|hide\s*(?:and|&|n)\s*seek|racing|race|runner|running|platformer|platform|puzzles?|horror|scary|haunted|zombie|bus|trains?|railway|flight|airplane|aircraft|football|soccer|basketball|cricket)\b|टॉवर\s*डिफेंस|रेसिंग|दौड़/i;
+
+/** Does the request get the ready RTS starter? Only a game the words call RTS / real-time strategy, never one it says is 2D. PURE. */
+export function rtsWanted(request: string | null | undefined): boolean {
+  const text = String(request ?? '');
+  if (!namesRts(text)) return false;
+  const own = requestOwnWords(text);
+  if (RTS_OTHER_KIND_WORDS.test(own) || namesPhysicsSandbox(own)) return false;
+  try {
+    const g = buildGameContract(own).genre;
+    if (!(g === 'unknown' || g === 'strategy')) return false;
+  } catch { return false; }
+  try { return turnIsGame(text) && !namesFlatGame(text); } catch { return false; }
+}
+
+// ❓ The quiz family's words: quiz, GK, trivia, question-answer, and Hindi क्विज़ / प्रश्नोत्तरी / सामान्य ज्ञान.
+const QUIZ_WORDS = /\bquiz\b|\bgk\b|\btrivia\b|\bquestion[\s-]?answer|क्विज़|क्विज|प्रश्नोत्तरी|सामान्य\s*ज्ञान|\bs[ae]?wa+l[\s-]*j[ae]?wa+b\b|सवाल[\s-]*जवाब/i;
+
+/**
+ * ❓ Kill switch for the ready quiz starter. Default ON (owner rule t420u); only the exact word "off" switches it off, and a
+ * quiz request then gets the shared kit only, as before.
+ */
+export function quizStarterEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return String(env.AGENTV3_QUIZ_STARTER ?? '').trim().toLowerCase() !== 'off';
+}
+
+/** Does the request get the ready quiz starter? A game the words call quiz / GK / trivia, never one it says is 3D. PURE. */
+export function quizStarterWanted(request: string | null | undefined, env: Record<string, string | undefined> = process.env): boolean {
+  const text = String(request ?? '');
+  if (!text.trim() || !QUIZ_WORDS.test(text) || !quizStarterEnabled(env)) return false;
+  // One starter per game: "quiz idle game" names idle as its main noun and keeps the idle starter.
+  if (idleQuizMainNoun(text) === 'idle') return false;
+  try { return turnIsGame(text) && !gameKitWants3D(text); } catch { return false; }
+}
+
+/**
+ * 🧭 ONE STARTER PER GAME BETWEEN IDLE AND QUIZ: the user's main noun wins. In "idle quiz game" the noun next to "game" is
+ * quiz, so the quiz starter; in "quiz idle game" it is idle, so the idle starter. The main noun is the last idle / quiz word
+ * before the word "game" (गेम / khel / खेल), or the last one when no game word follows. Read from the user's own words: an
+ * appended "[intent: …]" line is not the user (t421u). null = the words name only one of the two (or neither). PURE.
+ */
+function idleQuizMainNoun(request: string): 'idle' | 'quiz' | null {
+  const own = requestOwnWords(String(request ?? ''));
+  const hits: Array<{ at: number; noun: 'idle' | 'quiz' }> = [];
+  for (const m of own.matchAll(new RegExp(IDLE_WORDS.source, 'gi'))) hits.push({ at: m.index ?? 0, noun: 'idle' });
+  for (const m of own.matchAll(new RegExp(QUIZ_WORDS.source, 'gi'))) hits.push({ at: m.index ?? 0, noun: 'quiz' });
+  if (!hits.some((h) => h.noun === 'idle') || !hits.some((h) => h.noun === 'quiz')) return null;
+  hits.sort((a, b) => a.at - b.at);
+  const game = /\b(?:games?|khel)\b|गेम|खेल/i.exec(own);
+  const before = game ? hits.filter((h) => h.at < (game.index ?? 0)) : [];
+  const pick = before.length ? before : hits;
+  return pick[pick.length - 1].noun;
+}
+
+// 🌾 THE FARMING WORDS: farming, farm, kheti, kisan, Hindi खेती / किसान.
+const FARMING_WORDS = /\bfarming\b|\bfarm\s+(?:game|simulator|sim)\b|\bkheti\b|\bkis+a+n\b|खेती|किसान/i;
+
+/**
+ * 🌾 Kill switch for the ready farming starter. Default ON (owner rule t420u); only the exact word "off" switches it off, and a
+ * farming request then gets the shared kit only, as before.
+ */
+export function farmingStarterEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return String(env.AGENTV3_FARMING_STARTER ?? '').trim().toLowerCase() !== 'off';
+}
+
+/** Does the request get the ready farming starter? A game the words call farming / kheti, never one it says is 3D. PURE. */
+export function farmingStarterWanted(request: string | null | undefined, env: Record<string, string | undefined> = process.env): boolean {
+  const text = String(request ?? '');
+  if (!text.trim() || !FARMING_WORDS.test(text) || !farmingStarterEnabled(env)) return false;
+  // One starter per game: a quiz about it (e.g. "hide and seek quiz") keeps the quiz starter.
+  try { return turnIsGame(text) && !gameKitWants3D(text) && buildGameContract(text).genre !== 'quiz'; } catch { return false; }
+}
+
+// 🙈 THE HIDE AND SEEK WORDS: hide and seek, hide & seek, hide-and-seek, lukka chhipi, Hindi लुका-छिपी / छुपन-छुपाई.
+const HIDE_SEEK_WORDS = /\bhide[\s-]*(?:and|&|n|\u2019n')[\s-]*seek\b|\bl+[ou]+k+[ae]*[\s-]*ch+h?[ioua]+p+[iey]+\b|लुका[\s-]*छिपी|छुपन[\s-]*छुपाई/i;
+
+/**
+ * 🙈 Kill switch for the ready hide-and-seek starter. Default ON (owner rule t420u); only the exact word "off" switches it off, and
+ * a hide-and-seek request then gets the shared kit only, as before.
+ */
+export function hideSeekStarterEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return String(env.AGENTV3_HIDE_SEEK_STARTER ?? '').trim().toLowerCase() !== 'off';
+}
+
+/** Does the request get the ready hide-and-seek starter? A game the words call hide and seek, never one it says is 3D. PURE. */
+export function hideSeekStarterWanted(request: string | null | undefined, env: Record<string, string | undefined> = process.env): boolean {
+  const text = String(request ?? '');
+  if (!text.trim() || !HIDE_SEEK_WORDS.test(text) || !hideSeekStarterEnabled(env)) return false;
+  // One starter per game: a quiz about it (e.g. "hide and seek quiz") keeps the quiz starter.
+  try { return turnIsGame(text) && !gameKitWants3D(text) && buildGameContract(text).genre !== 'quiz'; } catch { return false; }
+}
+
 /** Does the request get the ready idle starter? Only a game the words call idle / tycoon / clicker, never one it says is 3D. PURE. */
+// 🚀 THE SPACE SHOOTER'S WORDS: space shooter, spaceship / rocket shooting, galaga / space invaders, and Hindi स्पेस शूटर.
+const SPACE_SHOOTER_WORDS = /\bspace[\s-]*shoot(?:er|ing)\b|\bspace[\s-]*invaders?\b|\bgalaga\b|\b(?:spaceship|space\s*ship|rocket)\s+(?:shoot(?:er|ing)|game)\b|स्पेस\s*शूटर/i;
+
+/**
+ * 🚀 Kill switch for the ready space shooter starter. Default ON (owner rule t420u); only the exact word "off" switches it off, and
+ * a space shooter request then gets the shared kit only, as before.
+ */
+export function spaceShooterStarterEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return String(env.AGENTV3_SPACE_SHOOTER_STARTER ?? '').trim().toLowerCase() !== 'off';
+}
+
+/** Does the request get the ready 2D space shooter starter? A game the words call a space shooter, never one it says is 3D. PURE. */
+export function spaceShooterStarterWanted(request: string | null | undefined, env: Record<string, string | undefined> = process.env): boolean {
+  const text = String(request ?? '');
+  if (!text.trim() || !SPACE_SHOOTER_WORDS.test(text) || !spaceShooterStarterEnabled(env)) return false;
+  // One starter per game: a quiz about it (e.g. "hide and seek quiz") keeps the quiz starter.
+  try { return turnIsGame(text) && !gameKitWants3D(text) && buildGameContract(text).genre !== 'quiz'; } catch { return false; }
+}
+
+// 🏹 THE ARCHERY WORDS: archery, bow and arrow, Hindi तीरंदाज़ी / तीर से निशाना.
+// Roman-Hindi spellings of तीरंदाज़ी (teerandazi, tirandazi, teer andaazi…) and "teer se nishana", plus dhanush-baan (bow and arrow).
+const ARCHERY_WORDS = /\barchery\b|\bbow[\s-]*(?:and|&)[\s-]*arrows?\b|तीरंदाज़ी|तीरंदाजी|तीर\s*से\s*निशान|\b(?:teer|tir|tiir)[\s-]*an*da+z+i?\b|\b(?:teer|tir)\s+(?:se\s+)?nishan\w*|\bdhanush[\s-]*(?:baan|ban|teer)\b|धनुष[\s-]*बाण/i;
+
+/**
+ * 🏹 Kill switch for the ready archery starter. Default ON (owner rule t420u); only the exact word "off" switches it off, and an
+ * archery request then gets the shared kit only, as before.
+ */
+export function archeryStarterEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return String(env.AGENTV3_ARCHERY_STARTER ?? '').trim().toLowerCase() !== 'off';
+}
+
+/** Does the request get the ready archery starter? A game the words call archery, never one it says is 3D. PURE. */
+export function archeryStarterWanted(request: string | null | undefined, env: Record<string, string | undefined> = process.env): boolean {
+  const text = String(request ?? '');
+  if (!text.trim() || !ARCHERY_WORDS.test(text) || !archeryStarterEnabled(env)) return false;
+  // One starter per game: a quiz about it (e.g. "hide and seek quiz") keeps the quiz starter.
+  try { return turnIsGame(text) && !gameKitWants3D(text) && buildGameContract(text).genre !== 'quiz'; } catch { return false; }
+}
+
 export function idleStarterWanted(request: string | null | undefined): boolean {
   const text = String(request ?? '');
   if (!text.trim() || !IDLE_WORDS.test(text)) return false;
+  // One starter per game: "idle quiz game" names quiz as its main noun and keeps the quiz starter.
+  if (idleQuizMainNoun(text) === 'quiz') return false;
   try { return turnIsGame(text) && !gameKitWants3D(text); } catch { return false; }
 }
 
@@ -454,6 +817,12 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
       if (turnIsGame(request) && buildGameContract(request).genre === 'platformer' && !gameKitWants3D(request)) return { platformerStarter: true };
       // 🏃 THE 2D RUNNER STARTER (game-maker plan P3, E5 #5): a runner request drawn flat gets the ready side-view runner with the 2D kit.
       if (turnIsGame(request) && buildGameContract(request).genre === 'runner' && !gameKitWants3D(request)) return { runner2DStarter: true };
+      // 🚀 THE SPACE SHOOTER STARTER: a flat space / spaceship shooter request gets the ready vertical space shooter with the 2D kit.
+      if (spaceShooterStarterWanted(request)) return { spaceShooterStarter: true };
+      // 🏹 THE ARCHERY STARTER: a flat archery request gets the ready archery game with the 2D kit.
+      if (archeryStarterWanted(request)) return { archeryStarter: true };
+      // 🙈 THE HIDE AND SEEK STARTER: a flat hide-and-seek request gets the ready hide-and-seek game with the 2D kit.
+      if (hideSeekStarterWanted(request)) return { hideSeekStarter: true };
     } catch { /* no reading: the 2D kit as before */ }
   }
   // 🎮 THE USER'S RULES, AS DATA (game factory, admin 2026-11-24): the runtime writes them to src/game/gameRules.ts and its
@@ -472,8 +841,12 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
     // 💰 THE IDLE TYCOON STARTER (game-maker plan P3, E5 #7): an idle / tycoon / clicker request gets the ready idle game
     // with the runtime (the runtime is the one layer every flat game gets, and it holds the economy).
     const idleStarter = idleStarterWanted(request);
-    return rules.length || hasCombat || puzzleStarters.length || rhythmStarter || idleStarter
-      ? { ...(rules.length ? { rules } : {}), ...(hasCombat ? { combat } : {}), ...(puzzleStarters.length ? { puzzleStarters } : {}), ...(rhythmStarter ? { rhythmStarter: true } : {}), ...(idleStarter ? { idleStarter: true } : {}) }
+    // ❓ THE QUIZ STARTER: a quiz / GK / trivia request gets the ready quiz game with the runtime.
+    const quizStarter = quizStarterWanted(request);
+    // 🌾 THE FARMING STARTER: a farming / kheti request gets the ready farming game with the runtime (it holds the economy).
+    const farmingStarter = farmingStarterWanted(request);
+    return rules.length || hasCombat || puzzleStarters.length || rhythmStarter || idleStarter || quizStarter || farmingStarter
+      ? { ...(rules.length ? { rules } : {}), ...(hasCombat ? { combat } : {}), ...(puzzleStarters.length ? { puzzleStarters } : {}), ...(rhythmStarter ? { rhythmStarter: true } : {}), ...(idleStarter ? { idleStarter: true } : {}), ...(quizStarter ? { quizStarter: true } : {}), ...(farmingStarter ? { farmingStarter: true } : {}) }
       : undefined;
   }
   // The spawner imports the 3D world (gameRecipeLayers.ts); a 2D game takes every other system.
@@ -518,21 +891,129 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
     // 🧟 THE ZOMBIE-WAVE ARENA STARTER (game-maker plan P3, E5 #2): a 3D shooter (first- / third-person, FPS / TPS) gets the
     // ready arena with the shell. Not a royale (its own open-world starter and loop), never a game the request says is 2D.
     let zombie = false;
-    try { zombie = genre === 'shooter' && gameKitWants3D(request) && !asksForBattleRoyale(request) && !namesFlatGame(request); } catch { zombie = false; }
+    // A plain "zombie game" (or Hindi "ज़ॉम्बी गेम") names no shooter word, so the contract genre is unknown: the zombie word itself
+    // gets the zombie-wave arena (owner t420u follow-up b).
+    try { zombie = (genre === 'shooter' || zombieArenaFromZombieWord(request)) && gameKitWants3D(request) && !asksForBattleRoyale(request) && !sportOrZombieDrawnFlat(request); } catch { zombie = false; }
     // ⚽🏀 THE 3D SPORTS STARTERS (game-maker plan P3, E5 #3): a football or basketball request drawn in 3D gets the ready
     // match / shooting game with the shell. Cricket has its own rules kit and no starter yet; a game the request says is 2D
     // gets neither.
-    const sports: { footballStarter?: boolean; basketballStarter?: boolean } = {};
+    const sports: { footballStarter?: boolean; basketballStarter?: boolean; cricketStarter?: boolean } = {};
     try {
       if (gameKitWants3D(request) && !namesFlatGame(request)) {
         if (FOOTBALL.test(request)) sports.footballStarter = true;
         if (BASKETBALL.test(request)) sports.basketballStarter = true;
+        // 🏏 THE 3D CRICKET STARTER (game-maker plan P3, E5 #3): a cricket request drawn in 3D gets the ready batting game.
+        if (cricketStarterWanted(request)) sports.cricketStarter = true;
       }
     } catch { /* no reading: the shell as before */ }
     // 🧱 THE PHYSICS SANDBOX STARTER (game-maker plan P5, E5 #12): a physics sandbox request gets the ready sandbox (crates,
     // balls, ragdolls, blasts on the kit's rigid-body physics) with the shell.
     const physicsSandbox = physicsSandboxWanted(request);
-    return { include, ...(zombie ? { zombieWavesStarter: true } : {}), ...sports, ...(physicsSandbox ? { physicsSandboxStarter: true } : {}) };
+    // 🕯️ THE HORROR STARTER (game-maker plan P5, E5 #11): a horror request gets the ready first-person dark house (flashlight,
+    // fuses, a stalker, an exit) with the shell.
+    // A horror request that asks for a big / open world keeps the open-world starter only (one starter per game).
+    const horror = horrorStarterWanted(request) && !largeWorldIntent(requestOwnWords(request)).wants;
+    // 🚆 THE TRAIN SIMULATOR STARTER (game-maker plan P5, E5 #8): a train simulator request gets the ready train on a railway
+    // line with stations and signals (stop at the platform, open the doors) with the shell.
+    // A train simulator request that asks for a big / open world drives on the big map instead (one world per game).
+    const trainSim = trainSimWanted(request) && !largeWorldIntent(requestOwnWords(request)).wants;
+    // 🚌 THE BUS DRIVING SIMULATOR STARTER (game-maker plan P5, E5 #8): a bus driving request gets the ready bus on a road
+    // with bus stops (stop in the bay, open the doors, passengers get on and off) with the shell.
+    // A bus driving request that asks for a big / open world drives on the big map instead (one world per game).
+    const busDriving = busDrivingWanted(request) && !largeWorldIntent(requestOwnWords(request)).wants;
+    // ✈️ THE FLIGHT SIMULATOR STARTER (game-maker plan P5, E5 #8): a flight simulator request gets the ready aircraft, runway and
+    // rings (take off, fly through the rings, land) with the shell.
+    // A flight simulator request that asks for a big / open world flies over the big map instead (one world per game).
+    const flightSim = flightSimWanted(request) && !largeWorldIntent(requestOwnWords(request)).wants;
+    // 🧱 THE VOXEL SANDBOX STARTER (game-maker plan P5, E5 #9): a voxel / block-building request gets the ready block world
+    // (break and place blocks) with the shell.
+    const voxel = voxelWanted(request) && !voxelBigWorldWish(request);
+    // ⚔️ THE RTS STARTER (game-maker plan P5, E5 #10): an RTS / real-time strategy request gets the ready top-down battlefield
+    // (select soldiers, move and attack, build a Barracks, enemy AI, fog of war) with the shell.
+    const rts = rtsWanted(request) && !largeWorldIntent(requestOwnWords(request)).wants;
+    // 🧭 ONE STARTER PER GAME (owner t421u): the intent reader may append a canonical genre phrase ("[intent: first person
+    // shooter game 3d]") under the user's own words ("फुटबॉल गेम"). When the two name different genres, the shell must not
+    // carry two starters: the user's own words win, and the intent line only fills a gap when those words chose no starter.
+    const own = requestOwnWords(request);
+    if (own !== request) {
+      const ownSports: { footballStarter?: boolean; basketballStarter?: boolean; cricketStarter?: boolean } = {};
+      // The sport is named in the user's own words; the 3D view may come from the intent line.
+      try {
+        if (gameKitWants3D(request) && !namesFlatGame(own)) {
+          if (FOOTBALL.test(own)) ownSports.footballStarter = true;
+          if (BASKETBALL.test(own)) ownSports.basketballStarter = true;
+          if (cricketStarterWanted(own)) ownSports.cricketStarter = true;
+        }
+      } catch { /* no reading */ }
+      if (Object.keys(ownSports).length > 0) return { include, ...ownSports };
+      // The user's own zombie word chose the zombie arena: the intent line does not bring in another starter (a sport, the
+      // physics sandbox, or the racing road module), so the shell carries one starter (independent review of the
+      // keyword-gap PR, 2026-12-05).
+      if (zombieArenaFromZombieWord(own)) {
+        const zombieOnly = zombie && !sportOrZombieDrawnFlat(own);
+        const ownInclude = include.filter((m) => { const st = GAME_STARTERS.find((x) => x.module === m); return !st || st.genre === 'unknown'; });
+        return { include: ownInclude, ...(zombieOnly ? { zombieWavesStarter: true } : {}) };
+      }
+      // The user's own horror word chose the horror house: the intent line does not bring in another starter, so the shell
+      // carries one starter (game-maker plan P5, E5 #11).
+      if (horror && horrorWordAddsHouse(own) && !namesFlatGame(own)) {
+        const ownInclude = include.filter((m) => { const st = GAME_STARTERS.find((x) => x.module === m); return !st || st.genre === 'unknown'; });
+        return { include: ownInclude, horrorStarter: true };
+      }
+      // The user's own train simulator words chose the train simulator: the intent line does not bring in another starter.
+      if (trainSim && trainSimWanted(own)) {
+        const ownInclude = include.filter((m) => { const st = GAME_STARTERS.find((x) => x.module === m); return !st || st.genre === 'unknown'; });
+        return { include: ownInclude, trainSimStarter: true };
+      }
+      // The user's own flight simulator words chose the flight simulator: the intent line does not bring in another starter.
+      if (flightSim && flightSimWanted(own)) {
+        const ownInclude = include.filter((m) => { const st = GAME_STARTERS.find((x) => x.module === m); return !st || st.genre === 'unknown'; });
+        return { include: ownInclude, flightSimStarter: true };
+      }
+      // The user's own RTS words chose the RTS: the intent line does not bring in another starter.
+      if (rts && rtsWanted(own)) {
+        const ownInclude = include.filter((m) => { const st = GAME_STARTERS.find((x) => x.module === m); return !st || st.genre === 'unknown'; });
+        return { include: ownInclude, rtsStarter: true };
+      }
+      // The user's own voxel words chose the voxel sandbox: the intent line does not bring in another starter.
+      if (voxel && voxelWanted(own)) {
+        const ownInclude = include.filter((m) => { const st = GAME_STARTERS.find((x) => x.module === m); return !st || st.genre === 'unknown'; });
+        return { include: ownInclude, voxelStarter: true };
+      }
+      // The user's own bus driving words chose the bus simulator: the intent line does not bring in another starter
+      // (game-maker plan P5, E5 #8).
+      if (busDriving && busDrivingWanted(own)) {
+        const ownInclude = include.filter((m) => { const st = GAME_STARTERS.find((x) => x.module === m); return !st || st.genre === 'unknown'; });
+        return { include: ownInclude, busDrivingStarter: true };
+      }
+      // The user's own words chose no starter: the intent line fills the gap with ONE starter: a sport,
+      // then the physics sandbox, then the zombie arena, then the horror house, then the bus driving simulator.
+      if (sports.footballStarter) return { include, footballStarter: true };
+      if (sports.basketballStarter) return { include, basketballStarter: true };
+      if (sports.cricketStarter) return { include, cricketStarter: true };
+      if (physicsSandbox) return { include, physicsSandboxStarter: true };
+      if (horror) return { include, horrorStarter: true };
+      // The user's own words named another kind that has a ready starter module in the shell (the racing road, the lane
+      // runner): the intent line's train, bus, flight or voxel starter does not ride beside it (one starter per game).
+      if (include.some((m) => { const st = GAME_STARTERS.find((x) => x.module === m); return !!st && st.genre !== 'unknown'; })) return { include };
+      if (trainSim) return { include, trainSimStarter: true };
+      if (busDriving) return { include, busDrivingStarter: true };
+      if (flightSim) return { include, flightSimStarter: true };
+      if (voxel) return { include, voxelStarter: true };
+      if (rts) return { include, rtsStarter: true };
+    }
+    // ⚽🧟 ONE STARTER PER GAME, also for the user's own mixed words ("zombie football game"): a sport starter wins over the
+    // zombie arena, so the shell never carries two starters.
+    // The physics sandbox starter wins over the zombie arena too, the same order the intent-line rule uses (sport, then the
+    // physics sandbox, then the zombie arena).
+    const zombieOnly = zombie && !sports.footballStarter && !sports.basketballStarter && !sports.cricketStarter && !physicsSandbox && !horror && !busDriving && !trainSim && !flightSim && !voxel && !rts;
+    const horrorOnly = horror && !sports.footballStarter && !sports.basketballStarter && !sports.cricketStarter && !physicsSandbox;
+    const busOnly = busDriving && !sports.footballStarter && !sports.basketballStarter && !sports.cricketStarter && !physicsSandbox && !horror;
+    const trainOnly = trainSim && !sports.footballStarter && !sports.basketballStarter && !sports.cricketStarter && !physicsSandbox && !horror && !busDriving;
+    const flightOnly = flightSim && !sports.footballStarter && !sports.basketballStarter && !sports.cricketStarter && !physicsSandbox && !horror && !busDriving && !trainSim;
+    const voxelOnly = voxel && !sports.footballStarter && !sports.basketballStarter && !sports.cricketStarter && !physicsSandbox && !horror && !busDriving && !trainSim && !flightSim;
+    const rtsOnly = rts && !sports.footballStarter && !sports.basketballStarter && !sports.cricketStarter && !physicsSandbox && !horror && !busDriving && !trainSim && !flightSim && !voxel;
+    return { include, ...(zombieOnly ? { zombieWavesStarter: true } : {}), ...sports, ...(physicsSandbox ? { physicsSandboxStarter: true } : {}), ...(horrorOnly ? { horrorStarter: true } : {}), ...(busOnly ? { busDrivingStarter: true } : {}), ...(trainOnly ? { trainSimStarter: true } : {}), ...(flightOnly ? { flightSimStarter: true } : {}), ...(voxelOnly ? { voxelStarter: true } : {}), ...(rtsOnly ? { rtsStarter: true } : {}) };
   }
   return undefined;
 }

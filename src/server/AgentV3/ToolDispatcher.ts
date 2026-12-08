@@ -105,6 +105,7 @@ import { lintGateVerdict, type LintGateVerdict } from './LintGate';
 import { analyzePackageHealth, packageHealthSummary } from './packageHealth';
 import { assessFullRewrite } from './rewriteRisk';
 import { isOurStarterFile, starterTemplates } from './starterFragment';
+import { STARTER_MOUNTS, appIsUntouchedStarter, gameStarterAutoMountEnabled, starterMountedAppSource, starterToMount, type StarterMountId } from './gameStarterMount';
 import { applyStrictTrial } from './strictTrial';
 import { analyzeToolchain } from './toolchainPins';
 import { planAppDefaults, defaultAssetPath, upgradeGeneratedServiceWorker, SERVICE_WORKER_FILE, viteAppOnDisk } from './appDefaults';
@@ -4204,6 +4205,34 @@ export class ToolDispatcher {
     this.state?.recordFileChange({ path: GAME_SEED_FILE_PATH, kind: written.kind }, agent);
     getWorkspaceMemory(this.workspaceId).indexFile(GAME_SEED_FILE_PATH, written.content);
     return true;
+  }
+
+  /**
+   * ▶️ THE READY STARTER PLAYS FROM THE FIRST PREVIEW (owner priority 3a, gameStarterMount.ts). After the kit seed has run its
+   * recipes, the ONE starter it laid down is mounted in src/App.tsx — only while src/App.tsx is still our untouched starter,
+   * only when every starter file is really on disk, and never over a game already mounted there. Returns the starter
+   * mounted, or null when nothing was changed. Never throws.
+   */
+  async mountSeededStarter(candidates: readonly StarterMountId[], shellInclude: readonly string[] | undefined, shellInPlan = true): Promise<StarterMountId | null> {
+    try {
+      if (!gameStarterAutoMountEnabled()) return null;
+      const id = starterToMount(candidates, shellInclude, shellInPlan);
+      if (!id) return null;
+      const entry = STARTER_MOUNTS[id];
+      let starter: string | null = null;
+      try { starter = await this.actuator.readFile(this.workspaceId, entry.path); }
+      catch (error) { if (!isNotFoundError(error)) return null; }
+      if (typeof starter !== 'string' || !starter.trim()) return null;
+      let app: string | null = null;
+      try { app = await this.actuator.readFile(this.workspaceId, 'src/App.tsx'); }
+      catch (error) { if (!isNotFoundError(error)) return null; }
+      if (!appIsUntouchedStarter(app)) return null;
+      const source = starterMountedAppSource(id);
+      const wrote = await this.guardedWrite('src/App.tsx', source, { agent: 'architect', source: 'game-starter-mount', allowOverwrite: true });
+      this.state?.recordFileChange({ path: 'src/App.tsx', kind: wrote.kind }, 'architect');
+      getWorkspaceMemory(this.workspaceId).indexFile('src/App.tsx', wrote.content);
+      return id;
+    } catch { return null; }
   }
 
   private async writeRecipeFiles(files: Record<string, string>, agent: AgentRole, additiveOnly = false, exclusiveCreate = false): Promise<string[]> {
@@ -10657,7 +10686,7 @@ export class ToolDispatcher {
         // a wall the player clips through at speed, a camera nailed to the player).
         const g2Rec = (input as Record<string, unknown>) || {};
         const g2Include = Array.isArray(g2Rec.include) ? g2Rec.include.filter((v): v is string => typeof v === 'string') : undefined;
-        const g2 = generateGame2D(g2Include, { platformerStarter: g2Rec.platformerStarter === true, runner2DStarter: g2Rec.runner2DStarter === true });
+        const g2 = generateGame2D(g2Include, { platformerStarter: g2Rec.platformerStarter === true, runner2DStarter: g2Rec.runner2DStarter === true, spaceShooterStarter: g2Rec.spaceShooterStarter === true, archeryStarter: g2Rec.archeryStarter === true, hideSeekStarter: g2Rec.hideSeekStarter === true });
         const g2Written = await this.writeRecipeFiles(g2.files, agent);
         const g2Layers = await this.addMissingRecipeLayers(g2.files, agent);
         this.scheduleCheckpoint('2d game kit');
@@ -10927,7 +10956,7 @@ export class ToolDispatcher {
         const gshInclude = Array.isArray(gshRec.include)
           ? gshRec.include.filter((v): v is string => typeof v === 'string')
           : undefined;
-        const gsh = generateGameShell(gshInclude, { zombieWavesStarter: gshRec.zombieWavesStarter === true, footballStarter: gshRec.footballStarter === true, basketballStarter: gshRec.basketballStarter === true, physicsSandboxStarter: gshRec.physicsSandboxStarter === true });
+        const gsh = generateGameShell(gshInclude, { zombieWavesStarter: gshRec.zombieWavesStarter === true, footballStarter: gshRec.footballStarter === true, basketballStarter: gshRec.basketballStarter === true, cricketStarter: gshRec.cricketStarter === true, physicsSandboxStarter: gshRec.physicsSandboxStarter === true, horrorStarter: gshRec.horrorStarter === true, busDrivingStarter: gshRec.busDrivingStarter === true, trainSimStarter: gshRec.trainSimStarter === true, flightSimStarter: gshRec.flightSimStarter === true, voxelStarter: gshRec.voxelStarter === true, rtsStarter: gshRec.rtsStarter === true });
         // 🎲 A race starter (or an action town) this call CREATES gets this project's own seed (src/game/gameSeed.ts); one that
         // already existed keeps the road and the town it had. "Created" is read from the writes themselves (recipeCreated).
         this.recipeCreated.delete(RACE_STARTER_PATH); this.recipeCreated.delete(ACTION_TOWN_PATH);
@@ -11073,7 +11102,7 @@ export class ToolDispatcher {
           ? grRec.include.filter((v): v is string => typeof v === 'string')
           : undefined;
         // The rules the user named (gameRules.ts → gameKitRecipeInput) arrive as data and become src/game/gameRules.ts.
-        const gr = generateGameRuntime(grInclude, { rules: grRec.rules, combat: grRec.combat, puzzleStarters: Array.isArray(grRec.puzzleStarters) ? grRec.puzzleStarters.filter((v): v is PuzzleStarterId => typeof v === 'string' && Object.prototype.hasOwnProperty.call(PUZZLE_STARTERS, v)) : undefined, rhythmStarter: grRec.rhythmStarter === true, idleStarter: grRec.idleStarter === true });
+        const gr = generateGameRuntime(grInclude, { rules: grRec.rules, combat: grRec.combat, puzzleStarters: Array.isArray(grRec.puzzleStarters) ? grRec.puzzleStarters.filter((v): v is PuzzleStarterId => typeof v === 'string' && Object.prototype.hasOwnProperty.call(PUZZLE_STARTERS, v)) : undefined, rhythmStarter: grRec.rhythmStarter === true, idleStarter: grRec.idleStarter === true, quizStarter: grRec.quizStarter === true, farmingStarter: grRec.farmingStarter === true });
         const grWritten = await this.writeRecipeFiles(gr.files, agent);
         const grLayers = await this.addMissingRecipeLayers(gr.files, agent);
         this.scheduleCheckpoint('game runtime');

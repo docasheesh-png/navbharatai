@@ -34,7 +34,7 @@
  * PURE: no I/O, no state.
  */
 
-import { looksLikeRefusal } from '../lib/promptSafety';
+import { looksLikeRefusal, typographicApostrophes } from '../lib/promptSafety';
 import { turnAskedTheUser, turnPointedToPlatformFeature } from './nudgeToBuild';
 import { adRemovalAnsweredNotBuilt, type OwnAdNetwork } from './thirdPartyLimits';
 
@@ -69,7 +69,9 @@ export interface TurnAnswerFacts {
 }
 
 /** Read the model's own answer. Call it on the MODEL's text, before any platform rewrite. */
-export function readTurnAnswer(answer: string | null | undefined, request?: string | null, facts?: TurnAnswerFacts): TurnAnswer {
+export function readTurnAnswer(rawAnswer: string | null | undefined, request?: string | null, facts?: TurnAnswerFacts): TurnAnswer {
+  // A model types "can’t" and "I’ll" (U+2019, failedbr #2616): every reader below sees an apostrophe inside a word as ASCII.
+  const answer = rawAnswer == null ? rawAnswer : typographicApostrophes(String(rawAnswer));
   return {
     declined: looksLikeRefusal(answer),
     asked: turnAskedTheUser(answer),

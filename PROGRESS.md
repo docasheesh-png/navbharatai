@@ -7322,6 +7322,21 @@ so the checker reported it on every build of the app.
   their size. One baseline file, no siblings (grep: no other lane ships its own field baseline).
 - Lock: `tests/aTextFieldIsBigEnoughToTap.test.ts` runs the real `mobileLayoutModule` in Chromium at 390×844 on the
   BR2611 form. Reversion: 3 of 4 tests fail with the rule removed.
+## 2026-12-08 — Q-3778: a follow-up edit keeps its preview's revival recipe
+
+failedbr #2620: an accessibility edit rendered in a real browser, but the build recorded "no revival recipe could be
+stored" (`gaps=no-command,no-port`) and warned the user that the start command could not be recorded.
+- Root cause: the post-render recipe step read only `lastDevServerLaunch`, an in-process log of launches seen in the
+  last hour. On a follow-up turn the dev server is usually still running from an earlier turn (it hot-reloads), or was
+  started on another instance, so the log was empty. The rendered port, and a recipe already proven on it, were ignored.
+- Class: one source of evidence for a fact that several sources know.
+- Fix: `src/server/AgentV3/buildPhases/revivalLaunch.ts` (`revivalLaunchFor`) decides in this order: the observed
+  launch, the Python front-end rule (Q-284), a stored recipe on the rendered port (kept, no write), then the platform
+  preview starter's own command on the rendered port. With no rendered port it derives nothing. The route now makes one
+  call; the old inline rule left the handler. Siblings: the `previewUrl` starter and the import boot already used the
+  stored or package.json command.
+- Lock: `tests/aFollowUpEditKeepsItsRevivalRecipe.test.ts` (4 of 7 fail with launch-log-only behaviour); the Q-284 guard
+  in `aPythonBackendComesBackWithItsApp.test.ts` now checks the Python rule by behaviour.
 ## 2026-12-08 — Q-3774: six racing builds scored "Controls 0" because the playtest pressed Pause first
 
 failedbr #2571–#2578: "Holding the accelerator moved nothing" on six builds, release gate blocked. The game was fine —

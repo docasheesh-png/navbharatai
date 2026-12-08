@@ -668,6 +668,7 @@ import { buildPortSweepCommand, portCandidates, parsePortSweep } from '../AgentV
 import { decideAppSignature, appSignatureNotice } from '../AgentV3/appSignatureEntitlement';
 import { probeHostingPlan } from '../lib/hostingPlan';
 import { lastDevServerLaunch } from '../AgentV3/devServerLaunchLog';
+import { revivalLaunchFor } from '../AgentV3/buildPhases/revivalLaunch';
 import { getDeployProvider, DEFAULT_DEPLOY_PROVIDER, deployProviderStatus } from '../AgentV3/DeployProviders';
 import { FirebaseHostingDeployer, makeChannelId } from '../AgentV3/Deployment';
 import { bucketOnlyPublishEnabled } from '../AgentV3/bucketOnlyPublish';
@@ -24380,15 +24381,18 @@ async function noteBuildOutcome(
             // read-back confirmed — is what turns every later revival from rediscovery into replay.
             // Best-effort and silent on failure: it can never affect a build that has already succeeded.
             try {
+              // Which command and port bring this preview back: one decision, in revivalLaunch.ts (a follow-up
+              // turn reuses a server launched earlier, so this process's launch log is often empty — #2620).
               const lastLaunch = lastDevServerLaunch(workspaceId);
-              // The LAST launch may be the app's Python backend (started after the front end). That is
-              // not how the preview comes back: the recipe is the front end, on the port that rendered,
-              // and the backend has its own boot (Q-284, pythonBackendBoot.ts).
-              const launch = lastLaunch && isPythonServerCommand(lastLaunch.command)
-                ? { command: resolveDevRunCommand(await actuator.readFile(workspaceId, 'package.json').catch(() => null)), port: previewUrlPort(lastPreviewUrl) ?? undefined }
-                : lastLaunch;
-              const check = buildRecipe({ devCommand: launch?.command, port: launch?.port, framework: null, now: Date.now() });
-              previewRecipeSaved = check.ok && check.recipe ? await sandboxStore.saveRecipe(workspaceId, check.recipe) : false;
+              const launch = revivalLaunchFor({
+                lastLaunch,
+                renderedPort: previewUrlPort(lastPreviewUrl),
+                stored: lastLaunch ? null : await raceTimeout(sandboxStore.getRecipe(workspaceId), 3_000, 'revivalStored').catch(() => null),
+                packageJson: await actuator.readFile(workspaceId, 'package.json').catch(() => null),
+              });
+              const check = buildRecipe({ devCommand: launch.command, port: launch.port, framework: null, now: Date.now() });
+              previewRecipeSaved = launch.alreadyStored ? true
+                : check.ok && check.recipe ? await sandboxStore.saveRecipe(workspaceId, check.recipe) : false;
               // Say it now, while the preview is up. A promise the user only discovers is broken days
               // later, when the preview will not come back, is worse than one they were never given.
               events.emit({
@@ -24407,7 +24411,7 @@ async function noteBuildOutcome(
                   ? 'The revival recipe was stored and read back — this preview can be woken without rediscovery.'
                   : 'The preview rendered, but no revival recipe could be stored — a later wake-up falls back to re-deriving the command and port.',
                 detail: previewRecipeSaved
-                  ? `command="${launch?.command}" port=${launch?.port}`
+                  ? `command="${launch.command}" port=${launch.port} source=${launch.source}`
                   : `gaps=${check.gaps.join(',') || 'storage-write-failed'}`,
                 autoResolved: previewRecipeSaved === true,
               });

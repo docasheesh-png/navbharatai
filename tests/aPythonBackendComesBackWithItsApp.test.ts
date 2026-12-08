@@ -11,6 +11,7 @@
  *
  * Every block was reverted and seen to fail.
  */
+import { revivalLaunchFor } from '../src/server/AgentV3/buildPhases/revivalLaunch';
 import { describe, it, expect } from 'vitest';
 import { readFileSync, mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'fs';
 import { join } from 'path';
@@ -179,7 +180,11 @@ describe('Q-284 · every platform start brings the backend up first', () => {
 
   it('a recipe recorded from the backend launch is never replayed as the preview', () => {
     expect(ROUTE).toContain('proven?.devCommand && !isPythonServerCommand(proven.devCommand) ? proven.devCommand');
-    expect(ROUTE).toContain('lastLaunch && isPythonServerCommand(lastLaunch.command)');
+    // The build-time recipe's Python rule moved into revivalLaunch.ts (failedbr #2620): the route calls it, and the
+    // rule is checked by behaviour there, not by a string in the route.
+    expect(ROUTE).toContain('revivalLaunchFor({');
+    const py = revivalLaunchFor({ lastLaunch: { command: 'cd backend && uvicorn main:app --port 8000', port: 8000 }, renderedPort: 5173, stored: null, packageJson: '{"scripts":{"dev":"vite"}}' });
+    expect(py).toMatchObject({ command: 'npm run dev', port: 5173, source: 'python-frontend' });
   });
 });
 

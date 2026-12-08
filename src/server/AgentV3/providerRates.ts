@@ -126,6 +126,16 @@ export function realRateCard(): Record<string, TokenRate> {
     // Nothing runs it (no ladder names it), and the ceiling is the safe direction for an unknown id;
     // give it its own row the day something real routes to it.
     'glm-5': { inputPerMTok: envRate('RATE_GLM5_IN', 1.4), outputPerMTok: envRate('RATE_GLM5_OUT', 4.4), cacheReadPerMTok: envRate('RATE_GLM5_CACHE', 0.26) },
+    // ── GLM VISION (Z.ai) — the paid vision rungs need their OWN rows (2026-12-05) ──────────────────
+    // `glm-4.6v` and `glm-4.5v` used to fall through to the generic `/glm-?4/` coder line below
+    // ($0.60 / $2.20): `glm-4.6v` was priced at 2× its input and 2.4× its output, `glm-4.5v` at 1.2× its
+    // output. A bill is the real cost × markup, so an over-stated vision cost OVER-BILLS the user — the
+    // photo judge (gamePhotoJudge.ts) puts exactly these calls on the build bill since #4621.
+    // Both figures are quoted from the Z.ai price page copied at the top of this card (2026-09-16):
+    //   GLM-4.6V 0.30 / 0.90, cached-in 0.05 · GLM-4.5V 0.60 / 1.80, cached-in 0.11.
+    // `glm-4.6v-flash` (the free leader) stays on the $0 'glm-flash' line — matched BEFORE these.
+    'glm-4.6v': { inputPerMTok: envRate('RATE_GLM46V_IN', 0.3), outputPerMTok: envRate('RATE_GLM46V_OUT', 0.9), cacheReadPerMTok: envRate('RATE_GLM46V_CACHE', 0.05) },
+    'glm-4.5v': { inputPerMTok: envRate('RATE_GLM45V_IN', 0.6), outputPerMTok: envRate('RATE_GLM45V_OUT', 1.8), cacheReadPerMTok: envRate('RATE_GLM45V_CACHE', 0.11) },
     'glm': { inputPerMTok: envRate('RATE_GLM_IN', 0.6), outputPerMTok: envRate('RATE_GLM_OUT', 2.2), cacheReadPerMTok: envRate('RATE_GLM_CACHE', 0.11) }, // glm-4.x coder
     // ── Kimi (Moonshot) ─────────────────────────────────────────────────────────────────────────
     //
@@ -297,6 +307,9 @@ export function realRateFor(provider: string, model?: string): TokenRate {
       // flash line at $0 (free), the 4.x coder line at $0.60/$2.20 (8.6× its real input price).
       if (/flash-?x/.test(m)) return card['glm-4.7-flashx'];
       if (m.includes('flash')) return card['glm-flash'];
+      // The paid VISION ids BEFORE the 4.x coder rule, which would price them at $0.60 / $2.20.
+      if (/glm-?4[.\-]?6v/.test(m)) return card['glm-4.6v'];
+      if (/glm-?4[.\-]?5v/.test(m)) return card['glm-4.5v'];
       if (/glm-?4/.test(m)) return card.glm;              // the known cheap 4.x coder
       return card['glm-5'];                                // 5.x and anything newer/unknown
     }

@@ -7440,3 +7440,5 @@ version; `publishResume.ts` remembers which Publish screen asked, so the web rou
 and `tests/selfHostSetup.test.ts` — both reverted-and-failed (6 failures on the old files).
 **Watch on the next real use:** on the phone app, Connect GitHub opens GitHub inside the app, and on return the screen
 shows Step 2 without a reload.
+
+**2026-12-08: #4682 merged** — Q-3768 closed (row removed, ID added to the closed list). Q-3773 stays IN PROGRESS.

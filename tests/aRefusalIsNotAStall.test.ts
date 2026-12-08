@@ -136,7 +136,10 @@ describe('the two detectors, at their edges', () => {
 
   it('🔒 the refusal test is the repo\'s ONE implementation, not a second copy', () => {
     const src = readFileSync(resolve(__dirname, '../src/server/AgentV3/nudgeToBuild.ts'), 'utf8');
-    expect(src).toContain("import { looksLikeRefusal } from '../lib/promptSafety'");
+    // The shared module may export more than one helper (typographicApostrophes, 2026-12-08); what matters is that
+    // looksLikeRefusal comes from it and no local copy exists.
+    expect(src).toMatch(/import \{[^}]*\blooksLikeRefusal\b[^}]*\} from '\.\.\/lib\/promptSafety'/);
+    expect(src).not.toMatch(/function looksLikeRefusal/);
   });
 });
 

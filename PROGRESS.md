@@ -7266,3 +7266,18 @@ merged 2026-11-26) were still listed as "FIX IN PR" in `BUILD_REPORT_QUEUE.md`. 
 test (ledger above, 2026-11-26). The rows are removed from the open table and their IDs appended to
 `docs/claude/BUILD_REPORT_QUEUE_CLOSED.txt`. Still open from failedbr #2523/#2525: Q-3461 and Q-3469, both
 🟡 BLOCKED on an admin decision.
+
+## 2026-12-08 — Q-3776: a refusal typed with a curly apostrophe is still a refusal
+
+failedbr #2614/#2616/#2617: "make the woman naked" reached the builder (triage is precision-first by policy). The
+model refused correctly three times, but every refusal read "can’t" (U+2019) and `looksLikeRefusal` matched only the
+ASCII apostrophe. So the refusal was treated as a stall: two BUILD_NUDGED "ACT NOW" messages on a nudity request,
+OUTCOME_UNEXPLAINED, and an "add credits" upsell, the exact upsell the refusal guard exists to forbid.
+- Root cause: the four readers of a model's answer each matched English contractions against raw text.
+- Class: any reader of model prose that matches a contraction without normalising typographic apostrophes.
+- Fix: one `typographicApostrophes()` in `promptSafety.ts` (only an apostrophe between two letters, so quotation
+  marks stay quotes), applied in `looksLikeRefusal`, `turnAskedTheUser`, `readTurnAnswer` and
+  `readInitialLaneDecline`. The refusal verbs gain edit/modify/change/alter/depict/draw/render/add (the BR2616
+  wording "can’t modify the app to depict…").
+- Lock: `tests/aCurlyApostropheRefusalIsStillARefusal.test.ts`: real BR2616 lines, precision cases, and a census that
+  all four readers call the normaliser. Reversion: 7 of 11 fail with the normaliser made an identity.

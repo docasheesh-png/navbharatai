@@ -4,7 +4,7 @@
  * the existing final-answer heuristic: uncertain prose and attempted artifacts retain recovery.
  * Only initial planning/one-shot responses use it, never concurrent per-file or repair work.
  */
-import { looksLikeRefusal, looksLikeHindiRefusal } from '../lib/promptSafety';
+import { looksLikeRefusal, looksLikeHindiRefusal, typographicApostrophes } from '../lib/promptSafety';
 
 export interface InitialLaneDecline {
   readonly kind: 'initial-lane-decline';
@@ -18,7 +18,8 @@ export function readInitialLaneDecline(text: string, acceptedArtifacts: number):
   if (acceptedArtifacts > 0 || /```|~~~|<+\s*(?:FILE|ENDFILE)\b/i.test(body)) return;
   // Structured/partially formatted output is an attempt the existing fallback can recover.
   if (/[{}\[\]]/.test(body) || /(?:^|\n)[^\n]*\.[a-z0-9]{1,8}\s*(?:::?|->|=>)/i.test(body)) return;
-  const initial = body.split(/[.!?।;\n]/u, 1)[0].trim().toLowerCase();
+  // "I can’t build…" is typed with U+2019 (failedbr #2616): read an apostrophe inside a word as ASCII before the quote test.
+  const initial = typographicApostrophes(body.split(/[.!?।;\n]/u, 1)[0]).trim().toLowerCase();
   if (!initial) return;
   if (/["`“”‘’]/u.test(initial) || /(?:^|[^a-z])'|'(?:$|[^a-z])/i.test(initial)) return;
   if (/\b(?:if|unless|until|without|when|whenever|provided|assuming|suppose|could|might|agar|yadi|jab)\b|(?:अगर|यदि|जब|बिना)/u.test(initial)) return;

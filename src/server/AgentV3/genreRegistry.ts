@@ -15,6 +15,7 @@
  * READ-ONLY BY DESIGN: nothing in the build path calls this yet, and it changes no reader's answer. It is the foundation
  * the genre starters (P3) and the genre playtest (P2) plug into. PURE — no I/O, no model call.
  */
+import { HORROR_WORDS } from './horrorWords';
 import { PHYSICS_SANDBOX_WORDS } from './physicsSandboxWords';
 import {
   asksForBattleRoyale,
@@ -38,7 +39,7 @@ export type GenreFamily =
   | 'physics-sandbox'
   | 'archery' | 'hide-seek';
 
-export type StarterId = 'racing-road' | 'lane-runner' | 'open-world' | 'platformer-2d' | 'zombie-waves' | 'football-3d' | 'basketball-3d' | 'puzzle-pack' | 'rhythm' | 'idle' | 'physics-sandbox';
+export type StarterId = 'racing-road' | 'lane-runner' | 'open-world' | 'platformer-2d' | 'zombie-waves' | 'football-3d' | 'basketball-3d' | 'puzzle-pack' | 'rhythm' | 'idle' | 'physics-sandbox' | 'horror' | 'cricket-3d' | 'quiz';
 export type RulesKitId = 'india-games-pack' | 'fighting' | 'tower-defense';
 /** The same names as gameDesignDocument's PlaytestAdapter (kept here so the registry imports no design-doc code). */
 export type RegistryPlaytestAdapter = 'canvas-2d' | 'three-3d' | 'dom' | 'board' | 'puzzle' | 'racing' | 'shooter' | 'fighting';
@@ -74,18 +75,18 @@ export const GENRE_REGISTRY: readonly GenreRegistryRow[] = [
   row({ family: 'board', starter: null, rulesKit: 'india-games-pack', playtestAdapter: 'board', defaultControls: ['tap'], assetSubjects: ['board'], missing: '' }),
   row({ family: 'card', starter: null, rulesKit: 'india-games-pack', playtestAdapter: 'board', defaultControls: ['tap'], assetSubjects: ['cards'], missing: '' }),
   row({ family: 'sports', starter: null, rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['direction', 'action'], assetSubjects: ['ball'], missing: 'a sports starter' }),
-  row({ family: 'sports-cricket', starter: null, rulesKit: 'india-games-pack', playtestAdapter: 'canvas-2d', defaultControls: ['direction', 'shot-timing'], assetSubjects: ['bat', 'ball', 'stumps'], missing: 'a drawn cricket starter' }),
+  row({ family: 'sports-cricket', starter: 'cricket-3d', rulesKit: 'india-games-pack', playtestAdapter: 'canvas-2d', defaultControls: ['direction', 'shot-timing'], assetSubjects: ['bat', 'ball', 'stumps'], missing: '' }),
   row({ family: 'sports-football', starter: 'football-3d', rulesKit: 'india-games-pack', playtestAdapter: 'canvas-2d', defaultControls: ['joystick', 'pass', 'shoot'], assetSubjects: ['football', 'goal', 'player'], missing: '' }),
   row({ family: 'sports-basketball', starter: 'basketball-3d', rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['direction', 'shoot'], assetSubjects: ['basketball', 'hoop'], missing: '' }),
   row({ family: 'puzzle', starter: 'puzzle-pack', rulesKit: null, playtestAdapter: 'puzzle', defaultControls: ['tap', 'swipe'], assetSubjects: [], missing: 'other puzzles (word, jigsaw, crossword) have no starter; match-3 already gets the India games pack' }),
-  row({ family: 'quiz', starter: null, rulesKit: null, playtestAdapter: 'dom', defaultControls: ['tap'], assetSubjects: [], missing: '' }),
+  row({ family: 'quiz', starter: 'quiz', rulesKit: null, playtestAdapter: 'dom', defaultControls: ['tap'], assetSubjects: [], missing: '' }),
   row({ family: 'snake', starter: 'puzzle-pack', rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['direction'], assetSubjects: ['snake'], missing: '' }),
   row({ family: 'arcade', starter: 'puzzle-pack', rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['action'], assetSubjects: [], missing: 'other arcade games (not flappy / breakout) have no starter' }),
   row({ family: 'platformer', starter: 'platformer-2d', rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['direction', 'jump'], assetSubjects: ['hero', 'platform'], missing: '' }),
   row({ family: 'simulator', starter: null, rulesKit: null, playtestAdapter: 'three-3d', defaultControls: ['accelerator', 'brake'], assetSubjects: ['bus', 'train', 'plane'], missing: 'driving / train / flight simulators; models (Q-3488)' }),
   row({ family: 'rhythm', starter: 'rhythm', rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['lanes'], assetSubjects: ['note'], missing: '' }),
   row({ family: 'idle', starter: 'idle', rulesKit: null, playtestAdapter: 'dom', defaultControls: ['tap', 'upgrade'], assetSubjects: ['shop'], missing: '' }),
-  row({ family: 'horror', starter: null, rulesKit: null, playtestAdapter: 'three-3d', defaultControls: ['joystick', 'look', 'interact'], assetSubjects: ['dark-house', 'ghost'], missing: 'lighting / fog, stealth detection, scripted scares' }),
+  row({ family: 'horror', starter: 'horror', rulesKit: null, playtestAdapter: 'three-3d', defaultControls: ['joystick', 'look', 'interact'], assetSubjects: ['dark-house', 'ghost'], missing: 'lighting / fog, stealth detection, scripted scares' }),
   row({ family: 'voxel', starter: null, rulesKit: null, playtestAdapter: 'three-3d', defaultControls: ['joystick', 'look', 'place', 'break'], assetSubjects: ['block'], missing: 'a chunked block world with place / break (Q-3485)' }),
   row({ family: 'archery', starter: null, rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['aim', 'draw', 'release'], assetSubjects: ['bow', 'arrow', 'target'], missing: 'aim, draw and arrow flight' }),
   row({ family: 'hide-seek', starter: null, rulesKit: null, playtestAdapter: 'three-3d', defaultControls: ['joystick', 'action'], assetSubjects: ['child', 'hiding-spot'], missing: 'seeker AI and hiding spots' }),
@@ -105,7 +106,7 @@ export function genreRegistryRow(family: GenreFamily): GenreRegistryRow {
 const UNKNOWN_FAMILIES: ReadonlyArray<[GenreFamily, RegExp]> = [
   ['rhythm', /\brhythm\b|\bmusic\s+game\b|\btap\s+to\s+the\s+beat\b|\bpiano\s+tiles\b|रिदम|संगीत\s*(?:वाला\s*)?(?:गेम|खेल)/i],
   ['idle', /\bidle\b|\btycoon\b|\bclicker\b|\bincremental\s+game\b|आइडल|टाइकून/i],
-  ['horror', /\bhorror\b|\bscary\b|\bhaunted\b|हॉरर|डरावना|भूतिया|भूत\s*(?:वाला\s*)?(?:गेम|खेल)/i],
+  ['horror', HORROR_WORDS],
   // A Minecraft-style request is read by the ONE title catalogue (namesGameTitleOfKind 'sandbox'), never a private spelling.
   ['voxel', /\bvoxel\b|\bblock\s*(?:building|placing|world)\b/i],
   ['archery', /\barchery\b|\bbow\s*(?:and|&)\s*arrow\b|तीरंदाजी|तीरंदाज़ी/i],
@@ -149,6 +150,12 @@ export function genreFamilyFor(prompt: string, contract: Pick<GameScopeContract,
   }
   // Only a GAME gets a new family from these words: "scary movie streaming website" or "idle animation for my website" is not
   // a horror or idle GAME (review finding, P1b).
+  // Hindi / Devanagari sport names the contract's English sports list does not know ("फुटबॉल गेम") — owner t420u follow-up b.
+  if (g === 'unknown' && turnIsGame(text)) {
+    if (CRICKET.test(text)) return 'sports-cricket';
+    if (FOOTBALL.test(text)) return 'sports-football';
+    if (BASKETBALL.test(text)) return 'sports-basketball';
+  }
   if (g === 'unknown' && turnIsGame(text)) {
     for (const [family, re] of UNKNOWN_FAMILIES) if (re.test(text)) return family;
     if (namesGameTitleOfKind(text, 'sandbox')) return 'voxel';

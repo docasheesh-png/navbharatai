@@ -14,8 +14,9 @@ export function seedPreviewEnabled(env: NodeJS.ProcessEnv = process.env): boolea
 }
 
 /** The recipes whose mount makes the app playable as it stands. */
-export function seedMountedAPlayableApp(seeded: readonly string[]): boolean {
-  return seeded.includes('generate_open_world');
+export function seedMountedAPlayableApp(seeded: readonly string[], starterMounted = false): boolean {
+  // starterMounted: the platform mounted a ready wave-1 starter in src/App.tsx (gameStarterMount.ts, owner priority 3a).
+  return starterMounted || seeded.includes('generate_open_world');
 }
 
 export const SEED_PREVIEW_HANDOFF = '🖥️ THE PREVIEW IS ALREADY RUNNING: NavBharatAI started the dev server and the user is looking at the game right now. '
@@ -26,6 +27,8 @@ type Issue = { phase: 'preview'; severity: 'info' | 'warning'; code: string; aut
 /** Start the app, earn its address, and say what happened. Never throws; a preview that does not come up changes nothing. */
 export async function startPreviewAfterSeed(io: {
   seeded: readonly string[];
+  /** The platform mounted a ready starter in src/App.tsx (the game plays as it stands). */
+  starterMounted?: boolean;
   alreadyUp: boolean;
   port: number;
   command?: string;
@@ -35,7 +38,7 @@ export async function startPreviewAfterSeed(io: {
   env?: NodeJS.ProcessEnv;
 }): Promise<{ url: string; port: number } | null> {
   try {
-    if (!seedPreviewEnabled(io.env) || io.alreadyUp || !seedMountedAPlayableApp(io.seeded)) return null;
+    if (!seedPreviewEnabled(io.env) || io.alreadyUp || !seedMountedAPlayableApp(io.seeded, io.starterMounted === true)) return null;
     const startedAt = Date.now();
     const started = await io.run(io.command ?? 'npm run dev');
     const health = parseDevServerHealthLine(`${started.stdout ?? ''}\n${started.stderr ?? ''}`);

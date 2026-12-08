@@ -38,11 +38,19 @@ describe('a 3D sports request gets the football / basketball starter', () => {
   });
 
   it('flat sports, cricket and other games do not', () => {
-    for (const t of ['football game', 'basketball game', '2d football game', '3d cricket game', 'fps zombie game', 'football quiz game']) {
+    // Owner t420u follow-up b (2026-12-05): a plain "football game" / "basketball game" is now drawn in 3D and gets its starter.
+    for (const t of ['2d football game', '2d basketball game', '3d cricket game', 'fps zombie game', 'football quiz game']) {
       const r = flagsFor(t);
       expect(r.football, t).toBe(false);
       expect(r.basketball, t).toBe(false);
     }
+  });
+
+  it('a plain football / basketball game (English or Hindi) gets its 3D starter', () => {
+    expect(flagsFor('football game').football).toBe(true);
+    expect(flagsFor('basketball game').basketball).toBe(true);
+    expect(flagsFor('फुटबॉल गेम').football).toBe(true);
+    expect(flagsFor('बास्केटबॉल गेम').basketball).toBe(true);
   });
 
   it('the shell writes each starter only when asked', () => {

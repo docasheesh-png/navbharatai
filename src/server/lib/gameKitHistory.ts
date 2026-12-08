@@ -49,6 +49,15 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "e78eb990f37d3e98e29ca9b934d6aea3471065a249bce7ac61d657aff22d2806",
     "dca4a1ae060f3abe399ca5885d566a0dc4ebf602983d55a5056945372f33906d"
   ],
+  "src/game/BusDrivingGame.tsx": [
+    "7d538dee826d5b6015cf258e9e729c0edf0ec5e870f8c32f12e6895728ee2930"
+  ],
+  "src/game/CricketGame.tsx": [
+    "a1b79123eca3200c359a1013fa62421a4dd9c24d5a61945b101e76e3cbcad51e"
+  ],
+  "src/game/FlightSimGame.tsx": [
+    "4cbd9c96a19d93e8bcddd1d2212a2220ad7ad37638278ca86ef3e66feb5d8be6"
+  ],
   "src/game/FootballGame.tsx": [
     "8910452eba1ed2afdcdde800cd08df4a5ff16a7ef02fe360696df3e924a147e6"
   ],
@@ -134,7 +143,9 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "b575abc79e8f335152bdc1b09fff7b57973459167af8359a3c60ca7f732b1f17",
     "0102908e137165347df3361874a262b5a7b421a7e464c9b1b1617cb0e3596586",
     "69e2bd667a0dd1aed0a70915b66874f04517e909ba1755dc5f1ce3e5a8f1f969",
-    "8485f051de13c743d9914d6c6ecd6ef46808f2fe99df1ba36d6333f893f4f7fe"
+    "8485f051de13c743d9914d6c6ecd6ef46808f2fe99df1ba36d6333f893f4f7fe",
+    "e5fcde822ce5dc4ac06956eb6b2427b98155f1ed3a78a6d14127d172a4ccde4f",
+    "75f42443ebdbeb625989fe9bd948ca300176d095a885be8cfcc325133e9a505f"
   ],
   "src/game/GameCanvas.tsx": [
     "d707c9c039ba390af4e059e718d92d331a91b63b77ac6c05b051184892c9c0bb",
@@ -142,6 +153,9 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "72e40384b67210f72d5b35c5c8234fcf3bc993bf7b85d05d5163345ec2f43a14",
     "8e8f1449321102000889e051d97fb4acb1a2d1ee993ce63e24b788773f2c608c",
     "3c18a7c3d0d16e60fea19ce885c6d34dc5c013e12e6b2ca6cbfcfd76fe480111"
+  ],
+  "src/game/HorrorGame.tsx": [
+    "3d6bf4c3168fa59041a78533ea430bc709abdd845f1c3b981584acbf1427ed41"
   ],
   "src/game/LaneRunnerGame.tsx": [
     "cf39902ee649a85b2ef44fee1b2f6d23402aab7170a8890eaf72d0abfe19ff40",
@@ -191,9 +205,26 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "f997b0e9ce8519c7e70278a84002bbb31c335ccb0527e02fc0f179645d6134ce",
     "6634b3bc02186a9166ec5047b2e96676ec2919ff1616243c0d47fe7efa083332"
   ],
+  "src/game/RtsGame.tsx": [
+    "8c33bc3c900416127e391a73d0888e32c3438c8c9005381aee08ddb546fac6cf",
+    "6c36ce5a19f09a1fcf118784b0e7a1194895297863337906346c423b647b94d3",
+    "a6cd6a1d8c20c6fc2d2baaa27804495faac43b5e81577a81ca352428039c1a0d",
+    "cf99f90cc09c5418116cdc42a57f8b9c1d99e4f2e5b2964dba698e2beba67dae",
+    "703f57bc3547f73a6837e2aead0ec250fb5801f051a2c0cf865618d1bc5eae76"
+  ],
+  "src/game/TrainSimGame.tsx": [
+    "6209269afb687b474c99a119e756fb0c220192ebbe98bed00f03be24b743dbdd",
+    "eef2903c7eb3d686f15e58a0c363ec1138b2fd83a8280e56b9416448938571c1"
+  ],
+  "src/game/VoxelGame.tsx": [
+    "cced389ecd6eea600fac9a6f17a9a85696b9232b7b6f698dffc38330a193ac2e"
+  ],
   "src/game/ZombieWavesGame.tsx": [
     "253c3d5c6e8344eed5313c9537730601aae8193145952a0cf00946ddcffe9dbe",
     "af665cc6403d24dbdb460cde58f305fb75621b09dcb49fa5e14ae97ac3660e9b"
+  ],
+  "src/game/archery/ArcheryGame.ts": [
+    "0565550f5d21368c29c4a698d23ed88722de49e438ecef617c72805d0d45aa09"
   ],
   "src/game/athree/boundary.ts": [
     "44aceb3f275111b245752b0c8f3f2411cf32f575d7a327d7a374dd42895735a3",
@@ -552,6 +583,9 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "2708481f622e997e5e747fea0298b28a431d9f82d22001fe386c521b30f224cf",
     "1dfcf0013380119f767d8de6f0d6ebace39bf1c817a8fd2356439746d9ba0d99"
   ],
+  "src/game/farming/FarmingGame.ts": [
+    "4728f24f80e71ddebe1af170d04822b1cb250c01ef138db1632cfff4a03167f6"
+  ],
   "src/game/forge/behave.ts": [
     "a6a8751f2a3e0a244fcb606b7e1f558a0617c95e713a710205ebdabd7751ce7e",
     "ef706e2fd58806041271a2162e66d6986d1916cb4ee7fd1dbcad15d3f657081f",
@@ -608,6 +642,9 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
   ],
   "src/game/genres/towerDefense.ts": [
     "6fc5ad77463c27b2c76f5e7fa87c707847a11e1623fda8f1f0724eb3def482b2"
+  ],
+  "src/game/hideseek/HideSeekGame.ts": [
+    "2fa694a30281c025a5907757bb5d48f51f8d3b14cfaefe3b7645917bb7b265e1"
   ],
   "src/game/idle/IdleGame.ts": [
     "17cb085b761a4d80d9c7315736aaf7b39f6d49225cb00708bf1e49fb5d1fa908",
@@ -744,7 +781,8 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "b7aaa4ed11fe6967859327f9aadae7d8fbde2cd032a191a572b868511342109b"
   ],
   "src/game/puzzle/flappy.ts": [
-    "04bf1b1b5ef6da2d8e16f84d6cc2bb997284ad20738510f045386d17434e9c71"
+    "04bf1b1b5ef6da2d8e16f84d6cc2bb997284ad20738510f045386d17434e9c71",
+    "60317ebfe5b0ecbd8321965ed3c2ddd8e57c233a41c83fb1f8648e249a115727"
   ],
   "src/game/puzzle/g2048.ts": [
     "19b64b93c011ff229b6862a270e4b01265768d8eb3522fa8caf09d66ae19f816"
@@ -754,7 +792,8 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "f47c7e7b497c80a757fdb6cbc59b7ef755487f5aaac44538caf303d5f65a98ec"
   ],
   "src/game/puzzle/snake.ts": [
-    "efef7672b5130ea0086b47058399d68e2475bed58f24dae5084b72bbf1f82460"
+    "efef7672b5130ea0086b47058399d68e2475bed58f24dae5084b72bbf1f82460",
+    "06af1a2638c28cf711cc6c49281170fbca30803abc6e3f1a095b1e17ce1522c2"
   ],
   "src/game/puzzle/sudoku.ts": [
     "fd8fca681201bf56d5eb0cb5a95a13d2efe6351a1d41c45165050206560f3ad4",
@@ -763,6 +802,9 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
   "src/game/puzzle/tetris.ts": [
     "83498a84016bacd76511a27ec007ad2bcbe638b755b9ef94bd0d45dd76182a45",
     "9c2614198051acbb7fbeb049d1de252469875f3964364280675837cf8c151061"
+  ],
+  "src/game/quiz/QuizGame.ts": [
+    "4965b26acca8556075b1c1b8ccbfa93d7fc17a5a1654fbbe3cbeedd5c49ca593"
   ],
   "src/game/rhythm/RhythmGame.ts": [
     "f7a95e3f2fa55b1417a998050e947c0656b6e33a2d5698db2fc44aa6ae4d49cf"
@@ -789,6 +831,10 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
   ],
   "src/game/runner2d/canvasStage.ts": [
     "9d61b058c587811557360d8dabfcc2b597aaed6cc651c5654b3db826dfba9718"
+  ],
+  "src/game/spaceshooter/SpaceShooterGame.ts": [
+    "374975d2aaba07d5ecbb9286a76123306a0212c9aa6b60f4905db8935f0d98a7",
+    "c48d846893480a416bda7160159866d949db9e4620e98bf48d185c249cae689f"
   ],
   "src/game/systems/ai.ts": [
     "c4dbc016db9a13e81cad5847399bd37d21cc2fc248941739958c6f00bbe22db6",
@@ -1087,7 +1133,15 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "06dff1cb46c93d8ec539985e02b99dca1753988f808b48dcc209356633b4e140",
     "9b5b65d0b8d6d957264247d2c635d787c79637efba3c7187e128748e48d8b7ba",
     "a86ee978eca44fda35b03ae74068665776666e2fa20af932c5235cf137b42f8a",
-    "93553feeac83500f8dfd42b9d079e691bef337c20ca67a2e87df7e602f32ee36"
+    "93553feeac83500f8dfd42b9d079e691bef337c20ca67a2e87df7e602f32ee36",
+    "42541e5cd6c7f6797178733b2353b2b5a33c9cd35c1eb52ada094c8046a5df09",
+    "c15ce676f57028136e5122b5f646312b23a16e50b27dbac449c7fb8937422980",
+    "a30d144a42b869dbaf3bf10b2c52dc6b1b77bb95086d28992c4b6fb1e9adc5d5",
+    "1ee4423abcc8ba485aedd4340ddad83ca7a26f3038798c7de79e1e3ae09c5a8b"
+  ],
+  "src/game/ui/touchLayoutChoice.ts": [
+    "f551a462cba48429fa0feefe03a96db3d13dda4aa7ed5753f2e2f856745f8062",
+    "622c666ede2440542af94a7936ab296aae8a46ba8114c51b50e71c5d71083293"
   ],
   "src/game/ui/worldMap.ts": [
     "3767281a0741ee4e0f9723e51d4650b593f7b38aff265b5185f29f59deccb94f",

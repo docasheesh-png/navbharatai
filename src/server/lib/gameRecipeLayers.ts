@@ -531,3 +531,6 @@ export async function planKitRefreshAgainstSandbox(
   }
   return { write: {}, refreshed: [], added: [], blocked: `${reconciled.slice(0, 6).join(', ')} changed in the sandbox since it was saved, and kept changing while it was read`, reconciled };
 }
+
+// 🧬 The per-file kit version report (game-maker plan P6, E7) lives beside this module and reads the same kit history.
+export * from './gameKitVersion';

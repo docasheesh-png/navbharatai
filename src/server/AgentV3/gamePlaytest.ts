@@ -184,6 +184,16 @@ export const START_LABEL = new RegExp(`(?:^|[^\\p{L}\\p{N}])${START_STEM}(?![\\p
 export const START_LABEL_LEADING = new RegExp(`^\\s*(?:[▶►⏵]\\s*)?${START_STEM}(?![\\p{L}\\p{N}])|^\\s*[▶►⏵]`, 'iu');
 /** Controls on a title screen that do something other than start the game. */
 export const NOT_A_START = /\b(?:how|help|rules|tutorial|instructions?|settings?|options|about|credits|store|shop|leader ?board|high ?scores?|scores?|controls|privacy|terms|sign|log ?in|back|menu|mute|unmute|sound|music|volume|quit|exit|google play|app store)\b/i;
+/**
+ * 🔴 A CONTROL THAT ONLY WORKS INSIDE A RUNNING GAME IS NEVER ITS WAY IN (failedbr #2571–#2578, 2026-12-08). The click
+ * explorer pressed "Pause" on a racing game that was already running, a "Resume" button appeared, and
+ * `opensGameSession` read that as proof "Pause" was the way into the game. The playtest then pressed "Pause" FIRST —
+ * vouched labels ranked above every exclusion — and held the accelerator on a paused game: "Controls 0, the vehicle
+ * never speeds up" on six builds in a row, the release gate blocked, and the user told the game was not playable.
+ * Pausing, respawning, quitting and game over are never start controls, however they were vouched for. ("Resume" is
+ * not here: on a pause menu it is exactly how play continues.)
+ */
+export const IN_GAME_ONLY = /\b(?:pause[ds]?|respawn)\b|⏸|\b(?:quit|exit|leave|abandon|forfeit)\s+(?:the\s+)?(?:game|match|battle\w*|arena|round|race|level)\b|\bgame\s*over\b/iu;
 /** A control that starts the round again after it ended (the kit writes Play again / फिर खेलें). */
 export const RESTART_LABEL = /play\s*again|restart|retry|try\s*again|replay|new\s+game|फिर\s*खेलें|फिर\s*से\s*शुरू|दोबारा/i;
 /** At most this many start candidates are pressed, one at a time, before the game is called unreachable. */
@@ -199,6 +209,7 @@ export function startLabelRank(label: unknown, known: readonly string[] = []): n
   if (!t || t.length > 40 || t.split(' ').length > 6) return 0;
   // A control that deletes, pays, shares or logs out is never pressed, whoever vouches for it.
   if (NEVER_PRESS.test(t)) return 0;
+  if (IN_GAME_ONLY.test(t)) return 0;
   if (known.some((k) => String(k ?? '').trim().replace(/\s+/g, ' ').toLowerCase() === t.toLowerCase())) return 3;
   if (NOT_A_START.test(t)) return 0;
   if (START_LABEL_LEADING.test(t)) return 2;
@@ -215,7 +226,7 @@ export const GAME_SESSION_CONTROL = /\b(?:quit|exit|leave|abandon|forfeit)\s+(?:
  */
 export function opensGameSession(label: string, presses: ReadonlyArray<{ label?: unknown; via?: unknown }>): boolean {
   const t = String(label ?? '').trim().replace(/\s+/g, ' ');
-  if (!t || t.length > 40 || t.split(' ').length > 6 || NEVER_PRESS.test(t) || NOT_A_START.test(t)) return false;
+  if (!t || t.length > 40 || t.split(' ').length > 6 || NEVER_PRESS.test(t) || NOT_A_START.test(t) || IN_GAME_ONLY.test(t)) return false;
   return presses.some((q) => !!q && String(q.via ?? '').trim().replace(/\s+/g, ' ').toLowerCase() === t.toLowerCase()
     && GAME_SESSION_CONTROL.test(String(q.label ?? '')));
 }
@@ -369,7 +380,7 @@ export function gamePlaytestConfig(previewUrl: string, storageState: string | nu
     notShownFlags: KIT_NOT_SHOWN.flags,
     // The start-control shape (see `startLabelRank`) — the same regexes, handed to the browser as sources.
     start: { any: START_LABEL.source, lead: START_LABEL_LEADING.source, flags: START_LABEL.flags,
-      never: NEVER_PRESS.source, neverFlags: NEVER_PRESS.flags, notStart: NOT_A_START.source, notStartFlags: NOT_A_START.flags,
+      never: NEVER_PRESS.source, neverFlags: NEVER_PRESS.flags, inGame: IN_GAME_ONLY.source, inGameFlags: IN_GAME_ONLY.flags, notStart: NOT_A_START.source, notStartFlags: NOT_A_START.flags,
       known: startLabels.map((l) => String(l ?? '').trim()).filter((l) => l && l.length <= 40).slice(0, 5),
       max: MAX_START_PRESSES },
     // The controls that start the round again after a game over (2026-11-19) — the kit's English and Hindi words and
@@ -827,7 +838,7 @@ async function sampleFlow(page, axis, ms, minFrames) {
 async function startCandidates(page) {
   return page.evaluate((st) => {
     const any = new RegExp(st.any, st.flags), lead = new RegExp(st.lead, st.flags);
-    const never = new RegExp(st.never, st.neverFlags), notStart = new RegExp(st.notStart, st.notStartFlags);
+    const never = new RegExp(st.never, st.neverFlags), notStart = new RegExp(st.notStart, st.notStartFlags), inGame = new RegExp(st.inGame, st.inGameFlags);
     const known = new Set((st.known || []).map((k) => String(k).toLowerCase()));
     const found = [];
     let order = 0;
@@ -867,7 +878,7 @@ async function startCandidates(page) {
       }
       const t = String(el.getAttribute('aria-label') || el.innerText || el.value || '').trim().replace(/\\s+/g, ' ');
       if (!t || t.length > 40 || t.split(' ').length > 6) continue;
-      const rank = never.test(t) ? 0 : known.has(t.toLowerCase()) ? 3 : notStart.test(t) ? 0 : lead.test(t) ? 2 : any.test(t) ? 1 : 0;
+      const rank = never.test(t) || inGame.test(t) ? 0 : known.has(t.toLowerCase()) ? 3 : notStart.test(t) ? 0 : lead.test(t) ? 2 : any.test(t) ? 1 : 0;
       if (rank > 0) found.push({ rank, order: order++, t, el });
     }
     found.sort((a, b) => b.rank - a.rank || a.order - b.order);

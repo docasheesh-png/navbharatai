@@ -7266,3 +7266,12 @@ merged 2026-11-26) were still listed as "FIX IN PR" in `BUILD_REPORT_QUEUE.md`. 
 test (ledger above, 2026-11-26). The rows are removed from the open table and their IDs appended to
 `docs/claude/BUILD_REPORT_QUEUE_CLOSED.txt`. Still open from failedbr #2523/#2525: Q-3461 and Q-3469, both
 🟡 BLOCKED on an admin decision.
+
+## 2026-12-08 — Q-3774: six racing builds scored "Controls 0" because the playtest pressed Pause first
+
+failedbr #2571–#2578: "Holding the accelerator moved nothing" on six builds, release gate blocked. The game was fine —
+the playtest's first action was `press "Pause"`. The click explorer had pressed Pause on the running race and seen Resume,
+`opensGameSession` took that as proof Pause opens the game, and a vouched label outranked every exclusion. Fix:
+`IN_GAME_ONLY` in `gamePlaytest.ts` (pause, respawn, quit/exit game, game over are never a start), applied before the
+vouched check in all three places (TS rank, `opensGameSession`, the in-browser rank). Locked by
+`tests/pauseIsNeverTheWayIntoAGame.test.ts`, reverted-and-failed.

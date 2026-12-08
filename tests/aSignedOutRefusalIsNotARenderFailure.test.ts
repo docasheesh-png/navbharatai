@@ -32,8 +32,10 @@ describe('a 401/403 answer to a signed-out visitor does not judge a render', () 
 
   it('every render check in the route reads the console through the same filter', () => {
     const src = readFileSync('src/server/routes/agentv3.ts', 'utf8');
-    const reads = src.match(/consoleErrs = (?:renderJudgingConsole\()?filterActionableErrors\(\(await actuator\.getConsoleErrors\(workspaceId, renderCheckConsoleSince\(/g) ?? [];
-    expect(reads.length).toBe(3);
-    for (const r of reads) expect(r.startsWith('consoleErrs = renderJudgingConsole(')).toBe(true);
+    // Q-3760: the three checks share ONE closure (readJudgedConsole); its one read goes through renderJudgingConsole,
+    // and no render check reads the console around it.
+    expect(src).toContain('const judged = renderJudgingConsole(filterActionableErrors(cap.errors).map(locatedErrorText));');
+    expect(src.match(/consoleErrs = await readJudgedConsole\(/g)?.length).toBe(3);
+    expect(src).not.toMatch(/consoleErrs = (?:renderJudgingConsole\()?filterActionableErrors\(\(await actuator\.getConsoleErrors/);
   });
 });

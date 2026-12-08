@@ -7250,6 +7250,25 @@ The admin picked a car from the game library. It showed in the preview, but once
   `tests/aRequestThePlatformFinishedRunsNoBuilder.test.ts`.
 - Known side effect: 5 names now repeat across packs ("Car Sedan", "Car Taxi", "Car Police", "Car Hatchback", "Cow"); the tiles
   differ by picture and every instruction carries the library id, so nothing resolves to the wrong model.
+### 2026-12-05 — Q-3760: "The clean console confirms it." is judged against what every console reader saw
+- **Root cause, two halves, fixed in this order.** (1) The claim audit's `consoleCaptured` / `consoleErrorsFound` came only from the
+  opt-in runtime auto-fix loop (`runtimeCaptureAvailable`, AGENTV3_AUTOFIX). The render rescue, the preview-verify loop and the
+  last-chance proof read the same live console on every build and never reported it — so in #2566 the verify loop's read (which held
+  `[world] no dry ground…`) was invisible to the audit. (2) Every "good state" claim pattern was noun-first ("console is clean"), so
+  the adjective-first form ("the clean console") of the same claim was not read.
+- **Fix.** `consoleReadLedger.ts`: every reader of the live-preview console notes its read; the audit takes "captured" from any real
+  capture (a stopped server's console is not one) and the error count from the LATEST captured read. The three render checks now read
+  through one closure, `readJudgedConsole`, instead of three copies of one long expression. Then `claimAudit.ts` reads the
+  adjective/predicate forms (`*_STATED` + `statedPlainly`: clause-level, skips negations, conditions and questions); the unguarded
+  "console is clean" moved into the guarded set (it read "once the console is clean" as a boast).
+- **Siblings (same class, same PR):** the typecheck, build and preview claims had the same one-word-order gap — "a clean typecheck",
+  "a green build", "a working preview" are now read.
+- **Not counted as console readers, on purpose:** the per-route page checks (another browser, skips home) and the red-team fuzz (the
+  console after hostile input).
+- **Tests:** `tests/aStateClaimIsReadInBothWordOrders.test.ts` — #2566's sentence for captured-clean / captured-with-error /
+  not-captured; the ledger rules; the route wiring; a both-orders census that fails when a new `*_CLEAN` pattern has no `_STATED`
+  form; honest negations stay unflagged. Reverted: no adjective forms → 19 fail; no guard → 5 fail; ledger ignores counts → 2 fail;
+  route from `main` → 2 fail. **Watch for:** `console-clean-but-errors` on a default (auto-fix off) build whose summary says clean.
 ### 2026-12-05 — Vision rate cards + the build tier at the vision call (follow-ups of #4621)
 - **Rate card.** `glm-4.6v` and `glm-4.5v` had no row in `realRateCard`: `realRateFor` sent them to the generic GLM-4.x coder line
   ($0.60 / $2.20), so a paid GLM vision call was priced at 2× input / 2.4× output (4.6V) and 1.2× output (4.5V) — over-billing the user,

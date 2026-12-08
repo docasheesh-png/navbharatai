@@ -279,6 +279,7 @@ import { liveCostEnabled, liveCostInr, shouldEmitLiveCost, LIVE_COST_MIN_GAP_MS 
 import { applyGateRedNotice } from '../AgentV3/gateRedNotice';
 import { releaseGate, releaseGateRecord, releaseGateSummary, runtimeProven, runtimeRedFlipEnabled, type RuntimeEvidence, type QualitySignals, type GateState } from '../AgentV3/releaseGate';
 import { auditSummaryClaims, claimCorrection, claimHeadline, claimAuditSummary, admittedInertControls } from '../AgentV3/claimAudit';
+import { createConsoleReadLedger, isAppConsoleCapture } from '../AgentV3/consoleReadLedger';
 import { judgeRenderStyle, renderStyleNote, unstyledRenderUserNote, type RenderStyleVerdict, type RenderStyleEvidence } from '../AgentV3/renderStyle';
 import { visibleAppError, appShowsErrorNote, APP_SHOWS_ERROR_CODE } from '../AgentV3/visibleAppError';
 import { reviewerShouldWrite, toReviewSuggestions, reviewSuggestionSummary, reviewSuggestionCard, greenReviewPlan, greenFunctionalRepairEnabled, greenRepairPlan, greenRepairOutcome, greenRepairUserLine, changedWorkspacePaths, greenRepairPrompt, readRepairVerdicts, type RepairVerdicts } from '../AgentV3/greenReviewPolicy';
@@ -21444,15 +21445,12 @@ async function noteBuildOutcome(
       } catch { /* an advisory line must never affect a build */ }
 
 
-      // Whether the browser console could be READ this run — hoisted so the claim audit can compare the
-      // model's "no console errors" against whether anyone actually looked.
-      let runtimeCaptureAvailable = false;
-      // …and HOW MANY errors were still in it at the end. Hoisted for the same reason and from the same
-      // place: `remaining` is block-scoped to the auto-fix loop, and the claim audit runs after it.
-      // ⚠️ It must be the FINAL count, taken after the repair budget — a mid-build number would accuse
-      // the summary of hiding an error the build had already fixed, which is the exact dishonesty
-      // `runtimeRecordFromPageChecks` refuses to commit in the other direction.
-      let runtimeErrorsRemaining = 0;
+      // Whether the browser console was READ this run, and how many errors its LATEST read held — so the claim
+      // audit can compare the model's "no console errors" / "the clean console confirms it" with what anyone
+      // actually saw. EVERY reader of the live-preview console writes here (render rescue, verify loop,
+      // last-chance proof, runtime auto-fix): until Q-3760 only the opt-in auto-fix did, so an ordinary build's
+      // verify-loop read — clean or not (#2566) — never reached the audit. Rules in consoleReadLedger.ts.
+      const consoleReads = createConsoleReadLedger();
 
       // THE RELEASE GATE'S EVIDENCE (Mission 10/10 Phase 5, §23), collected as the checks below run.
       //
@@ -23559,6 +23557,20 @@ async function noteBuildOutcome(
         }
         return kept;
       };
+      /**
+       * ONE judged read of the live-preview console for a render check (rescue, verify loop, last-chance proof):
+       * the window is this check's own (renderCheckConsole.ts), the lines are the ones a render may be judged by,
+       * and what was read is noted in the build's console ledger for the claim audit (Q-3760). These three call
+       * sites carried the same long expression three times; one closure means a new render check cannot forget
+       * to report what it read. A stopped server's console is not the app's (`verdict.serverDown`).
+       */
+      const readJudgedConsole = async (checkStartedAt: number, verdict: { serverDown?: boolean }): Promise<string[]> => {
+        if (!actuator.getConsoleErrors) return [];
+        const cap = await actuator.getConsoleErrors(workspaceId, renderCheckConsoleSince({ checkStartedAt, buildStartedAt }));
+        const judged = renderJudgingConsole(filterActionableErrors(cap.errors).map(locatedErrorText));
+        consoleReads.note({ captured: isAppConsoleCapture(cap, verdict.serverDown === true), errors: judged.length });
+        return judged;
+      };
       const starterChecked = async <V extends { rendered: boolean; inconclusive?: boolean; problems: string[] }>(verdict: V, html: string): Promise<V> => {
         const shown = await starterShownOn(html);
         // Re-armed when answered: if the starter ever came back, a later look would record it again.
@@ -24247,7 +24259,7 @@ async function noteBuildOutcome(
             hasFrontendFiles: hasFrontendSource(writtenFiles.keys()) ? true : undefined,
           }), shot.html);
           let consoleErrs: string[] = [];
-          try { if (actuator.getConsoleErrors) consoleErrs = renderJudgingConsole(filterActionableErrors((await actuator.getConsoleErrors(workspaceId, renderCheckConsoleSince({ checkStartedAt: rescueCheckStartedAt, buildStartedAt }))).errors).map(locatedErrorText)); } catch { /* console capture best-effort */ }
+          try { consoleErrs = await readJudgedConsole(rescueCheckStartedAt, verdict); } catch { /* console capture best-effort */ }
           // A deterministic runtime-crash blocker (a Rules-of-Hooks violation etc.) renders fine on the
           // first paint and crashes on a later re-render — a one-shot snapshot can't see it, so it must
           // veto the rescue (real report 8a6e4585: useMemo@useChartData.ts:86 crashed the preview the
@@ -24331,7 +24343,7 @@ async function noteBuildOutcome(
           const verdict = await starterChecked(analyzePreviewHtml(html, { painted: shot.painted, source: shot.source }), html);
           let consoleErrs: string[] = [];
           try {
-            if (actuator.getConsoleErrors) consoleErrs = renderJudgingConsole(filterActionableErrors((await actuator.getConsoleErrors(workspaceId, renderCheckConsoleSince({ checkStartedAt: verifyCheckStartedAt, buildStartedAt }))).errors).map(locatedErrorText));
+            consoleErrs = await readJudgedConsole(verifyCheckStartedAt, verdict);
           } catch { /* console capture is best-effort */ }
           if (!verdict.rendered && !verdict.inconclusive && !verdict.serverDown) previewProvenBroken = true;
           // THE APP RENDERED AND ONLY ITS CONSOLE SPEAKS AGAINST IT: look once more on a fresh load before
@@ -25712,7 +25724,7 @@ async function noteBuildOutcome(
             const verdict = await starterChecked(analyzePreviewHtml(shot.html, { painted: shot.painted, source: shot.source }), shot.html);
             let consoleErrs: string[] = [];
             try {
-              if (actuator.getConsoleErrors) consoleErrs = renderJudgingConsole(filterActionableErrors((await actuator.getConsoleErrors(workspaceId, renderCheckConsoleSince({ checkStartedAt: proofStartedAt, buildStartedAt }))).errors).map(locatedErrorText));
+              consoleErrs = await readJudgedConsole(proofStartedAt, verdict);
             } catch { /* console capture is best-effort — its absence must not invent a verdict */ }
             // The SAME two bars the main verify loop uses, deliberately not a looser pair.
             const starterOnly = verdict.rendered && consoleErrs.length === 0 && await renderIsOnlyTheStarter();
@@ -26039,7 +26051,7 @@ async function noteBuildOutcome(
           let captured: RuntimeError[] = [];
           try {
             const cap = await actuator.getConsoleErrors!(workspaceId, sinceMs);
-            if (cap.captured !== false) { captureAvailable = true; runtimeCaptureAvailable = true; }
+            if (cap.captured !== false) { captureAvailable = true; consoleReads.note({ captured: true }); } // count stays the final read's
             captured = filterActionableErrors(cap.errors);
           } catch { break; /* console capture needs a real sandbox — availability stays unproven */ }
           if (captured.length === 0) break; // captured, but no actionable errors — nothing to fix
@@ -26179,12 +26191,12 @@ async function noteBuildOutcome(
           // nor vouch for it ("runtime verified") — the app did not run, so the honest verdict is unchecked.
           const finSplit = partitionServerDown(filterActionableErrors(fin.errors), internalPreviewUrl(lastPreviewUrl));
           if (fin.captured !== false && !(finSplit.serverDown.length > 0 && finSplit.app.length === 0)) {
-            captureAvailable = true; runtimeCaptureAvailable = true;
+            captureAvailable = true;
           } else if (finSplit.serverDown.length > 0 && finSplit.app.length === 0) {
             captureAvailable = false;
           }
           remaining = finSplit.app;
-          runtimeErrorsRemaining = remaining.length;
+          consoleReads.note({ captured: isAppConsoleCapture(fin, finSplit.serverDown.length > 0 && finSplit.app.length === 0), errors: remaining.length });
         } catch { /* best-effort — availability stays whatever the loop proved */ }
         try {
           if (remaining.length) {
@@ -26231,11 +26243,10 @@ async function noteBuildOutcome(
       const deployedNow = await deployedThisTurn(workspaceId, () => buildDiag.toolWasUsed('deploy')); // "your app is live" vs the truth (deployedThisTurn.ts)
       try {
         const contradictions = auditSummaryClaims(result.summary, {
-          consoleCaptured: runtimeCaptureAvailable,
-          // "No runtime errors in the browser console" while the console we DID read still held some.
-          // Unreachable until 2026-09-21, because an ordinary build captured nothing; the same change
-          // that made `browseUrl` record its console is what makes this fact real.
-          consoleErrorsFound: runtimeErrorsRemaining,
+          // Was the console read, and what did its LATEST read hold — from EVERY loop that reads it (Q-3760: the
+          // verify loop's reads used to be invisible here, so "the clean console confirms it" could not be judged).
+          consoleCaptured: consoleReads.facts().consoleCaptured,
+          consoleErrorsFound: consoleReads.facts().consoleErrorsFound,
           // "44×44 buttons" / "fits any phone" stand only when the phone-size check measured and passed (Q-248).
           phoneLayout: phoneProof,
           // "complete and working properly" stands for a canvas game only when the playtest PASSED (autopsy 61279465).

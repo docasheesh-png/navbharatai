@@ -26,16 +26,40 @@ export interface LibraryBrowseRow {
 export interface LibraryBrowseResult { rows: LibraryBrowseRow[]; total: number; categories: Array<{ category: string; count: number }> }
 
 const titleCase = (s: string) => s.replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\b\w/g, (c) => c.toUpperCase());
-/** Catalogue ids carry internal batch/pack prefixes ("lib4-cow", "city-car_taxi"); a user sees only the object. */
+/** Catalogue ids carry internal batch/pack prefixes ("lib4-cow", "city-car_taxi", "q7-ranger-man", "k8-bow"); a user sees only the object. */
 /** A leading pack token is not the object's name. A provider token is not either, even in the middle of a recolour id. */
+// 🏷️ BATCH CODES ARE NOT NAMES (PR #4618 "Still open", 2026-12-05). The batch-6..16 ids ("q6-car-sedan", "q7-ranger-man",
+// "q16-…") and the KayKit batch-8 ids ("k8-bow") reached the library screen, the @-mention expansion and the builder's
+// handoff as "Q6 Car Sedan", "Q7 Ranger Man", "K8 Bow" — 76 of 1022 rows. The class: the pack list was an enumeration of
+// the codes seen so far, so every new batch code leaked until someone added it by hand. A batch code is a single letter
+// and digits ("q6", "k8", "q16"); it is matched by SHAPE, so the next batch ("q17", "k9") is covered on arrival. It is a
+// pack token like the others, so a pack word after it goes too ("q10-city-street" is a "Street", as "city-car_taxi" is a
+// "Car Taxi"). tests/libraryNamesCarryNoBatchCode.test.ts fails on any real catalogue name that still starts with a code.
 const LEADING_PACK = /^(?:lib\d+|library|city|medieval|prototype|adventurers|market|k13|psx|ggbot|n1|urban|nature|village|dye|vuena)-/i;
+const BATCH_CODE = /^[a-z]\d+-/i;
 const PROVIDER_TOKEN = /-(?:vuena|kenney|quaternius|kaykit|github|ggbot|sketchfab|k13|psx)-/ig;
-export const libraryDisplayName = (id: string) => {
+function bareId(id: string, stripBatchCode: boolean): string {
   let bare = id;
-  while (LEADING_PACK.test(bare)) bare = bare.replace(LEADING_PACK, '');
-  bare = bare.replace(PROVIDER_TOKEN, '-').replace(/^-+|-+$/g, '');
-  return titleCase(bare) || titleCase(id);
-};
+  for (;;) {
+    const lead = LEADING_PACK.test(bare) ? LEADING_PACK : stripBatchCode && BATCH_CODE.test(bare) ? BATCH_CODE : null;
+    if (!lead) break;
+    bare = bare.replace(lead, '');
+  }
+  return bare.replace(PROVIDER_TOKEN, '-').replace(/^-+|-+$/g, '');
+}
+/** THE one display name of a library model. Every surface (screen, mentions, handoffs, done messages) takes it from here. */
+export const libraryDisplayName = (id: string) => titleCase(bareId(id, true)) || titleCase(id);
+/**
+ * Every name this model has ever been shown under, current first: today's name, then the name WITH its batch code that the
+ * screen generated until 2026-12-05 ("Q7 Villager Man") when that differs. Those old names live on in requests users
+ * already typed, in saved instructions and in real build reports, so platformDoneTurn.pickerOnlyRequest still recognises
+ * them. For recognising old requests only — never for display.
+ */
+export function libraryDisplayNamesEverShown(id: string): readonly string[] {
+  const current = libraryDisplayName(id);
+  const legacy = titleCase(bareId(id, false)) || titleCase(id);
+  return legacy === current ? [current] : [current, legacy];
+}
 const normalize = (s: string) => s.normalize('NFKC').toLowerCase().trim().replace(/\s+/g, ' ');
 const HASH = /^[a-f0-9]{64}$/;
 /**

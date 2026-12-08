@@ -7240,6 +7240,16 @@ The admin picked a car from the game library. It showed in the preview, but once
 - **Lock:** `tests/theLandNeverRisesThroughTheRoad.test.ts`, with three towns at every tier. With the fix reverted, all three fail.
 - **Open:** the residue is Q-3773 (first written as Q-3769, an ID another session took on `main` first): road legs too close at different heights, grade breaks in the profile, and land height taken from the wrong part of a bend.
 
+### 2026-12-05 — Library display names lose their batch codes (PR #4618 "Still open")
+- 76 of 1022 library rows were shown as "Q6 Car Sedan", "Q7 Ranger Man", "K8 Bow" (codes q6, q7, q9, q10, q11, q16, k8) on the
+  library screen, in @-mention expansion, in the builder handoff and in the "Done" message. Root cause: the pack-prefix list in
+  `libraryThumbnails.ts` was an enumeration of codes seen so far. A batch code (one letter + digits) is now stripped by shape.
+- `pickerOnlyRequest` accepts every name the screen has ever generated (`libraryDisplayNamesEverShown`), so the failedbr #2496
+  request ("Q7 Villager Man") and old saved instructions still finish without the builder. Locked by
+  `tests/libraryNamesCarryNoBatchCode.test.ts` (census over the real catalogue) and the extended
+  `tests/aRequestThePlatformFinishedRunsNoBuilder.test.ts`.
+- Known side effect: 5 names now repeat across packs ("Car Sedan", "Car Taxi", "Car Police", "Car Hatchback", "Cow"); the tiles
+  differ by picture and every instruction carries the library id, so nothing resolves to the wrong model.
 ### 2026-12-05 — Vision rate cards + the build tier at the vision call (follow-ups of #4621)
 - **Rate card.** `glm-4.6v` and `glm-4.5v` had no row in `realRateCard`: `realRateFor` sent them to the generic GLM-4.x coder line
   ($0.60 / $2.20), so a paid GLM vision call was priced at 2× input / 2.4× output (4.6V) and 1.2× output (4.5V) — over-billing the user,

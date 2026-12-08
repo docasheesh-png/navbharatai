@@ -25,11 +25,27 @@ const read = (p: string) => readFileSync(join(ROOT, p), 'utf8');
 
 /** The request of failedbr #2496, verbatim. */
 const REPORT_PROMPT = 'Make the Q7 Villager Man from the NavBharatAI library my game\'s player character (library id: "q7-villager-man"). Replace only the character I play as; keep the map, the controls and everything else as it is.';
+/** The same request as the library screen generates it since the batch code left the display name (2026-12-05). */
+const CLEAN_PROMPT = REPORT_PROMPT.replace('the Q7 Villager Man', 'the Villager Man');
 
 describe('only the library\'s own instruction, word for word, is a request the platform can finish', () => {
-  it('the reported request is recognised, and the library screen generates exactly it', () => {
+  it('the reported request is recognised, and the library screen generates exactly it (under today\'s name)', () => {
     expect(pickerOnlyRequest(REPORT_PROMPT)).toEqual({ kind: 'character', id: 'q7-villager-man' });
-    expect(useAsCharacterPrompt({ id: 'q7-villager-man', name: libraryDisplayName('q7-villager-man') })).toBe(REPORT_PROMPT);
+    // The screen dropped the batch code from the name on 2026-12-05: it now generates the clean form of the same request,
+    // and both — the report's old wording and today's — are the platform's own instruction.
+    expect(useAsCharacterPrompt({ id: 'q7-villager-man', name: libraryDisplayName('q7-villager-man') })).toBe(CLEAN_PROMPT);
+    expect(pickerOnlyRequest(CLEAN_PROMPT)).toEqual({ kind: 'character', id: 'q7-villager-man' });
+  });
+  it('the old name and the new name are both recognised for a car, and no third name is', () => {
+    for (const name of ['Q7 Villager Man', 'Villager Man']) {
+      expect(pickerOnlyRequest(useAsCarPrompt({ id: 'q7-villager-man', name }))).toEqual({ kind: 'car', id: 'q7-villager-man' });
+      expect(pickerOnlyRequest(useAsCharacterPrompt({ id: 'q7-villager-man', name }))).toEqual({ kind: 'character', id: 'q7-villager-man' });
+    }
+    expect(pickerOnlyRequest(useAsCharacterPrompt({ id: 'q7-villager-man', name: 'Q8 Villager Man' }))).toBeNull();
+    expect(pickerOnlyRequest(useAsCharacterPrompt({ id: 'q7-villager-man', name: 'Village Man' }))).toBeNull();
+    // A model whose name never changed has exactly one name.
+    expect(pickerOnlyRequest(useAsCharacterPrompt({ id: 'lib4-cow', name: 'Cow' }))).toEqual({ kind: 'character', id: 'lib4-cow' });
+    expect(pickerOnlyRequest(useAsCharacterPrompt({ id: 'lib4-cow', name: 'Lib4 Cow' }))).toBeNull();
   });
   it('whitespace aside, nothing may be added or changed', () => {
     expect(pickerOnlyRequest(`  ${REPORT_PROMPT.replace(/ /g, '  ')}\n`)).not.toBeNull();
@@ -54,7 +70,7 @@ describe('the turn is finished only on the action\'s own success receipt', () =>
     const done = platformCompletedRequest(REPORT_PROMPT, ok, {})!;
     expect(done.kind).toBe('character');
     expect(done.changed).toBe(PLAYER_FILE_PATH);
-    expect(done.message).toMatch(/^Done — your player character is now Q7 Villager Man\./);
+    expect(done.message).toMatch(/^Done — your player character is now Villager Man\./);
     expect(done.message).toMatch(/own animations for: .*walk/);
     expect(done.message).toMatch(/wapas purana character/);
     expect(done.message).not.toMatch(/[ऀ-ॿ]/);

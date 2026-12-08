@@ -52,3 +52,14 @@ export async function writeRepairKeepingOnlyWhatHelps<C extends RepairCheck>(
   after = await ports.check();
   return after;
 }
+
+/**
+ * The words for type errors that survived the typecheck gate (failedbr #2619). The old sentence always said "after the
+ * agentic build and one repair pass", including when the repair never ran: its call threw before reaching any model,
+ * and the reason went only to the server log. A repair that did not run is named as such, with its reason. PURE.
+ */
+export function typecheckGateOutcomeMessage(repairNotRunReason: string | null): string {
+  if (repairNotRunReason === null) return 'Type errors were not verified as resolved after the agentic build and one repair pass.';
+  const why = repairNotRunReason.replace(/\s+/g, ' ').trim().slice(0, 200) || 'no reason was given';
+  return `Type errors remain after the agentic build, and the repair pass did not run: ${why}`;
+}

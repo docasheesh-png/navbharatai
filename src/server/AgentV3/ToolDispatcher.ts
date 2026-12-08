@@ -4098,6 +4098,17 @@ export class ToolDispatcher {
   /** P2b — cut-off writes waiting for append_file (never on disk). */
   private readonly _pendingWrites = new PendingWrites();
 
+  /**
+   * True when a compile HAS given a verdict in this build, but for an older source revision: the latest edit has not
+   * been compiled (failedbr #2619). `lastKnownTypeErrors` reads that as null, "unknown", which is right for it; the
+   * one decision that must not treat unknown as clean is the wallet finish (FINISH_NOW refuses every later tool).
+   * A project that never produced a verdict (no TypeScript) is not "behind". PURE read.
+   */
+  typecheckBehindLatestEdit(): boolean {
+    return this._lastTypeErrorsRevision !== undefined
+      && this._lastTypeErrorsRevision !== getWorkspaceMemory(this.workspaceId).verificationRevision();
+  }
+
   lastKnownTypeErrors(): number | null {
     const revision = getWorkspaceMemory(this.workspaceId).verificationRevision();
     const latest = this._lastTypeErrorsRevision === revision ? this._lastTypeErrors : null;

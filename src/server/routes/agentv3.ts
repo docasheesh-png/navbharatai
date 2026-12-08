@@ -369,7 +369,7 @@ import { runSpreadsheetTurn, SPREADSHEET_FILE_INSTRUCTIONS, type SheetFileRef } 
 import { saveSpreadsheetFile, newSpreadsheetFileId } from '../lib/spreadsheetFileStore';
 import { starterCompletedNote, seedSourceInventory, srcHoldsOnlyOurStarter, holdsOnlyOurStarter, seedStateOf, MAX_FRAGMENT_FILES } from '../AgentV3/starterFragment';
 import { writePlatformFiles, readWriteOutcomes, type WriteOutcome } from '../AgentV3/writeOutcomes';
-import { writeRepairKeepingOnlyWhatHelps } from '../AgentV3/buildPhases/typecheckGateRepair';
+import { writeRepairKeepingOnlyWhatHelps, typecheckGateOutcomeMessage } from '../AgentV3/buildPhases/typecheckGateRepair';
 import { detectAppRequirements, unconfiguredRequirements, appRequirementsNotice } from '../AgentV3/AppRequirements';
 import { summaryAdditions } from '../AgentV3/summaryAdditions';
 import { deletedFilesNotice, userVisibleDeletions } from '../AgentV3/deletedFilesNotice';
@@ -21586,6 +21586,7 @@ async function noteBuildOutcome(
           buildDiag.record({ phase: 'build', severity: 'warning', code: 'OUTCOME_TYPECHECK_FAILED', message: PACKAGE_SETUP_REQUIRED, autoResolved: false });
         } else if (!check.ok) {
           events.emit({ type: 'narration', agent: 'architect', text: '🔍 Type-checking the finished build — found type errors, fixing them…', ts: Date.now() });
+          let repairNotRun: string | null = null;
           try {
             const currentFiles = Array.from(writtenFiles.entries()).map(([path, content]) => ({ path, content }));
             // Cheap-floor-first like every other build text call (admin 2026-07-11 — no direct-Sonnet path);
@@ -21613,7 +21614,7 @@ async function noteBuildOutcome(
             // BR2532: it can only HELP — a file it breaks is put back, then re-checked (typecheckGateRepair.ts).
             check = await writeRepairKeepingOnlyWhatHelps(fixes, check, { read: (p) => actuator.readFile(workspaceId, p), write: async (files, tag) => readWriteOutcomes(files, await runInPass('typecheck-gate-repair', () => writePlatform(files, tag))).landed.map((f) => f.path), check: runTsc, record: (d) => buildDiag.record(d) }, 'tscgate-w');
           } catch (e) {
-            console.log(`[AGENTV3] agentic tsc-gate repair failed: ${e instanceof Error ? e.message : String(e)}`);
+            repairNotRun = e instanceof Error ? e.message : String(e); // on the report, not only the server log (#2619)
             check = await runTsc();
           }
           if (compilerRepairProven(check)) {
@@ -21621,7 +21622,7 @@ async function noteBuildOutcome(
           } else {
             // Type errors remain after one repair — record the honest end-state (do NOT flip result.ok;
             // the app is built and will be durably saved — ship-with-warning, like PREVIEW_FAILED).
-            buildDiag.record({ phase: 'build', severity: 'warning', code: 'OUTCOME_TYPECHECK_FAILED', message: 'Type errors were not verified as resolved after the agentic build and one repair pass.', autoResolved: false });
+            buildDiag.record({ phase: 'build', severity: 'warning', code: 'OUTCOME_TYPECHECK_FAILED', message: typecheckGateOutcomeMessage(repairNotRun), autoResolved: false });
             events.emit({ type: 'narration', agent: 'architect', text: '⚠️ The TypeScript errors could not be verified as fixed. Your files are saved; further checking is needed.', ts: Date.now() });
           }
         }

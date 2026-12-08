@@ -7356,3 +7356,23 @@ on the whole container's charge (child processes, native memory, in-memory /tmp 
 **Fix:** `containerMemoryUsage` + `memoryHeldBytes` in `cgroupSelf.ts`, used by both. Locked by
 `tests/aLostBuildShowsItsServersMemory.test.ts` and `tests/cgroupOwnPath.test.ts` §4 (both reverted-and-failed).
 **Open (rule 6):** the kill itself is still unproven — needs Cloud Run logs or the next lost build's report.
+
+## 2026-12-08 — Q-3779 / Q-3780: the wallet finish waits for a compile, and a repair that did not run says so
+
+failedbr #2619 (weak build, "focus session and todo app"). The fast lane failed its typecheck and handed off. The full
+builder added required fields to `SessionSettings` and `Todo` in `src/types.ts`, edited `src/data.ts`, and then the done
+signal judged the app ready. The wallet was nearly spent, so FINISH_NOW (Q-2946) refused every later tool. The builder
+wrote "I'm stopping here as requested", `src/lib/storage.ts` kept the old shapes, the production build failed (TS2739 /
+TS2740), and the build still showed as succeeded.
+- Q-3779. Root: the done check counts only `typeErrors > 0` as not ready. `lastKnownTypeErrors()` is null when the
+  compile is behind the latest edit, so "unknown" passed as clean. Class: a stale compile verdict read as clean.
+  Fix: `ToolDispatcher.typecheckBehindLatestEdit()` separates "behind" from "never compiled" (non-TS projects are
+  unchanged). When the compile is behind, FINISH_NOW is held and the builder is told to compile and fix first
+  (`FINISH_AFTER_COMPILE_STEER`). Narrow on purpose: only the wallet-finish branch changes, and Q-2946 behaves as before
+  when the compile is current.
+- Q-3780. The typecheck gate's repair threw before any model call (no llmCalls row, 1.6 s = one compile), its error went
+  only to `console.log`, and the outcome claimed "one repair pass". Now the route keeps the error and
+  `typecheckGateOutcomeMessage` names it. Still unknown for this build: which error it was. If it is the weak one-repair
+  allowance, a second repair on Weak is a cost decision for the admin.
+- Lock: `tests/aReadyLookingAppIsCompiledBeforeTheWalletFinish.test.ts` (fails when reverted); 551 done-signal/finish
+  tests pass.

@@ -121,3 +121,79 @@ export function ownCgroupMemoryProbe(root: string = CGROUP_V2_ROOT, selfFile: st
     + `elif [ -n "$m1" ] && [ -r "$v/memory.max_usage_in_bytes" ]; then echo "v1 $(cat "$v/memory.max_usage_in_bytes") cgroup=\${m1:-/}"; `
     + `else echo "unavailable cgroup=\${cg:-\${m1:-unknown}}"; fi`;
 }
+
+/** The whole container's memory, as the host's memory limit sees it — not just this Node process. */
+export interface ContainerMemoryUsage {
+  /** Everything the cgroup is charged for right now: every process, plus files kept in memory. */
+  currentBytes: number;
+  /** The highest `currentBytes` since the cgroup started, or null where the kernel does not keep one. */
+  peakBytes: number | null;
+  /** Programs' own memory (this process, every child it started, native buffers) — not reclaimable. */
+  anonBytes: number | null;
+  /** Files held in memory (an in-memory /tmp is charged here) — not reclaimable while the files exist. */
+  shmemBytes: number | null;
+  /** Reclaimable file cache. */
+  fileBytes: number | null;
+}
+
+/**
+ * THE CONTAINER'S MEMORY, NOT THE PROCESS'S (failedbr #2583–#2599, Q-3753, 2026-12-08).
+ *
+ * Twelve builds were lost on 2026-11-28 with the user still connected, no SIGTERM drain and no memory band on any
+ * report, because the band read `process.memoryUsage().rss` — this Node process only. The host's memory limit counts
+ * the whole container: child processes, native buffers and files in an in-memory `/tmp`. A container killed for that
+ * reads as "memory fine" on every report. This reads the cgroup's own charge so the next report shows the real figure.
+ * Own cgroup first, then the mount root (a namespaced container). cgroup v2, then v1. Null on ANY doubt. PURE apart
+ * from the injected reader.
+ */
+export function containerMemoryUsage(read: (p: string) => string): ContainerMemoryUsage | null {
+  let self: string | null = null;
+  try { self = read(SELF_CGROUP_FILE); } catch { /* no /proc — the root candidates still apply */ }
+  const num = (path: string): number | null => {
+    try {
+      const raw = read(path).trim();
+      if (!/^\d+$/.test(raw)) return null;
+      const n = Number(raw);
+      return Number.isSafeInteger(n) && n >= 0 && n < 1024 ** 4 ? n : null;
+    } catch { return null; }
+  };
+  const stat = (path: string): Map<string, number> => {
+    const out = new Map<string, number>();
+    try {
+      for (const line of read(path).split('\n')) {
+        const m = /^(\w+) (\d+)$/.exec(line.trim());
+        if (m) out.set(m[1]!, Number(m[2]));
+      }
+    } catch { /* unreadable — every field stays null */ }
+    return out;
+  };
+  const pick = (m: Map<string, number>, key: string): number | null => {
+    const v = m.get(key);
+    return v !== undefined && Number.isSafeInteger(v) && v >= 0 ? v : null;
+  };
+  for (const dir of cgroupV2FileCandidates('', self).map((p) => p.replace(/\/+$/, ''))) {
+    const currentBytes = num(`${dir}/memory.current`);
+    if (currentBytes === null) continue;
+    const s = stat(`${dir}/memory.stat`);
+    return { currentBytes, peakBytes: num(`${dir}/memory.peak`), anonBytes: pick(s, 'anon'), shmemBytes: pick(s, 'shmem'), fileBytes: pick(s, 'file') };
+  }
+  const v1Own = ownCgroupV1MemoryDir(self);
+  for (const dir of [...new Set([...(v1Own ? [v1Own] : []), CGROUP_V1_MEMORY_ROOT])]) {
+    const currentBytes = num(`${dir}/memory.usage_in_bytes`);
+    if (currentBytes === null) continue;
+    const s = stat(`${dir}/memory.stat`);
+    return { currentBytes, peakBytes: num(`${dir}/memory.max_usage_in_bytes`), anonBytes: pick(s, 'rss'), shmemBytes: pick(s, 'shmem'), fileBytes: pick(s, 'cache') };
+  }
+  return null;
+}
+
+/**
+ * The memory the host will NOT give back: the larger of this process's RSS and the container's programs' memory plus
+ * in-memory files. Reclaimable cache is left out — it is not what kills a container. THE ONE place this is computed
+ * (the admin load reading and the build's memory pulse both use it). PURE.
+ */
+export function memoryHeldBytes(processRssBytes: number, container: ContainerMemoryUsage | null): number {
+  const rss = Number.isFinite(processRssBytes) && processRssBytes > 0 ? processRssBytes : 0;
+  const held = container && container.anonBytes !== null ? container.anonBytes + (container.shmemBytes ?? 0) : 0;
+  return Math.max(rss, held);
+}

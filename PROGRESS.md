@@ -7497,3 +7497,5 @@ the reversed stride and the model's reversed clip were each put back and failed.
 **Not covered by a test:** the library asset handle's `reverse` (`GameAssetRuntimeGenerator.ts`) needs a real GLTF load;
 it mirrors the tested `.glb` path. There is no sideways step animation: a strafe uses the forward stride.
 **Queue:** Q-3786 opened (#4734). Q-3774–Q-3780 closed: they merged in #4730; their rows were still open.
+
+**2026-12-09: #4734 merged** — Q-3786 closed (row removed, ID added to the closed list).

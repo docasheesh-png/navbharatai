@@ -35,6 +35,8 @@ export const PLAN_MAX_SIDE = 25000;
 export const PLAN_BELOW: { loop: number; bounded: number } = { loop: 20000, bounded: 6000 };
 /** The steepest a planned road climbs (the same 7 percent as every other road). */
 export const PLAN_MAX_GRADE = 0.07;
+/** Passes that round the planned profile's grade breaks into vertical curves (Q-3773). */
+export const PLAN_VCURVE_PASSES = 6;
 
 export type PlannedKind = 'highway' | 'main' | 'street' | 'lane';
 
@@ -831,10 +833,25 @@ export function* planRoadNetworkSteps(o: PlanInput): Steps<PlanOutput> {
       for (let k = 0; k < m; k++) if (Math.abs(arc[k] - arc[i]) <= 50) { s += ground[k]; c++; }
       y.push(s / c);
     }
-    for (let pass = 0; pass < 10; pass++) {
-      for (let i = 1; i < m; i++) if (pinned[i] === null) { const lim = PLAN_MAX_GRADE * 0.999 * (arc[i] - arc[i - 1]); y[i] = Math.min(y[i - 1] + lim, Math.max(y[i - 1] - lim, y[i])); }
-      for (let i = m - 2; i >= 0; i--) if (pinned[i] === null) { const lim = PLAN_MAX_GRADE * 0.999 * (arc[i + 1] - arc[i]); y[i] = Math.min(y[i + 1] + lim, Math.max(y[i + 1] - lim, y[i])); }
+    const limitGrade = (): void => {
+      for (let pass = 0; pass < 10; pass++) {
+        for (let i = 1; i < m; i++) if (pinned[i] === null) { const lim = PLAN_MAX_GRADE * 0.999 * (arc[i] - arc[i - 1]); y[i] = Math.min(y[i - 1] + lim, Math.max(y[i - 1] - lim, y[i])); }
+        for (let i = m - 2; i >= 0; i--) if (pinned[i] === null) { const lim = PLAN_MAX_GRADE * 0.999 * (arc[i + 1] - arc[i]); y[i] = Math.min(y[i + 1] + lim, Math.max(y[i + 1] - lim, y[i])); }
+      }
+    };
+    limitGrade();
+    // ROUNDED GRADE BREAKS (Q-3773): the grade limit leaves corners (a 0.5 m V between points 10 m apart, a 7 per cent grade meeting a
+    // flat pad), and a drawn terrain cell is straight, so it chords over a sag and stands above the asphalt. Each free point is drawn
+    // towards the line between its neighbours (a vertical curve, as a real road is built); the grade limit is applied once, after.
+    for (let pass = 0; pass < PLAN_VCURVE_PASSES; pass++) {
+      const prev = y.slice();
+      for (let i = 1; i < m - 1; i++) {
+        if (pinned[i] !== null || bridge[i]) continue;
+        const f = (arc[i] - arc[i - 1]) / (arc[i + 1] - arc[i - 1] || 1);
+        y[i] = 0.5 * prev[i] + 0.5 * (prev[i - 1] + f * (prev[i + 1] - prev[i - 1]));
+      }
     }
+    limitGrade();
     for (let i = 0; i < m - 1 && !bad; i++) if (Math.abs(y[i + 1] - y[i]) > PLAN_MAX_GRADE * (arc[i + 1] - arc[i]) + 1e-9) bad = true;
     for (let i = 0; i < m && !bad; i++) if (!bridge[i] && Math.abs(y[i] - ground[i]) > MAX_CUT_FILL) bad = true;
     if (bad) { kill(e); continue; }

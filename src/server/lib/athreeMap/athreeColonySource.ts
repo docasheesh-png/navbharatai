@@ -70,8 +70,6 @@ export const COLONY_PAD_MARGIN = 1.5;
 /** The most ground a plot cuts or fills, metres, and the steepest ground it levels (rise over the plot's diagonal). */
 export const COLONY_MAX_CUT = 3.5;
 export const COLONY_MAX_SLOPE = 0.2;
-/** A plot whose nine ground points stay within this of its pad is not read on the full 5 x 5 grid (see measure). */
-export const COLONY_SMOOTH_CUT = 1.5;
 
 export interface ColonyPoint { x: number; z: number }
 
@@ -407,11 +405,12 @@ export function* planColonySteps(input: ColonyInput): Steps<ColonyPlan> {
     if (hi - lo > COLONY_MAX_SLOPE * diag || Math.max(hi - y, y - lo) > COLONY_MAX_CUT) return 'steep';
     if (y < input.landLine + 0.5) return 'water';
     // A plot that passed every test above is read at the other 16 points of the 5 x 5 grid: a bump or a road's fill between the nine
-    // points must not hide a cut or fill past the limit (a hill town's ground is not a plane).
-    // Ground that the nine points already find within COLONY_SMOOTH_CUT of the pad is gentle enough (the land's finest detail is
-    // ~260 m across, so it cannot hide a step of the remaining ~2 m between points under 13 m apart): only a plot that already cuts or
-    // fills more than that is read on the full grid. The 25-point test in AthreeColonies.test.ts holds this on six kinds of town.
-    if (Math.max(hi - y, y - lo) > COLONY_SMOOTH_CUT) for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) {
+    // points must not hide a cut or fill past the limit (a hill town's ground is not a plane). ALWAYS, not only when the nine already
+    // cut deep (Q-3773): every plot fronts a road, and beside a road the ground is carved — flat at the road's height for ROAD_VERGE,
+    // then a cut slope as steep as 1.3 m across per metre of height back to the land. That slope can sit between two of the nine
+    // points (a plains town: 3.6 m above the pad at a point the nine never read). The 25-point test in AthreeColonies.test.ts holds
+    // this on six kinds of town.
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) {
       if (i % 2 === 0 && j % 2 === 0) continue;
       const g = at(i, j);
       if (!Number.isFinite(g) || g < input.landLine + 0.3) return 'water';

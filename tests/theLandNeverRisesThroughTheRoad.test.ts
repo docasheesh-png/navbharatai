@@ -79,13 +79,14 @@ describe('🛣️ the drawn land never stands above a game highway', () => {
 });
 
 /**
- * The map's own roads (Q-3768). What is left is not the verge's: two legs of a hill road closer than one drawn cell at different heights,
- * and the road profile's own grade breaks (a V-shaped sag, a grade ending flat at a pad), which a straight cell chords over. Those are
- * the open part of Q-3768; this locks the verge (with it reverted this test fails: land over 11 to 16 per cent of the asphalt on the phone grid).
+ * The map's own roads (Q-3768: the verge; Q-3773: the planned profile's grade breaks rounded into vertical curves, so a straight drawn
+ * cell no longer chords over a V-shaped sag). What is left is mostly two legs of a hill road closer than one drawn cell at different
+ * heights. Measured after both: at most 2.6 per cent of asphalt points, worst 0.49 m; with the verge reverted 11 to 16 per cent, and
+ * with only the vertical curves reverted the hill town is past these bounds again.
  */
 describe('🛣️ the drawn land stands over almost none of the map\'s own roads', () => {
   for (const [seed, style] of [[5, 'hill'], [3, 'grid'], [8, 'organic']] as const) {
-    it(`🔴 the ${style} town (seed ${seed}): at every tier, land over under 6% of the asphalt, never a metre`, () => {
+    it(`🔴 the ${style} town (seed ${seed}): at every tier, land over under 3.5% of the asphalt, never 0.6 m`, () => {
       const w = A.createAthreeWorld({ seed, ...mapOptionsFor({ archetype: 'hills', sizeKm: 2.2 }), roadStyle: style });
       const pts: Array<[number, number, number]> = [];
       for (let x = -1100; x <= 1100; x += 4) for (let z = -1100; z <= 1100; z += 4) {
@@ -97,8 +98,8 @@ describe('🛣️ the drawn land stands over almost none of the map\'s own roads
         const drawn = drawnAt(w, res, new Map());
         let n = 0, under = 0, worst = 0;
         for (const [x, z, road] of pts) { const g = drawn(x, z); if (g === null) continue; n++; const d = g - road; if (d > SAG) under++; worst = Math.max(worst, d); }
-        expect(under / n, `res ${res}: ${under} of ${n} asphalt points have land drawn over them`).toBeLessThan(0.06);
-        expect(worst, `res ${res}: worst ${worst.toFixed(2)} m`).toBeLessThan(1);
+        expect(under / n, `res ${res}: ${under} of ${n} asphalt points have land drawn over them`).toBeLessThan(0.035);
+        expect(worst, `res ${res}: worst ${worst.toFixed(2)} m`).toBeLessThan(0.6);
       }
     }, 300_000);
   }

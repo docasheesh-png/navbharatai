@@ -994,14 +994,26 @@ export class Game {
         // shoulder and the body turns to where the crosshair looks, so a strafe keeps the gun on the target.
         const aimNow = this.rig.aiming;
         this.hero.aim(aimNow);
-        if (aimNow || speed > 0.2) {
-          const look = aimNow ? this.rig.camera.getWorldDirection(new THREE.Vector3()) : null;
-          const want = look ? Math.atan2(look.x, look.z) : Math.atan2(v.x, v.z);
+        // 🔫 A GUN IN THE HAND KEEPS THE FACE ON THE TARGET (admin 2026-12-09, every game: "jab aim enemy ki taraf hai,
+        // joystick ko opposite move karaye, to character ka face enemy ki taraf rahna chahiye … hath me gun nahi hai, to
+        // abhi ke jaise enemy ko peeth dikha ke bhaga sakte hai"). Facing where it walks turned an armed hero's back on the
+        // enemy the moment the joystick pulled away, so it ran off with the gun pointing behind it. Armed (the game's own
+        // gun, or a gun or bow the hero was handed later) with the camera behind it: the body faces where the camera
+        // looks, the joystick moves it around that (back = a step backwards, sideways = a strafe). Empty-handed, it still
+        // turns and runs where it is pushed.
+        const behind = this.rig.currentKind === 'third-person' || this.rig.currentKind === 'chase';
+        const armed = aimNow || ((!!this.handGun || this.hero.armed()) && behind);
+        const look = armed ? this.rig.camera.getWorldDirection(new THREE.Vector3()) : null;
+        const want = look && Math.hypot(look.x, look.z) > 1e-3 ? Math.atan2(look.x, look.z) : speed > 0.2 ? Math.atan2(v.x, v.z) : null;
+        if (want !== null) {
           let d = want - this.hero.root.rotation.y;
           d = Math.atan2(Math.sin(d), Math.cos(d));
           this.hero.root.rotation.y += d * Math.min(1, delta * 12);
         }
-        this.hero.update(delta, speed, this.player.isGrounded);
+        // Walking away from where it faces plays the stride backwards (Humanoid.update reads a negative speed so).
+        const yaw = this.hero.root.rotation.y;
+        const along = v.x * Math.sin(yaw) + v.z * Math.cos(yaw);
+        this.hero.update(delta, armed && along < -0.35 * speed ? -speed : speed, this.player.isGrounded);
         // In a vehicle the camera follows the vehicle; a body standing at the spawn point would read as a bug.
         this.hero.root.visible = !this.chased;
       }

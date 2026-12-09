@@ -61,7 +61,7 @@ export interface PlayerChoice {
   holds?: { right?: string | null; left?: string | null };
 }
 
-export interface PlayerModelHandle { root: THREE.Object3D; source?: string; update(dt: number): void; dispose?(): void; play?(role: string, fade?: number): boolean }
+export interface PlayerModelHandle { root: THREE.Object3D; source?: string; update(dt: number): void; dispose?(): void; play?(role: string, fade?: number): boolean; reverse?(on: boolean): void }
 export type PlayerAssetModule = { loadRequestedAsset?: (subject: string, fallback: () => PlayerModelHandle) => Promise<PlayerModelHandle>; availableAssetSubjects?: () => string[] };
 /** Saved but not loaded is a different fact from not saved (admin report 2026-12-04). */
 function notLoadedReason(mod: PlayerAssetModule | null, subject: string): string {
@@ -162,6 +162,8 @@ export interface PlayerModel {
   play(move: PlayerMove, once: boolean): boolean;
   /** How long the move's clip lasts, in seconds (0 when unknown). */
   seconds(move: PlayerMove): number;
+  /** Play the walk or run clip backwards (the player steps back while it faces the target); one-shot moves stay forwards. */
+  reverse(on: boolean): void;
   update(dt: number): void;
   dispose(): void;
 }
@@ -184,12 +186,16 @@ function fromFile(gltf: PlayerGltf, choice: PlayerChoice): PlayerModel {
     return name ? gltf.animations.find((a) => a.name === name) ?? null : null;
   };
   let current: THREE.AnimationAction | null = null;
+  let currentLoops = false;
+  let back = false;
   return {
     root: visual, clips,
     play(move, once) {
       const clip = clipOf(move);
       if (!mixer || !clip) return false;
       const next = mixer.clipAction(clip);
+      next.timeScale = back && !once ? -1 : 1;
+      currentLoops = !once;
       if (next === current && !once) return true;
       next.reset();
       next.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, once ? 1 : Infinity);
@@ -200,6 +206,7 @@ function fromFile(gltf: PlayerGltf, choice: PlayerChoice): PlayerModel {
       return true;
     },
     seconds(move) { return clipOf(move)?.duration ?? 0; },
+    reverse(on) { back = !!on; if (current && currentLoops) current.timeScale = back ? -1 : 1; },
     update(dt) { if (mixer && Number.isFinite(dt) && dt > 0) mixer.update(Math.min(dt, 0.1)); },
     dispose() { mixer?.stopAllAction(); mixer?.uncacheRoot(visual); visual.removeFromParent(); disposeTree(visual); },
   };
@@ -210,6 +217,7 @@ function fromHandle(handle: PlayerModelHandle): PlayerModel {
     root: handle.root, clips: null,
     play(move) { return !!handle.play?.(move); },
     seconds() { return 0; },
+    reverse(on) { handle.reverse?.(on); },
     update(dt) { handle.update(dt); },
     dispose() { handle.root.removeFromParent(); handle.dispose?.(); },
   };
@@ -459,6 +467,10 @@ export interface PlayerCharacter {
   hold(item: THREE.Object3D, side?: 'right' | 'left'): boolean;
   /** Hold the aim stance (AIM_STANCE) over whatever clip plays, until aim(false). The shell calls it with the camera's aim. */
   aim(on: boolean): void;
+  /** Does its right hand hold a gun or a bow? (The shell keeps an armed player facing where the camera aims.) */
+  armed(): boolean;
+  /** Step backwards: the walk or run plays in reverse while the player backs away from where it faces. */
+  backwards(on: boolean): void;
   update(dt: number): void;
   dispose(): void;
 }
@@ -490,6 +502,7 @@ export function createPlayerCharacter(holder: THREE.Object3D, choice: PlayerChoi
   let bones: Partial<Record<BoneRole, THREE.Object3D>> = {};
   let heldRight: THREE.Object3D | null = null;   // the grip frame in the right hand: its support point takes the left hand
   let aiming = false;
+  let back = false;
   let made: { move: PlayerMove; t: number; seconds: number } | null = null;
   // A whole-body move for a model with no bones for it, and a walk/run made when the model has no clip (RIGID_MOVES, MADE_GAIT).
   let rigid: { move: PlayerMove; t: number; seconds: number } | null = null;
@@ -535,6 +548,7 @@ export function createPlayerCharacter(holder: THREE.Object3D, choice: PlayerChoi
     }
     holder.add(outer);
     model = m; wrapper = outer;
+    m.reverse(back);   // already stepping back when it arrived
     body = { pivot, position: pivot.position.clone(), rotation: pivot.rotation.clone() };
     // Names first; the skeleton's shape fills every role the names did not (findBonesByShape).
     bones = { ...findBonesByShape(m.root, outer), ...findBones(m.root) };
@@ -610,6 +624,8 @@ export function createPlayerCharacter(holder: THREE.Object3D, choice: PlayerChoi
     },
     revive() { down = false; busy = 0; looping = ''; made = null; rigid = null; gait = null; },
     aim(on) { aiming = !!on; },
+    armed() { const style = heldRight?.parent ? heldRight.userData.nbGrip : ''; return style === 'pistol' || style === 'rifle' || style === 'bow'; },
+    backwards(on) { if (back === !!on) return; back = !!on; model?.reverse(back); },
     hold(item, side = 'right') {
       if (!model || !wrapper) return false;
       // Held the way people hold it (humanoid.ts): what it is (gripFor), where the hand goes on THIS model (gripFrame), at its
@@ -653,7 +669,7 @@ export function createPlayerCharacter(holder: THREE.Object3D, choice: PlayerChoi
       if (gait && wrapper && !made && !rigid && !down) {
         const g = MADE_GAIT[gait.move];
         if (g) {
-          gait.phase += step * g.hz * Math.PI * 2;
+          gait.phase += (back ? -step : step) * g.hz * Math.PI * 2;
           const s = Math.sin(gait.phase);
           const legs = bones.rightUpLeg && bones.leftUpLeg;
           if (legs) {
@@ -749,7 +765,7 @@ export function applyPlayerChoice(ctx: GameContext, choice?: PlayerChoice | null
     if (!hero) { say('player-no-body', 'This game shows no player body (it is first-person, or it brought its own), so nothing is shown in its hands.'); return person; }
     const empty = holdChosen(choice, (item, side) => holdOnPerson(hero, item, side), loaders);
     const held: PlayerBody = { get showing() { return 'person' as const; }, update() { /* the shell drives the kit person */ }, dispose() { applied.delete(ctx); empty(); } };
-    applied.set(ctx, { body: held, character: { showing: 'person', root: null, move: () => false, act: () => false, revive() { /* the kit person */ }, hold: () => false, aim() { /* the kit person aims itself */ }, update() { /* the kit person's own grips: ctx.hero.hold */ }, dispose: empty } as PlayerCharacter });
+    applied.set(ctx, { body: held, character: { showing: 'person', root: null, move: () => false, act: () => false, revive() { /* the kit person */ }, hold: () => false, aim() { /* the kit person aims itself */ }, armed: () => false, backwards() { /* the kit person steps itself */ }, update() { /* the kit person's own grips: ctx.hero.hold */ }, dispose: empty } as PlayerCharacter });
     return held;
   }
   if (!hero) {
@@ -759,10 +775,12 @@ export function applyPlayerChoice(ctx: GameContext, choice?: PlayerChoice | null
   let personHands: () => void = () => {};
   const character = createPlayerCharacter(ctx.player.object, choice, () => { hero.root.scale.setScalar(0.0001); }, loaders,   // the kit person steps aside (the shell still drives it)
     () => { if (wantsHold) personHands = holdChosen(choice, (item, side) => holdOnPerson(hero, item, side), loaders); });
-  const act = hero.act, die = hero.die, revive = hero.revive, aim = hero.aim;
+  const act = hero.act, die = hero.die, revive = hero.revive, aim = hero.aim, armed = hero.armed;
   hero.act = (pose, strength) => { act(pose, strength); character.act(MOVE_FOR_POSE[pose]); };
   // The shell aims the kit person with the camera's aim every step; the model in its place aims with it.
   hero.aim = (on) => { aim(on); character.aim(on); };
+  // A gun put in the MODEL's hand (holdItem) arms the player too: the shell then keeps it facing where the camera aims.
+  hero.armed = () => armed() || character.armed();
   hero.die = (fromFront) => { die(fromFront); character.act('die'); };
   hero.revive = () => { revive(); character.revive(); };
   const body: PlayerBody = {
@@ -773,11 +791,13 @@ export function applyPlayerChoice(ctx: GameContext, choice?: PlayerChoice | null
       root.rotation.y = hero.root.rotation.y;
       root.visible = hero.root.visible;
       character.move(locomotionRole(ctx.player.speed, ctx.player.isGrounded, ctx.player.swimming, ctx.player.underwater));
+      // Stepping back with a gun on the target: the model's walk plays backwards, the same as the kit person's.
+      character.backwards(hero.backwards());
       character.update(delta);
     },
     dispose() {
       applied.delete(ctx);
-      hero.act = act; hero.die = die; hero.revive = revive; hero.aim = aim;
+      hero.act = act; hero.die = die; hero.revive = revive; hero.aim = aim; hero.armed = armed;
       character.dispose();
       personHands();
       hero.root.scale.setScalar(1);

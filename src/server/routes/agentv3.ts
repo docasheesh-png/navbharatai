@@ -795,6 +795,7 @@ import { terminalUsageStore } from '../AgentV3/TerminalUsageStore';
 import { lintBuiltApp, designLintSummary, a11yLintSummary, a11yRepairAddendum } from '../AgentV3/buildQualityLint';
 import { restateDesignAfterRepair } from '../AgentV3/designAfterRepair';
 import { withRequestNotes, requestNotesFor } from '../AgentV3/requestNotes';
+import { recordSavedAddressGone } from '../AgentV3/buildPhases/savedAddressGone';
 import { abortBuild, abortCauseOf, abortRequestedAtOf, interruptedBeforeAnyVerdict, seedKeptSentence, passAbort, changeWasStopped } from '../AgentV3/buildAbortCause';
 import { workspaceHoldsUserApp, userOwnedFileCount, appSourceFileCount, couldBeAppCode, editBannerText } from '../AgentV3/userProjectFiles';
 import { zeroBillReasonFor } from '../AgentV3/zeroBillReason';
@@ -17934,6 +17935,7 @@ async function noteBuildOutcome(
         offerAccepted,
         bugHuntAskedByUser,
         savedKeyNames: Object.keys(vaultSecrets).filter((k) => k !== DB_PROVIDER_MARKER),
+        savedAddressGoneKeys: recordSavedAddressGone(buildDiag, dispatcher.savedAddressGoneVerdicts()),
       });
       const requestNotesText = requestNoteSet.text;
       // The facts each note was derived from, kept under their old names so every report line and

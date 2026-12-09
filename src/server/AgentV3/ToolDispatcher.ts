@@ -1727,6 +1727,8 @@ export class ToolDispatcher {
    * never NavBharatAI's platform keys (the loader deliberately never reads process.env).
    */
   private userSecretsEnv: Record<string, string> = {};
+  /** Saved addresses the start-of-build probe found do not exist (Q-3797). Empty until the probe has run. */
+  private savedAddressGone: ProbeVerdict[] = [];
   private secretsEnvWritten = false;
   /** The self-issued dev-secret check runs at most once per build (see ensureSelfIssuedDevSecrets). */
   private selfSecretsChecked = false;
@@ -1947,6 +1949,9 @@ export class ToolDispatcher {
     }
   }
 
+  /** What the start-of-build probe found about saved addresses that do not exist. Read by the route after the secrets step. */
+  savedAddressGoneVerdicts(): readonly ProbeVerdict[] { return this.savedAddressGone; }
+
   async ensureUserSecretsEnvFile(command: string): Promise<void> {
     if (this.secretsEnvWritten) return;
     const names = Object.keys(this.userSecretsEnv);
@@ -2046,6 +2051,10 @@ export class ToolDispatcher {
       // for the admin report. A key that works earns its green tick because it was actually checked.
       // Same relevance rule as above — a verdict about a key this app never reads is not this build's
       // business, and saying it anyway is what made the message appear on every single build.
+      // A saved database address that does not exist is said whether or not a file reads it yet (Q-3797): on a new
+      // build no file does, and the platform itself wires that address into the app. `filed`: the route records it.
+      this.savedAddressGone = probed.filter((p) => p.status === 'address-gone');
+      for (const p of this.savedAddressGone) this.events?.emit({ type: 'narration', agent: 'architect', text: p.message, ts: Date.now(), filed: true });
       for (const p of relevantToApp(probed, referencedEnvNames)) {
         if (p.status !== 'rejected' && p.status !== 'working') continue;
         this.events?.emit({ type: 'narration', agent: 'architect', text: p.message, ts: Date.now() });

@@ -57,6 +57,11 @@ export type ProbeStatus =
   | 'rejected'
   /** We could not tell: an outage, a timeout, a rate limit, a network failure. NOT a verdict on the key. */
   | 'unreachable'
+  /**
+   * The ADDRESS the user saved does not exist: its name could not be found while a control name could (Q-3797).
+   * A fact about the saved address, not about our network and not about the key. Only for a user-supplied host.
+   */
+  | 'address-gone'
   /** We have no free, read-only way to test this one. An honest absence, never an implied pass. */
   | 'not-testable';
 
@@ -126,6 +131,8 @@ interface ProbeSpec {
   needs: string[];
   /** Build the request. Returns null when a value is unsafe to use (see isSafeSlug). */
   build: (v: Record<string, string>) => { url: string; headers: Record<string, string> } | null;
+  /** The request's HOST comes from the user's own saved value (only Supabase): a host that is not found is told apart. */
+  userSuppliedHost?: boolean;
 }
 
 /**
@@ -207,7 +214,7 @@ const PROBES: ProbeSpec[] = [
     }),
   },
   {
-    provider: 'Supabase', needs: ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY'],
+    provider: 'Supabase', needs: ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY'], userSuppliedHost: true,
     build: (v) => {
       const url = supabaseProbeUrl(v.VITE_SUPABASE_URL);
       if (!url) return null; // not a Supabase https URL — never aim an outbound request at it
@@ -354,6 +361,7 @@ export async function probeCredentials(
   doFetch: ProbeFetch,
   budgetMs = PROBE_BUDGET_MS,
   doSmtpProbe: typeof probeSmtp = probeSmtp,
+  doLookup: HostLookup = realHostLookup,
 ): Promise<ProbeVerdict[]> {
   assertCanaryLegacyAllowed('external-credential-probe');
   const planned = probesFor(values || {});
@@ -401,6 +409,11 @@ export async function probeCredentials(
       }
       return verdictFromStatus(spec.provider, names, res.status);
     } catch (e) {
+      // THE ADDRESS ITSELF, when the host is the user's own value (Q-3797): not found, while a name we know exists is.
+      if (spec.userSuppliedHost && savedAddressProbeEnabled()) {
+        const gone = await addressGoneVerdict(spec.provider, names, req.url, doLookup).catch(() => null);
+        if (gone) return gone;
+      }
       // OUR failure, not theirs. Say so rather than blaming their credential.
       return {
         names, provider: spec.provider, status: 'unreachable',
@@ -426,6 +439,86 @@ export async function probeCredentials(
   }
   return settled.filter((v): v is ProbeVerdict => v !== null);
 }
+
+/** Does this name exist? 'unknown' for anything but a clear yes or a clear "no such name". */
+export type HostLookup = (host: string) => Promise<'found' | 'not-found' | 'unknown'>;
+
+/** A name that exists as long as the provider does: the control that tells "their address" from "our network". */
+export const LOOKUP_CONTROL_HOST = 'supabase.com';
+/** One name lookup may take this long; past it the answer is 'unknown'. */
+export const LOOKUP_TIMEOUT_MS = 3_000;
+
+/** Kill switch for the saved-address check (Q-3797). Default ON; `off` restores "could not check, saved as entered". */
+export function savedAddressProbeEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return (env.AGENTV3_SAVED_ADDRESS_CHECK ?? '').trim().toLowerCase() !== 'off';
+}
+
+/** What the user is told when the database address they saved does not exist. One sentence, one screen to go to. */
+export function addressGoneMessage(urlKeyName: string): string {
+  return `❌ The database address saved for this app (${urlKeyName}) does not exist on the internet right now — the project was `
+    + 'removed, or the address was mistyped. The app cannot load or save shared data through it. Connect a database '
+    + 'again, or correct the address, in Settings → App Settings → Secrets & API Keys.';
+}
+
+/**
+ * 🧭 "WE COULD NOT REACH IT" AND "IT IS NOT THERE" ARE DIFFERENT FACTS (Q-3797, failedbr #2621 and #2622).
+ *
+ * Both builds were wired to a saved database address whose name no longer existed. The probe's request threw, every
+ * throw was worded "could not check your key just now, so it was saved as you entered it", and that line is not shown.
+ * So nobody was told: the builder wrote probe scripts to find out, the render check read the browser's own
+ * name-not-found line as a failed render, and both builds ran into the 25-minute cap.
+ *
+ * A name that is not found while the control name is found is a fact about the saved address. Anything less certain
+ * (a timeout, a temporary lookup failure, the control also failing) returns null and the old "could not check" stands.
+ * Never throws. The host has already passed `supabaseProbeUrl`, so only a known provider domain is ever looked up.
+ */
+export async function addressGoneVerdict(provider: string, names: string[], probeUrl: string, doLookup: HostLookup): Promise<ProbeVerdict | null> {
+  let host = '';
+  try { host = new URL(probeUrl).hostname.toLowerCase(); } catch { return null; }
+  if (!host) return null;
+  const [saved, control] = await Promise.all([
+    doLookup(host).catch(() => 'unknown' as const),
+    doLookup(LOOKUP_CONTROL_HOST).catch(() => 'unknown' as const),
+  ]);
+  if (saved !== 'not-found' || control !== 'found') return null;
+  const urlKey = names.find((n) => /URL$/i.test(n)) ?? names[0] ?? 'the saved address';
+  return { names, provider, status: 'address-gone', message: addressGoneMessage(urlKey), detail: 'host-not-found (control name resolved)' };
+}
+
+/**
+ * What every build lane is told when the saved database address does not exist (Q-3797). The database context still
+ * names that address, because a key the user saved is never withheld; this says what is true about it. '' when
+ * nothing is gone, so that prompt is unchanged. Names only. PURE.
+ */
+export function savedAddressGoneBuilderNote(keyNames: readonly string[]): string {
+  const names = [...new Set((keyNames ?? []).filter((n) => /^[A-Z_][A-Z0-9_]*$/i.test(String(n))))].sort();
+  if (names.length === 0) return '';
+  return `THE DATABASE ADDRESS SAVED FOR THIS APP DOES NOT EXIST (${names.join(', ')}). The platform checked it at the start of this `
+    + 'build: its name is not found on the internet. This is settled; do not run commands or write scripts to test it, '
+    + 'and do not try to repair it in code. Requests to it will fail in the preview, and that is not a bug in your code. '
+    + 'Build so the app runs without it: keep data on the device where the app has that path, and show, on the app\'s own '
+    + 'screen, in red and in the user\'s language, that the shared database is not connected and that it is fixed in '
+    + '⋮ More → Keys & Secrets. The user has already been told.';
+}
+
+/** The key names an address-gone verdict covers, for the builder note and the report. PURE. */
+export function addressGoneKeyNames(verdicts: readonly ProbeVerdict[] | null | undefined): string[] {
+  return [...new Set((verdicts ?? []).filter((v) => v?.status === 'address-gone').flatMap((v) => v.names ?? []))].sort();
+}
+
+/** The real lookup. ENOTFOUND is the only "no such name"; a temporary failure or a timeout is 'unknown'. */
+export const realHostLookup: HostLookup = async (host) => {
+  assertCanaryLegacyAllowed('external-credential-probe');
+  const { lookup: dnsLookup } = await import('node:dns/promises');
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<'unknown'>((resolve) => { timer = setTimeout(() => resolve('unknown'), LOOKUP_TIMEOUT_MS); });
+  try {
+    return await Promise.race([
+      dnsLookup(host).then(() => 'found' as const, (e: unknown) => ((e as { code?: string } | null)?.code === 'ENOTFOUND' ? 'not-found' as const : 'unknown' as const)),
+      timeout,
+    ]);
+  } finally { if (timer) clearTimeout(timer); }
+};
 
 /**
  * The real network call. Kept out of `probeCredentials` so the decision logic is testable offline.

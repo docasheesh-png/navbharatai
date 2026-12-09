@@ -7546,3 +7546,10 @@ Timeouts and anything after a first usable answer are unchanged. Kill switch `SU
 before it writes. **Locked by** `tests/aBlockedEnvReadNamesTheKeys.test.ts` (reverted-and-failed) and the note census.
 
 **#2622 is still NOT COMPLETE:** Q-3789 OPEN (needs the admin's decision), Q-3792 BLOCKED, Q-3793 OPEN.
+
+**Q-3797 — "we could not reach it" and "it is not there" were one fact.** Both builds were wired to a saved database
+address whose name no longer existed; the probe's "could not check" status is never shown, so the first sign was a
+"failed render" twenty minutes in. Fix: the probe looks the name up (with a control name), and an address that does not
+exist is said to the user at build start, filed as `SAVED_DATABASE_ADDRESS_GONE`, given to every lane as a request note,
+and shown on the Secrets screen. Kill switch `AGENTV3_SAVED_ADDRESS_CHECK=off`. `AGENTV3_CREDENTIAL_PROBE` is now in the
+registry (it left the undocumented baseline). **Locked by** `tests/aSavedAddressThatDoesNotExistIsSaidAtTheStart.test.ts`.

@@ -7442,3 +7442,27 @@ and `tests/selfHostSetup.test.ts` — both reverted-and-failed (6 failures on th
 shows Step 2 without a reload.
 
 **2026-12-08: #4682 merged** — Q-3768 closed (row removed, ID added to the closed list). Q-3773 stays IN PROGRESS.
+
+## 2026-12-09 — Every part the user names is contracted and looked for (admin: "user ne jo manga hai, woh bana de")
+
+**Ask:** make the builder understand each prompt and build what was asked.
+**Gap found (measured, not assumed):** "ek dukaan app banao jisme billing, stock, barcode scanner, udhaar khata, gst
+invoice aur whatsapp share ho" names six parts. `RequirementCoverage` read ONE ("payment", from "billing"): it knows a
+curated table of 24 surfaces. `enumeratedFeatureItems` already read all six, but only the size gates called it, to count.
+A part outside the table had no contract before the build and no check after it.
+**Class:** "what the user asked for" was a list of our categories, not their words.
+**Fix:** `src/server/AgentV3/namedParts.ts`.
+- Up front: `renderNamedPartsContract` is the `named-parts` entry of the one request-notes list (`requestNotes.ts`), so
+  the architect, the fast lane, the one-shot lane and the planners all read the user's own numbered list.
+- At the end: `auditNamedParts` runs in the dispatcher's evaluation. A part no built file mentions is named back to the
+  BUILDER ("build it, or name the file that holds it"), at most twice a build.
+- Precision: a run counts only after an opener ("with", "jisme", "add", a colon) or as a bullet; complaints, restyles,
+  delete lists, declined parts ("no ads", "bina login") and pasted errors yield nothing. A part the curated table is
+  grading is left out, so nothing is listed twice.
+**Deliberately not done:** the end check never speaks to the user. "No file mentions it" is not "not built" (the user
+writes "kuan", the code says `well`). The curated table's CONFIRMED findings still reach the user as before.
+**Locked by:** `src/server/AgentV3/namedParts.test.ts` (19 tests, incl. a source guard on the dispatcher wiring and the
+request-notes entry; the route-wiring guard was reverted-and-failed before the contract moved into the notes list).
+**Watch on the next real build:** a request that lists parts shows "THE PARTS THE USER NAMED" in the builder's first
+prompt; a build that drops one shows "Named by the user, and no file in this build mentions it" in its evaluation.
+**Open, honest:** no live build has run with this yet; a non-Latin-script part is contracted but not word-checked.

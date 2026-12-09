@@ -13,8 +13,9 @@
 // complete, so the fix is not a 25th row: every part the user names is carried by its own name.
 //
 // TWO HALVES (the 50/50 law):
-//   1. UP FRONT — `renderNamedPartsContract`: the builder is handed the user's own list, numbered, before the
-//      first file is written, and told to check each one off before it finishes.
+//   1. UP FRONT — `renderNamedPartsContract`, as the `named-parts` entry of the ONE request-notes list
+//      (requestNotes.ts), so the architect, the fast lane, the one-shot lane and the planners all read the user's
+//      own list, numbered, before the first file is written.
 //   2. AT THE END — `auditNamedParts`: when the builder asks for its evaluation, each part is looked for in the
 //      built file paths and bodies. A part NO word of which appears anywhere is named back to the builder.
 //
@@ -30,6 +31,7 @@
 
 import { enumeratedFeatureItems } from './enumeratedFeatures';
 import { isAffirmativelyRequested } from './featureRequest';
+import { looksLikeMachineError } from '../../lib/platformFixRequest';
 import { curatedLabelFor, requestedFeatureLabels } from './RequirementCoverage';
 
 /** Bound on how many parts are restated and audited: a runaway prompt must not crowd out the request itself. */
@@ -65,12 +67,36 @@ export function significantWords(part: string): string[] {
   return out;
 }
 
-/** The sentence or line of `request` that holds `part` (lower-cased), or '' when it is not found verbatim. */
-function sentenceHolding(request: string, part: string): string {
-  for (const s of request.toLowerCase().split(/[\n.!?।]+/)) {
-    if (s.includes(part)) return s;
+/**
+ * What turns a run of names into a list of parts TO HAVE: "an app WITH a, b and c", "jisme a, b aur c ho",
+ * "add a, b and c", "Features:". Without one, a comma run is a complaint ("button kaam nahi kar raha, screen
+ * blank hai"), a restyle ("make the header blue, the buttons round") or prose, and none of those names a part.
+ */
+const PARTS_OPENER = /\b(?:with|including|includes?|such as|having|has|have|contains?|add|adding|plus|jisme|jismein|jisme[iy]n|jinme|jinmein|usme|usmein|isme|ismein|ke saath|daalo|dalo|jodo|jod do)\b|:/i;
+/** The same openers in Devanagari, where `\\b` does not see a word edge. */
+const PARTS_OPENER_INDIC = /जिसमें|जिसमे|जिनमें|इसमें|उसमें|के साथ|जोड़ो|डालो/;
+/** A bullet or numbered line: one part per line, the list form a written spec uses. */
+const BULLET = /^\s*(?:[-*•]|\d{1,3}[.)])\s+\S/;
+/** A fault being described, not a part being asked for. */
+const COMPLAINT = /\b(?:undefined|null|nan|exception|typeerror|referenceerror|not working|doesn'?t work|kaam nahi|nahi kar|nahi ho|nahi chal|nahi dikh|nahi aa|crash(?:es|ed|ing)?|blank|broken|slow|toot)\b/i;
+
+/**
+ * Where a part sits in the request: the text of its own sentence BEFORE it, and whether its line is a bullet.
+ * null when the part is not found verbatim, in which case nothing can be said about how it was asked for.
+ */
+function placeOf(request: string, part: string): { before: string; sentence: string; bullet: boolean } | null {
+  const lines = request.toLowerCase().split('\n');
+  for (let n = 0; n < lines.length; n++) {
+    const line = lines[n];
+    const lineAt = line.indexOf(part);
+    if (lineAt < 0) continue;
+    const sentences = line.split(/[.!?।]+/);
+    const sentence = sentences.find((x) => x.includes(part)) ?? line;
+    const bullet = BULLET.test(line);
+    // A bullet under a heading that ends in a colon inherits nothing it needs: the bullet itself is the signal.
+    return { before: sentence.slice(0, sentence.indexOf(part)), sentence, bullet };
   }
-  return '';
+  return null;
 }
 
 /**
@@ -81,22 +107,29 @@ function sentenceHolding(request: string, part: string): string {
  *     curated table uses (`isAffirmativelyRequested`), which also stands down for a platform-composed fix request;
  *   • a part listed under a removal ("remove the banner, footer and sidebar") — the whole sentence is a delete list;
  *   • a part the curated table is already grading for this request, so nothing is asked for or reported twice;
- *   • a part with no word that could be looked for ("good design").
+ *   • a part with no word that could be looked for ("good design");
+ *   • a run that is not a list of parts to HAVE: it needs an opener before it ("with", "jisme", "add", a colon) or
+ *     a bullet of its own. 🔴 A FALSE POSITIVE HERE IS AN ORDER to the builder, so a complaint, a restyle or an
+ *     error message must never read as one.
  */
 export function namedPartsOf(request: string): string[] {
   const req = String(request ?? '');
   if (!req.trim()) return [];
+  // A pasted error is evidence of a fault, never a list of parts, whatever punctuation it carries.
+  if (looksLikeMachineError(req)) return [];
   const graded = new Set(requestedFeatureLabels(req));
   const out: string[] = [];
   for (const part of enumeratedFeatureItems(req)) {
     if (out.length >= MAX_NAMED_PARTS) break;
     if (significantWords(part).length === 0) continue;
     if (LEADING_NEGATION.test(part.trim())) continue;
-    const sentence = sentenceHolding(req, part);
-    if (sentence) {
-      if (REMOVAL.test(sentence)) continue;
-      if (!isAffirmativelyRequested(req, new RegExp(escapeRe(part), 'i'))) continue;
-    }
+    if (COMPLAINT.test(part)) continue;
+    const place = placeOf(req, part);
+    if (!place) continue;
+    if (!place.bullet && !PARTS_OPENER.test(place.before) && !PARTS_OPENER_INDIC.test(place.before)) continue;
+    if (COMPLAINT.test(place.before)) continue;
+    if (REMOVAL.test(place.sentence)) continue;
+    if (!isAffirmativelyRequested(req, new RegExp(escapeRe(part), 'i'))) continue;
     const label = curatedLabelFor(part);
     if (label && graded.has(label)) continue;
     out.push(part);
@@ -120,16 +153,6 @@ export function renderNamedPartsContract(request: string): string {
     'not leave one out quietly. Before you finish, go down this list and find each part in the code you wrote.',
     'If one truly cannot be built in this app, say so plainly in your reply, by its name.',
   ].join('\n');
-}
-
-/**
- * Both up-front contracts as one block: the curated one (already rendered by the caller's own table) and the
- * user's named parts. One call for the build route, so the handler gains no step of its own.
- */
-export function withNamedPartsContract(curatedContract: string, request: string): string {
-  let named = '';
-  try { named = renderNamedPartsContract(request); } catch { named = ''; }
-  return [curatedContract, named].filter((s) => typeof s === 'string' && s.trim()).join('\n\n');
 }
 
 export interface NamedPartsAudit {

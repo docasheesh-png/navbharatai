@@ -96,6 +96,7 @@ import { namedNonSmartphone, nonSmartphoneBuildRule } from './deviceTarget';
 import { thirdPartyLimitAsked, thirdPartyLimitsBuilderNote, type OwnAdNetwork } from './thirdPartyLimits';
 import { analyzeRequirementGaps } from '../lib/RequirementGapAnalyzer';
 import { BUG_HUNT_TURN_BRIEF } from './optionalBugHunt';
+import { renderNamedPartsContract } from './namedParts';
 
 export interface RequestNoteInputs {
   /** The user's words for this turn. */
@@ -140,6 +141,11 @@ export function offerAcceptedBuilderNote(offerAccepted: boolean | undefined): st
   return 'CONFIRMED BY THE USER: they were already offered this exact build and answered yes. Do not ask them to confirm the scope, '
     + 'style or defaults again, and do not end your turn with a question — pick sensible defaults, build the app, and say in one '
     + 'closing line which defaults you chose. Ask only if something is impossible without their answer.';
+}
+
+/** The named-parts contract, never able to fail a build. */
+function namedPartsNote(prompt: string): string {
+  try { return renderNamedPartsContract(prompt); } catch { return ''; }
 }
 
 /** The list, the joined text, and every fact the notes were derived from. */
@@ -216,6 +222,9 @@ export function requestNotesFor(input: RequestNoteInputs): RequestNotesResult {
     { code: 'device', text: keypadPhone ? nonSmartphoneBuildRule(keypadPhone.device, keypadPhone.kind) : '' },
     { code: 'third-party-limits', text: thirdPartyLimitsBuilderNote(thirdPartyLimitAsk, players, input.thirdPartyOwnAds ?? []) },
     { code: 'offer-accepted', text: offerAcceptedBuilderNote(input.offerAccepted) },
+    // The parts the user named in their own words (namedParts.ts): here, so EVERY lane that plans or writes reads the
+    // same list. An import brings its own app; a hunt's list of faults names nothing to build.
+    { code: 'named-parts', text: input.importTurn || input.bugHuntAskedByUser === true ? '' : namedPartsNote(input.prompt) },
   ];
 
   return {

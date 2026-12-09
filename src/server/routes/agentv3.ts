@@ -91,7 +91,6 @@ import { startPreviewAfterSeed, SEED_PREVIEW_HANDOFF, seedRecipeTimes } from '..
 import { megaRoadmapSystemPrompt, megaRoadmapUserPrompt, parseMegaRoadmap, roadmapGuardrail, summarizeRoadmapForDiag, publicRoadmapView, milestoneBuildPrompt, milestoneLaneRequest, type MegaRoadmap } from '../lib/megaRoadmap';
 import { saveMegaRoadmap, loadMegaRoadmap, type StoredMegaRoadmap } from '../AgentV3/MegaRoadmapStore';
 import { renderRequestedFeatureContract, requestedFeatureLabels } from '../AgentV3/RequirementCoverage';
-import { withNamedPartsContract } from '../AgentV3/namedParts';
 import { requestForChecks } from '../AgentV3/requestForChecks';
 import { offerBugHunt, bugHuntReviewScope } from '../AgentV3/optionalBugHunt';
 import { isKitFile as isGameKitFile, growthRequestFor } from '../AgentV3/growthGuard';
@@ -18673,7 +18672,7 @@ async function noteBuildOutcome(
       // what the user themselves said, and only features the end-of-build audit will grade. A request
       // naming no known surface yields '' and leaves buildPrompt byte-identical.
       try {
-        const contract = withNamedPartsContract(renderRequestedFeatureContract(confirmedContractLabels(featureLists, featureConfirmation), prompt), prompt);
+        const contract = renderRequestedFeatureContract(confirmedContractLabels(featureLists, featureConfirmation), prompt);
         if (contract) buildPrompt = `${contract}\n\n---\n\n${buildPrompt}`;
       } catch { /* the contract is best-effort — a fault here must never affect the build */ }
 

@@ -2,10 +2,11 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  namedPartsOf, renderNamedPartsContract, withNamedPartsContract, auditNamedParts, namedPartsNudge,
+  namedPartsOf, renderNamedPartsContract, auditNamedParts, namedPartsNudge,
   significantWords, MAX_NAMED_PARTS, MAX_REPORTED_UNTRACED,
 } from './namedParts';
 import { requestedFeatureLabels } from './RequirementCoverage';
+import { requestNotesFor } from './requestNotes';
 
 // The request that showed the gap: six named parts, of which the curated table read exactly one.
 const DUKAAN = 'ek dukaan app banao jisme billing, stock, barcode scanner, udhaar khata, gst invoice aur whatsapp share ho';
@@ -39,6 +40,21 @@ describe('namedPartsOf — the user\'s own list, not our categories', () => {
     expect(parts.join('|')).not.toMatch(/ads/);
   });
 
+  it('a complaint, a restyle and an error message are not lists of parts', () => {
+    expect(namedPartsOf('button kaam nahi kar raha, screen blank hai, aur app crash ho raha hai')).toEqual([]);
+    expect(namedPartsOf('make the header blue, the buttons round and the font bigger')).toEqual([]);
+    expect(namedPartsOf('change colors to red, green and blue')).toEqual([]);
+    expect(namedPartsOf('the app is slow, ugly and confusing')).toEqual([]);
+    expect(namedPartsOf('TypeError: x is undefined at foo, bar, baz')).not.toContain('x is undefined at foo');
+    expect(namedPartsOf('fix the login, signup and cart bugs')).toEqual([]);
+  });
+
+  it('reads a list in Hinglish and a bulleted spec', () => {
+    expect(namedPartsOf('gta jaisa game banao jisme gaadi, police, bandook aur helicopter ho')).toEqual(['gaadi', 'police', 'bandook', 'helicopter']);
+    expect(namedPartsOf('recipe app\n- ingredient scaler\n- shopping list\n- cooking timer\n- voice read-aloud')).toEqual(
+      ['ingredient scaler', 'shopping list', 'cooking timer', 'voice read-aloud']);
+  });
+
   it('a request that names no parts yields nothing', () => {
     expect(namedPartsOf('todo app banao')).toEqual([]);
     expect(namedPartsOf('')).toEqual([]);
@@ -61,14 +77,6 @@ describe('renderNamedPartsContract — handed to the builder before the first fi
 
   it('is empty for a request naming no parts, so that prompt is unchanged', () => {
     expect(renderNamedPartsContract('todo app banao')).toBe('');
-    expect(withNamedPartsContract('', 'todo app banao')).toBe('');
-    expect(withNamedPartsContract('CURATED', 'todo app banao')).toBe('CURATED');
-  });
-
-  it('joins the curated contract and the named parts', () => {
-    const both = withNamedPartsContract('CURATED', QUIZ);
-    expect(both.startsWith('CURATED\n\n')).toBe(true);
-    expect(both).toContain('1. leaderboard');
   });
 });
 
@@ -125,8 +133,17 @@ describe('auditNamedParts — looked for in what was built', () => {
 describe('the named parts reach the build — source guard', () => {
   const read = (rel: string): string => readFileSync(join(__dirname, rel), 'utf8');
 
-  it('the build route hands the builder the named-parts contract', () => {
-    expect(read('../routes/agentv3.ts')).toMatch(/withNamedPartsContract\(renderRequestedFeatureContract\(/);
+  it('the contract is a request note, so every lane reads it', () => {
+    const notes = (prompt: string, extra: Partial<Parameters<typeof requestNotesFor>[0]> = {}) => requestNotesFor({
+      prompt, planningText: prompt, newBuild: true, editing: false, importTurn: false, framework: 'react', ...extra,
+    });
+    const built = notes(QUIZ);
+    expect(built.notes.find((n) => n.code === 'named-parts')?.text).toContain('1. leaderboard');
+    expect(built.text).toContain('THE PARTS THE USER NAMED');
+    // An edit names parts too: "add dark mode, pdf export and a qr scanner".
+    expect(notes('add dark mode, pdf export and a qr scanner', { newBuild: false, editing: true }).text).toContain('pdf export');
+    expect(notes(QUIZ, { importTurn: true }).notes.find((n) => n.code === 'named-parts')?.text).toBe('');
+    expect(notes('todo app banao').notes.find((n) => n.code === 'named-parts')?.text).toBe('');
   });
 
   it('the evaluation audits them and shows the builder the result', () => {

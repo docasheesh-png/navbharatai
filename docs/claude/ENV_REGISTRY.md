@@ -5604,3 +5604,9 @@ NEW build whose genre-registry family is played with Left / Right pads (platform
 (`src/server/routes/agentv3.ts`, `src/server/lib/touchLayoutChoiceWriter.ts`) writes `{ movement: 'pads' }` into that file,
 only when it is byte-exact the neutral kit version. Edit turns never write it, and a kit refresh only ever brings the
 neutral file, so an existing game's controls never change. `off` switches it off (new builds keep the joystick).
+
+- **`AGENTV3_OUTSIDE_HOST_IGNORE`** (2026-12-09, failedbr #2622) — NOT set; default ON; `off` reverts. When on, a console
+  line that says only that an address OUTSIDE the preview could not be found (`net::ERR_NAME_NOT_RESOLVED` and its
+  no-route / no-network siblings; never localhost, the preview's own host, a `.js` / `.css` URL, an HTTP status or
+  `ERR_FAILED`) does not judge a render check and does not start a runtime repair. The user is told the address once
+  (`PREVIEW_OUTSIDE_HOST_UNREACHABLE`). Code: `renderCheckConsole.ts` → `splitUnreachableHosts`, `judgeRenderConsole`.

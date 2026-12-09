@@ -7545,7 +7545,9 @@ Timeouts and anything after a first usable answer are unchanged. Kill switch `SU
 **Q-3791 — the key names existed only inside a refusal.** Fix: the `saved-keys` request note tells every lane the names
 before it writes. **Locked by** `tests/aBlockedEnvReadNamesTheKeys.test.ts` (reverted-and-failed) and the note census.
 
-**#2622 is still NOT COMPLETE:** Q-3789 OPEN (needs the admin's decision), Q-3792 BLOCKED, Q-3793 OPEN.
+**#2622:** Q-3787, Q-3788 merged or in PR; Q-3790, Q-3791 in this PR; Q-3789 BLOCKED on the admin's choice (the cap's
+verdict depends on what was running when it fired: #2621 delivered, #2622 RED; fixing it changes who is charged);
+Q-3792 BLOCKED (truncated report). Remaining with no state: none.
 
 **Q-3797 — "we could not reach it" and "it is not there" were one fact.** Both builds were wired to a saved database
 address whose name no longer existed; the probe's "could not check" status is never shown, so the first sign was a

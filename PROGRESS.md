@@ -7530,3 +7530,19 @@ excepted. **Fix:** a tool younger than `CAP_CUT_MAX_SECS` (60 s) when BUILD_TIME
 stays the named culprit. **Locked by:** `tests/aToolTheUserStoppedDidNotHang.test.ts` (reverted-and-failed, 2 failures).
 **Also recorded:** Q-3794, a CI-only failure of the Athree robot check's 8 s budget (not this session's area).
 **#2622 is still NOT COMPLETE:** Q-3789, Q-3790, Q-3791 OPEN; Q-3792 BLOCKED; Q-3793 OPEN.
+
+## 2026-12-09 — Q-3790 and Q-3791 (failedbr #2622), and the autopsy of #2621
+
+**#2621 autopsy** (new build of the same doctors' app, cut at the 25-minute cap): the same three classes as #2622.
+The cap came from the repair of a render that was not broken (Q-3787, merged in #4736). New rows: Q-3795 to Q-3799.
+
+**Q-3790 — Surplus asked a model that had answered unusably a third and fourth time.** Root: the un-bench, written for
+blips, ran on a failure a retry cannot change. Fix: before a first usable answer, when every benched model failed only in
+ways that will not pass, Surplus stands down and the ladder starts (`standsDownBeforeFirstAnswer`, `willNotPass`).
+Timeouts and anything after a first usable answer are unchanged. Kill switch `SURPLUS_STAND_DOWN_BEFORE_FIRST_ANSWER=off`.
+**Locked by** `surplusStandsDownBeforeItsFirstAnswer.test.ts` (reverted-and-failed).
+
+**Q-3791 — the key names existed only inside a refusal.** Fix: the `saved-keys` request note tells every lane the names
+before it writes. **Locked by** `tests/aBlockedEnvReadNamesTheKeys.test.ts` (reverted-and-failed) and the note census.
+
+**#2622 is still NOT COMPLETE:** Q-3789 OPEN (needs the admin's decision), Q-3792 BLOCKED, Q-3793 OPEN.

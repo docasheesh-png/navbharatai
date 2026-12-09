@@ -96,6 +96,7 @@ import { namedNonSmartphone, nonSmartphoneBuildRule } from './deviceTarget';
 import { thirdPartyLimitAsked, thirdPartyLimitsBuilderNote, type OwnAdNetwork } from './thirdPartyLimits';
 import { analyzeRequirementGaps } from '../lib/RequirementGapAnalyzer';
 import { BUG_HUNT_TURN_BRIEF } from './optionalBugHunt';
+import { savedKeyNamesBuilderNote } from './CommandGovernance';
 import { renderNamedPartsContract } from './namedParts';
 
 export interface RequestNoteInputs {
@@ -125,6 +126,8 @@ export interface RequestNoteInputs {
   offerAccepted?: boolean;
   /** The user pressed "Find and fix bugs" (optionalBugHunt.ts): the turn's job is a hunt over the whole app. */
   bugHuntAskedByUser?: boolean;
+  /** The NAMES of the keys this app was given from the user's vault (never a value). */
+  savedKeyNames?: readonly string[];
 }
 
 /**
@@ -225,6 +228,8 @@ export function requestNotesFor(input: RequestNoteInputs): RequestNotesResult {
     // The parts the user named in their own words (namedParts.ts): here, so EVERY lane that plans or writes reads the
     // same list. An import brings its own app; a hunt's list of faults names nothing to build.
     { code: 'named-parts', text: input.importTurn || input.bugHuntAskedByUser === true ? '' : namedPartsNote(input.prompt) },
+    // Which keys the app has, by name (Q-3791): told up front so no lane has to ask `.env` and be refused.
+    { code: 'saved-keys', text: savedKeyNamesBuilderNote(input.savedKeyNames ?? []) },
   ];
 
   return {

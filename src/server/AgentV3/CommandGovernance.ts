@@ -585,10 +585,37 @@ export function governanceNote(risk: CommandRisk): string {
  * command was asking: the NAMES of the keys this app has saved (never a value), and that `.env.example` can be read on
  * its own. '' for any other block. PURE.
  */
+/** Key NAMES fit to print: shaped like an env name, unique, sorted. Callers pass keys only, never a value. PURE. */
+export function printableKeyNames(savedKeyNames: readonly string[]): string[] {
+  return [...new Set((savedKeyNames ?? []).filter((n) => typeof n === 'string' && /^[A-Z_][A-Z0-9_]*$/i.test(n)))].sort();
+}
+
 export function envReadBlockedRemedy(reasons: readonly string[], savedKeyNames: readonly string[]): string {
   if (!reasons.some((r) => /\.env secrets file/.test(r))) return '';
-  const names = [...new Set(savedKeyNames.filter((n) => /^[A-Z_][A-Z0-9_]*$/i.test(n)))].sort();
+  const names = printableKeyNames(savedKeyNames);
   return `\n\nThe keys this app has saved (names only, values are never shown): ${names.length ? names.join(', ') : 'none yet'}. `
     + 'A key that is not listed has not been given — show the honest "add your key" notice for it. '
     + 'To see the template, read .env.example on its own (cat .env.example).';
+}
+
+/** The most key names one note carries; a vault larger than this is summarised, never dumped. */
+export const MAX_SAVED_KEY_NAMES_IN_NOTE = 40;
+
+/**
+ * 🔑 THE ANSWER, GIVEN BEFORE THE QUESTION (failedbr #2622, Q-3791). `envReadBlockedRemedy` answers a builder that
+ * has ALREADY tried to read `.env` and been refused. In #2622 that refusal fired twice in one build — once in the
+ * build lane (a `sed` over `.env` that printed names only: the builder asking for exactly this) and again fifteen minutes
+ * later, after the render check. A refusal that answers is the heal; this is the
+ * prevention: every lane is told the names before it writes, so the command is never needed. '' when the app has no
+ * saved key (the prompt is then byte-identical to before). Names only — a value never enters this function. PURE.
+ */
+export function savedKeyNamesBuilderNote(savedKeyNames: readonly string[]): string {
+  const names = printableKeyNames(savedKeyNames);
+  if (names.length === 0) return '';
+  const shown = names.slice(0, MAX_SAVED_KEY_NAMES_IN_NOTE);
+  const more = names.length - shown.length;
+  return 'THE KEYS THIS APP HAS SAVED (names only): ' + shown.join(', ') + (more > 0 ? `, and ${more} more` : '') + '. '
+    + 'Their values are already in .env, which the platform writes and you cannot read — do not cat, grep or sed it; '
+    + 'you have the whole answer here. Read a key in code by its name. A key that is not in this list has not been '
+    + 'given: show the honest "add your key" notice for it. .env.example can be read on its own.';
 }

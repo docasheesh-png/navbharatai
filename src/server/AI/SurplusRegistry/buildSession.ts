@@ -186,6 +186,15 @@ export async function createSurplusBuildSession(options: {
       let attemptNotices = 0;
       const authorizedFallbacks = new WeakSet<object>();
       const marketRefusedPermits = new WeakSet<object>();
+      /** Would the dispatch plan accept this model now? The same checks `authorize` makes, so a model is named next only if a turn can go to it (Q-3796). */
+      function canDispatch(candidate: string, workload: Workload, at: number): boolean {
+        try {
+          const plan = planSurplusDispatchCandidate(eligibleSnapshot(initialState, workload, at, candidate, benchedModels), initialState.reviews, workload, at, initialState.floorContract);
+          if (plan.status !== 'estimated_candidate' || !plan.selection) return false;
+          const review = capability(initialState, plan.selection, at, workload);
+          return !(isSurplusClaudeFamily(candidate) && (surplusFloorOfBuildBaseUrl(review.endpoint) ?? -1) < SURPLUS_CLAUDE_MIN_DISCOUNT_PCT);
+        } catch { return false; }
+      }
       async function authorize(params: RunTurnParams, previous?: SurplusTurnPermit) {
           if (terminalPolicyFailure) throw terminalPolicyFailure;
           // Q-3464: the route refused two different models — no further Surplus call in this build (the trip is per build).
@@ -336,6 +345,7 @@ export async function createSurplusBuildSession(options: {
           failuresByModel.set(permit.model, failures);
           if (willNotPass(failure)) unusableAnswersByModel.set(permit.model, (unusableAnswersByModel.get(permit.model) ?? 0) + 1);
           const bench = !terminalPolicyFailure && !marketRefusal && (failures >= SURPLUS_FAILURES_BEFORE_BENCH || refusedOutright(failure?.httpStatus));
+          let noOtherModel = false;
           if (bench) {
             benchedModels.add(permit.model);
             if (model === permit.model) {
@@ -343,15 +353,18 @@ export async function createSurplusBuildSession(options: {
               // sellers had just refused (remembered 20 min), so the next turn had nothing to dispatch to and fell to Weak.
               const at = now();
               const fillable = (initialState.snapshot?.offers ?? []).filter(o => !surplusPairRefused(o.model, o.providerId, at)).map(o => o.model);
-              const alt = nextStrongestSurplusModel(fillable, benchedModels, options.tier);
-              if (alt) model = alt;
+              // Q-3796: and only a model the dispatch plan accepts. "The next turn moves to X" was written three times in
+              // one build about a model the plan then refused, so the bench was cleared and the same model ran again.
+              const workloadNow = issued.get(permit)?.workload ?? initialWorkload;
+              const alt = nextStrongestSurplusModel(fillable.filter(m => canDispatch(m, workloadNow, at)), benchedModels, options.tier);
+              if (alt) model = alt; else noOtherModel = true;
             }
           }
           // Q-3019 (failedbr #2478): a failed attempt was retried inside this session and reached the report only as a
           // slower "ok" call — the report said no engine wasted any time. It is now said, with codes only.
           attemptNotices++;
           notifyAttemptFailed(callbacks, { model: permit.model, stage: failure?.stage ?? 'dispatch', reason: failure?.reason ?? 'dispatch_failed',
-            attempt: failure?.attempt ?? 1, ...(typeof failure?.httpStatus === 'number' ? { httpStatus: failure.httpStatus } : {}), ...(failure?.engineCode ? { engineCode: failure.engineCode } : {}), ...(cause && cause !== 'unknown' ? { cause } : {}), benched: bench, ...(bench && !routeTrip && model !== permit.model ? { nextModel: model } : {}), ...(!bench && !terminalPolicyFailure && !routeTrip ? { sameModelRetry: true } : {}), ...(trippedNow ? { routeTripped: trippedNow } : {}) });
+            attempt: failure?.attempt ?? 1, ...(typeof failure?.httpStatus === 'number' ? { httpStatus: failure.httpStatus } : {}), ...(failure?.engineCode ? { engineCode: failure.engineCode } : {}), ...(cause && cause !== 'unknown' ? { cause } : {}), benched: bench, ...(bench && !routeTrip && model !== permit.model ? { nextModel: model } : {}), ...(bench && !routeTrip && noOtherModel ? { noOtherModel: true } : {}), ...(!bench && !terminalPolicyFailure && !routeTrip ? { sameModelRetry: true } : {}), ...(trippedNow ? { routeTripped: trippedNow } : {}) });
           if (retry) return { retry: true as const, receiptDurablyRecorded: true as const };
         },
         onProviderUsed: permit => { model = permit.model; answeredOnce = true; recordSurplusPairServed(permit.model, permit.providerId, now()); try { callbacks.onProviderUsed?.(permit); } catch { /* observation cannot hold the inference queue */ } },
@@ -432,6 +445,8 @@ export interface SurplusAttemptFailure {
   /** The model was taken out of this build's rotation — the next turn starts on another model, with a cold cache. */
   benched?: boolean;
   nextModel?: string;
+  /** The sticky model was benched and the dispatch plan accepts no other model (Q-3796): the report must not name a next one. */
+  noOtherModel?: boolean;
   /** The attempt's HTTP status when the engine answered with one (Q-3234). A refused request (not 2xx) is said as such. */
   httpStatus?: number;
   /** The engine's own code for a refusal (`no_sellers_for_model`, `minimum_discount_not_met`) — code-shaped only. */
@@ -527,7 +542,9 @@ export function describeSurplusAttemptFailure(f: SurplusAttemptFailure): string 
   const refused = typeof f.httpStatus === 'number' && (f.httpStatus < 200 || f.httpStatus >= 300);
   const parts = [`Surplus attempt ${f.attempt} on ${f.model} failed (${f.stage}: ${refused ? `the engine refused the request, HTTP ${f.httpStatus}${f.engineCode ? ` (code ${f.engineCode})` : ''}` : f.reason}${f.cause ? `, cause ${f.cause}` : ''})`];
   if (typeof f.elapsedMs === 'number') parts.push(`after ${Math.round(f.elapsedMs / 100) / 10}s`);
-  if (f.benched) parts.push(f.nextModel ? `— ${f.model} is benched for this build; the next turn moves to ${f.nextModel}, whose cache is cold` : `— ${f.model} is benched for this build`);
+  if (f.benched) parts.push(f.nextModel ? `— ${f.model} is benched for this build; the next turn moves to ${f.nextModel}, whose cache is cold`
+    : f.noOtherModel ? `— ${f.model} has failed enough to be benched, and no other model can be dispatched: the next turn either asks it again or leaves Surplus`
+    : `— ${f.model} is benched for this build`);
   if (f.sameModelRetry) parts.push(`— retried on the same model (its cache stays warm); a second failure benches it`);
   if (typeof f.retryInMs === 'number') parts.push(`— retrying in ${Math.round(f.retryInMs / 1000)}s`);
   if (f.routeTripped) parts.push(`· ${describeSurplusRouteTrip(f.routeTripped)}`);

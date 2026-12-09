@@ -101,7 +101,9 @@ describe('Q-3019: a model is benched only at its second failure in the build (wa
       expect(r.text).toBe('done');
       expect(seen.map(f => [f.benched, f.sameModelRetry ?? false])).toEqual([[false, true], [true, false]]);
       expect(describeSurplusAttemptFailure(seen[0])).toMatch(/retried on the same model/);
-      expect(describeSurplusAttemptFailure(seen[1])).toMatch(/model-a is benched for this build/);
+      // Q-3796: model-a is the only model, and this same turn then answers on it. "Benched for this build" was not true.
+      expect(seen[1].noOtherModel).toBe(true);
+      expect(describeSurplusAttemptFailure(seen[1])).toMatch(/model-a has failed enough to be benched, and no other model can be dispatched/);
     } finally { delete process.env.SURPLUS_TURN_RETRIES; }
   });
 });

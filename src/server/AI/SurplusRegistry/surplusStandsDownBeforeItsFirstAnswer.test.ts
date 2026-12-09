@@ -7,7 +7,7 @@
 // Reversion: drop the `standsDownBeforeFirstAnswer` line from `authorize` and the first test dispatches four times.
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('../../lib/aiMaintenance', () => ({ assertAiAvailable: vi.fn(async () => {}), aiMaintenanceStore: { onChange: () => () => {} }, AiMaintenanceError: class extends Error {} }));
-import { createSurplusBuildSession, standsDownBeforeFirstAnswer, isUnusableAnswer, willNotPass, type SurplusAttemptFailure, type SurplusReviewedAdapter, type SurplusReviewedState } from './buildSession';
+import { createSurplusBuildSession, describeSurplusAttemptFailure, standsDownBeforeFirstAnswer, isUnusableAnswer, willNotPass, type SurplusAttemptFailure, type SurplusReviewedAdapter, type SurplusReviewedState } from './buildSession';
 
 // The same reviewed-state fixture as surplusUnsettledAbsorb.test.ts.
 const now = 1800000000000;
@@ -143,5 +143,39 @@ describe('before its first good answer, Surplus does not ask a model that answer
       for (let turn = 0; turn < 4; turn++) await expect(runner.runTurn(params)).rejects.toThrow();
       expect(dispatches(adapter)).toBe(4);
     } finally { vi.unstubAllEnvs(); }
+  });
+});
+
+// 🗣 Q-3796 (failedbr #2621 and #2622). The report said "the next turn moves to <model>" three times in one build; the
+// dispatch plan refused that model each time, the bench was cleared and the same model ran again. A next model is named
+// only when the plan accepts it. Reversion: drop the `canDispatch` filter and the first test names model-b.
+describe('a next model is named only when a turn can go to it (Q-3796)', () => {
+  it('the model listed next has no usable review: no next model is named, and the notice says so', async () => {
+    const s = scripted(['model-a', 'model-b'], ['timeout', 'timeout', 'ok']);
+    const st = await s.adapter.readState();
+    // model-b is offered, but its capability review has run out: the plan will not dispatch to it.
+    for (const c of st.capabilities) if (c.model === 'model-b') (c as { expiresAt: number }).expiresAt = now - 1;
+    const session = await s.make();
+    const seen: SurplusAttemptFailure[] = [];
+    const runner = session!.runner({ onAttemptFailed: f => seen.push(f) });
+    await runner.runTurn(params).catch(() => undefined);
+    await runner.runTurn(params).catch(() => undefined);
+    const benched = seen.find(f => f.benched);
+    expect(benched).toBeDefined();
+    expect(benched!.nextModel).toBeUndefined();
+    expect(benched!.noOtherModel).toBe(true);
+    expect(describeSurplusAttemptFailure(benched!)).not.toMatch(/the next turn moves to/);
+    expect(describeSurplusAttemptFailure(benched!)).toMatch(/no other model can be dispatched/);
+  });
+  it('a model the plan accepts is still named, and the next turn really runs on it', async () => {
+    const s = scripted(['model-a', 'model-b'], ['timeout', 'timeout', 'ok']);
+    const session = await s.make();
+    const seen: SurplusAttemptFailure[] = [];
+    const runner = session!.runner({ onAttemptFailed: f => seen.push(f) });
+    let last: { model?: string } | undefined;
+    for (let turn = 0; turn < 3 && !last; turn++) last = await runner.runTurn(params).catch(() => undefined) as { model?: string } | undefined;
+    const benched = seen.find(f => f.benched);
+    expect(benched?.nextModel).toBe('model-b');
+    expect(last?.model).toBe('model-b');
   });
 });

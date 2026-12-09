@@ -324,6 +324,16 @@ export function usersWordFor(label: string, request: string): string | null {
   return label.toLowerCase().includes(word) ? null : word;
 }
 
+/**
+ * The curated label a short piece of text names, or null. Lets a reader of the user's own named parts
+ * (namedParts.ts) leave out the ones this table is already grading. PURE.
+ */
+export function curatedLabelFor(text: string): string | null {
+  const t = String(text ?? '');
+  if (!t.trim()) return null;
+  return FEATURES.find((f) => featureAskedFor(t, f))?.label ?? null;
+}
+
 /** Bound on how many features the contract restates. The audit is unbounded; only the prompt is. */
 export const MAX_CONTRACT_FEATURES = 12;
 

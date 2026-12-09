@@ -1866,6 +1866,10 @@ function locatorExpr(t: Target): string {
  * "New". Anchored at the start of the label so "Add to cart" style side-effects are still subject to
  * `NEVER_PRESS`, which is checked as well. Pure data, handed to the runner as a pattern.
  */
+/** A real 1x1 PNG. A picture input in a journey's form is given this, so a form that needs a photo can be submitted (Q-3801). */
+export const JOURNEY_IMAGE_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+/** The start of the note for a form submitted with a required field the check could not fill. */
+export const JOURNEY_REQUIRED_LEFT_EMPTY_NOTE = 'the form has a required field this check could not fill, so its refusal says nothing about saving (';
 export const JOURNEY_OPENER = /^[+＋\s]*(?:add|new|create|compose|write)\b/i;
 
 export function journeyScript(previewUrl: string, journeys: readonly Journey[], marker: string, opts: { storageState?: string | null } = {}): string {
@@ -1903,7 +1907,7 @@ const browser = await chromium.launch({ args: ${JSON.stringify(SANDBOX_BROWSER_A
 for (const j of journeys) {
   // 'unreachable' is the DEFAULT, not a failure state. A journey that never got to press anything has
   // told us nothing about the app, and reporting that as a defect would be an invented alarm.
-  const out = { id: j.id, kind: j.kind, route: j.route, verdict: 'unreachable', step: 'load', note: '', errors: [] };
+  const out = { id: j.id, kind: j.kind, route: j.route, verdict: 'unreachable', step: 'load', note: '', errors: [], filled: 0, absent: 0, attached: 0, leftEmpty: [], pressed: '' };
   const page = await browser.newPage(j.pageOpts);
   // No pointer lock under automation (Q-3380): a journey clicks the app, and a game that locks the pointer on that
   // click would flood this headless page with synthetic input. The shared stub, before any app code runs.
@@ -1987,7 +1991,7 @@ for (const j of journeys) {
     let filled = 0;
     for (const f of j.fields(page)) {
       const el = f.locator().first();
-      if (await el.count() === 0) continue;
+      if (await el.count() === 0) { out.absent++; continue; }
       // A dropdown is CHOSEN from, never typed into: fill() on a select throws "Element is not an
       // <input>, <textarea> or [contenteditable] element", which is how a working onboarding form was
       // once reported as a journey nobody could reach (autopsy d829b523). The first real option is
@@ -2003,10 +2007,35 @@ for (const j of journeys) {
       await el.fill(f.value, { timeout: 4000 });
       filled++;
     }
+    out.filled = filled;
     if (filled === 0) { out.note = 'none of the form fields were present on the running page'; throw new Error('no-fields'); }
     out.step = 'submit';
     const btn = j.submit(page).first();
     if (await btn.count() === 0) { out.note = 'the submit control was not present on the running page'; throw new Error('no-submit'); }
+    out.pressed = String(await btn.evaluate((n) => (n.innerText || n.getAttribute('aria-label') || n.getAttribute('title') || n.getAttribute('value') || '')).catch(() => '')).trim().slice(0, 60);
+    // Q-3801 (report 2623). A post form that needs a photo was submitted WITHOUT one, because a file
+    // input has nothing to type into — and the app's correct refusal was then reported as the app's
+    // failure. Every picture input in the submit control's own form is given one small real image, so
+    // the journey a user would make is the journey that runs. A file input that asks for something
+    // else (a PDF, a spreadsheet) is left alone and named in the result.
+    const ownForm = btn.locator('xpath=ancestor::form[1]');
+    const scope = (await ownForm.count()) > 0 ? ownForm : page.locator('body');
+    const pickers = scope.locator('input[type=file]');
+    const pickerCount = Math.min(await pickers.count(), 3);
+    for (let i = 0; i < pickerCount; i++) {
+      const picker = pickers.nth(i);
+      const accept = String(await picker.getAttribute('accept').catch(() => '') || '').toLowerCase();
+      if (accept && !['image', 'png', 'jpg', 'jpeg', 'webp', '*/*'].some((w) => accept.includes(w))) continue;
+      const ok = await picker.setInputFiles({ name: 'journey-check.png', mimeType: 'image/png', buffer: Buffer.from(${JSON.stringify(JOURNEY_IMAGE_BASE64)}, 'base64') }, { timeout: 4000 }).then(() => true).catch(() => false);
+      if (ok) out.attached++;
+    }
+    if (out.attached > 0) await page.waitForTimeout(300);
+    // What the form still has EMPTY at the moment it is submitted: a required control nothing filled.
+    out.leftEmpty = await scope.locator('input, textarea, select').evaluateAll((els) => els
+      .filter((e) => (e.required || e.getAttribute('aria-required') === 'true') && !e.disabled && e.type !== 'hidden'
+        && (e.type === 'checkbox' || e.type === 'radio' ? !e.checked : e.type === 'file' ? e.files.length === 0 : String(e.value || '') === ''))
+      .slice(0, 5)
+      .map((e) => String(e.type || e.tagName).toLowerCase() + ':' + String(e.getAttribute('name') || e.getAttribute('aria-label') || e.getAttribute('placeholder') || e.id || '?').slice(0, 40))).catch(() => []);
     await btn.click({ timeout: 5000 });
     await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
     await page.waitForTimeout(400);
@@ -2016,7 +2045,11 @@ for (const j of journeys) {
     if (crashed > 0) { out.verdict = 'failed'; out.note = 'the app crashed into an error overlay after submitting'; }
     else if (j.kind === 'create-persists') {
       const appeared = await page.getByText(marker, { exact: false }).count();
-      if (appeared === 0) {
+      if (appeared === 0 && out.leftEmpty.length > 0) {
+        // The form was submitted with a required field this check could not fill. Its refusal is the
+        // form working, so nothing was learned about saving: unreachable, with the fields named.
+        out.note = ${JSON.stringify(JOURNEY_REQUIRED_LEFT_EMPTY_NOTE)} + out.leftEmpty.join(', ') + ')';
+      } else if (appeared === 0) {
         out.verdict = 'failed';
         out.note = 'the item was submitted but never appeared on the page';
       } else {
@@ -2060,6 +2093,34 @@ export interface JourneyResult {
   step: string;
   note: string;
   errors: string[];
+  /** What the runner actually did to the form (Q-3801). Absent on a result from an older runner. */
+  filled?: number;
+  /** Fields the source has that were not on the running page. */
+  absent?: number;
+  /** Picture inputs that were given the small check image. */
+  attached?: number;
+  /** Required controls still empty when the form was submitted, as `type:name`. */
+  leftEmpty?: string[];
+  /** The visible name of the control that was pressed to submit. */
+  pressed?: string;
+}
+
+/**
+ * One line of the report per journey: the verdict, and WHAT WAS DONE to reach it — which form, how many
+ * fields were filled, what was attached, what stayed empty and which control was pressed. Report 2623
+ * said only "the item was submitted but never appeared on the page", and from that line nobody could
+ * tell whether the app had failed or the check had. Pure; never throws.
+ */
+export function journeyDetailLine(r: JourneyResult, journey?: Pick<Journey, 'title'> | null): string {
+  const did: string[] = [];
+  if (journey?.title) did.push(journey.title);
+  if (typeof r.filled === 'number') did.push(`filled ${r.filled} field${r.filled === 1 ? '' : 's'}`);
+  if (r.absent) did.push(`${r.absent} not on the page`);
+  if (r.attached) did.push(`attached ${r.attached} image${r.attached === 1 ? '' : 's'}`);
+  if (r.leftEmpty && r.leftEmpty.length > 0) did.push(`required and left empty: ${r.leftEmpty.join(', ')}`);
+  if (r.pressed) did.push(`pressed "${r.pressed}"`);
+  const errors = r.errors && r.errors.length > 0 ? ` · page errors: ${r.errors.join(' | ')}` : '';
+  return `${r.verdict.toUpperCase()} ${r.route} (${r.step}) — ${r.note}${did.length > 0 ? ` · ${did.join('; ')}` : ''}${errors}`;
 }
 
 /** Only every planned create/reload journey passing establishes the blanket persistence claim. */

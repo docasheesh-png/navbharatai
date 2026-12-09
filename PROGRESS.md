@@ -7560,3 +7560,12 @@ registry (it left the undocumented baseline). **Locked by** `tests/aSavedAddress
 **Q-3800 fixed in this PR:** the reply said "verified READY (92/100)" and "it did not pass" together. The build-check
 lines no longer say "verified READY", and the browser's verdict now leads the reply. **Locked by**
 `tests/aRedGateOnRuntimeEvidenceIsToldToTheUser.test.ts` (a census over `src/server/AgentV3`; it found a sibling line).
+
+## 2026-12-09 — Q-3801: a form that needs a photo is given one, and the journey line says what was done
+
+- Report 2623 went RED on `JOURNEY_FAILED: the item was submitted but never appeared on the page`; the line named no form, field or control.
+- Root cause: the journey runner skips file inputs when it derives fields (nothing to type), so a post form that needs a photo was submitted without one. Its refusal was coded as the app's failure. The result object carried no record of what the runner did.
+- Fix (`journeyDerivation.ts`): picture inputs in the submit control's own form get a real 1x1 PNG; required controls still empty at submit are recorded, and "never appeared" with one of those is `unreachable`; `journeyDetailLine` writes the detail and the route calls it (the inline template is gone).
+- Sibling checked: `form-submit` journeys use the same fill path, so they get the image too. A non-image file input (PDF) is left alone and named.
+- Lock: `tests/aFormThatNeedsAPhotoIsGivenOne.test.ts` (10 tests, 3 in a real browser); reverted (image removed) and the browser test failed. All 53 journey test files pass (1059 tests).
+- Not proven: that #2623's form actually needed a photo. The report does not hold the app's files.

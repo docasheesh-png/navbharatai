@@ -262,7 +262,7 @@ import {
   a11yIssueCount, slowRouteCount,
 } from '../AgentV3/PageRouteCheck';
 import {
-  deriveJourneys, runnableJourneys, journeyScript, parseJourneyResults, persistenceEvidence, summarizeJourneys, noJourneyReason, appHasNoDataEntry, appOnlyShowsWhatItHolds, dataEntryEvidence,
+  deriveJourneys, runnableJourneys, journeyScript, parseJourneyResults, persistenceEvidence, summarizeJourneys, journeyDetailLine, noJourneyReason, appHasNoDataEntry, appOnlyShowsWhatItHolds, dataEntryEvidence,
   JOURNEY_TIMEOUT_MS, writesToUserDatabase,
 } from '../AgentV3/journeyDerivation';
 import {
@@ -24926,7 +24926,7 @@ async function noteBuildOutcome(
               code: !verdict.ran ? 'JOURNEY_NOT_RUN' : verdict.ok ? 'JOURNEY_PASSED' : 'JOURNEY_FAILED',
               message: verdict.summary,
               autoResolved: verdict.ok && verdict.ran,
-              detail: journeyResults.map((r) => `${r.verdict.toUpperCase()} ${r.route} (${r.step}) — ${r.note}`).join('\n'),
+              detail: journeyResults.map((r) => journeyDetailLine(r, journeys.find((j) => j.id === r.id))).join('\n'),
             });
             // SHOW THE USER THAT WE ACTUALLY CHECKED (gap analysis 2026-09-10). Everything above goes
             // into the ADMIN diagnostics report, which the user cannot open — so the hardest and most

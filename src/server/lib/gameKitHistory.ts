@@ -146,7 +146,8 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "8485f051de13c743d9914d6c6ecd6ef46808f2fe99df1ba36d6333f893f4f7fe",
     "e5fcde822ce5dc4ac06956eb6b2427b98155f1ed3a78a6d14127d172a4ccde4f",
     "75f42443ebdbeb625989fe9bd948ca300176d095a885be8cfcc325133e9a505f",
-    "4ca9cf4efbea030da52b99af3f5efcc39128b32acd70252ef68ada3ca8783a44"
+    "4ca9cf4efbea030da52b99af3f5efcc39128b32acd70252ef68ada3ca8783a44",
+    "4cc1bf6fa1f8db4ee6bbed2b9a7297ced542c8ecbab15d0a8148dcc33fd5364c"
   ],
   "src/game/GameCanvas.tsx": [
     "d707c9c039ba390af4e059e718d92d331a91b63b77ac6c05b051184892c9c0bb",
@@ -770,7 +771,8 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "8b781350ff34a439ece8752c93b658815654bf76386859abf0b8b6d19c2a57a9",
     "4a257f23baa23449907d55d8fa53d6f5f6b5258391ada6627ce4012c69423cb2",
     "4272a5a12e9946ac418334200fb189af295a665fd3a5feae07470f05bbc0bf7b",
-    "4baf13b983508153c5514c2aac50b8aefa21421689eeea0b7044cdcb19ebaef6"
+    "4baf13b983508153c5514c2aac50b8aefa21421689eeea0b7044cdcb19ebaef6",
+    "312a246091d398d1b707487ef6635e97afa852f415f98d4be058694b191112aa"
   ],
   "src/game/play/raceCustom.ts": [
     "fe09244ddc726a4a327996a103935738fd7f4190b7c012fd62a9f1db6bcdb3d0",
@@ -1001,7 +1003,8 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "ef888dd6c491fba748c93c0b8273dcb81e667a1ffe1a81ab8a8af0bfb85eda34",
     "fa5e80345154deea298259fdf2faece88acfd3d00cd27837b18e326fa5c32fc1",
     "6e8f39fbee158b078c1d7a534e2f8beccbd88a10afff79fd6cad913c09250b95",
-    "a274b8462733d04bbe83ae67eaeb6348b648b4e807b9c27a2b92ab69ec6157c2"
+    "a274b8462733d04bbe83ae67eaeb6348b648b4e807b9c27a2b92ab69ec6157c2",
+    "60026eab57c3771a59d9352ae0d2f3fd56a6a7855656280135b86ab915f394ff"
   ],
   "src/game/three/lighting.ts": [
     "7b1f89bdc9398b48a10fcc2fd1fb77a9577a2925dee1e14120857e5ac3e8be96"

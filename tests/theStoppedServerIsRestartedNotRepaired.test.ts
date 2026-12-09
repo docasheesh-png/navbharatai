@@ -92,7 +92,8 @@ describe('the wiring in routes/agentv3.ts', () => {
   });
 
   it('the final runtime verdict ignores a stopped server too', () => {
-    expect(src).toContain('const finSplit = partitionServerDown(filterActionableErrors(fin.errors), internalPreviewUrl(lastPreviewUrl));');
+    // Q-3787: the same read also drops an outside address that does not exist; the stopped-server split is unchanged.
+    expect(src).toContain('const finSplit = partitionServerDown(withoutUnreachableOutsideHosts(filterActionableErrors(fin.errors)), internalPreviewUrl(lastPreviewUrl));');
   });
 
   it('the reviewer gets its own signal and it is aborted when the review is over', () => {

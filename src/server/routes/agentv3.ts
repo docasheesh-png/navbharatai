@@ -26128,7 +26128,7 @@ async function noteBuildOutcome(
                 let afterCount: number | null = null;
                 try {
                   const cap = await actuator.getConsoleErrors!(workspaceId, fixStart);
-                  afterCount = cap.captured === false ? null : filterActionableErrors(cap.errors).length;
+                  afterCount = cap.captured === false ? null : withoutUnreachableOutsideHosts(filterActionableErrors(cap.errors)).length;
                 } catch { afterCount = null; /* unreadable console is unproven, never proof against */ }
                 const rj = judgeRuntimeRepair({ stillRenders: true, beforeCount: captured.length, afterCount });
                 if (rj.action === 'revert') {

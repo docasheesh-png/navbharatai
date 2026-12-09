@@ -103,9 +103,17 @@ describe('wiring — source guard', () => {
     expect(route).toMatch(/if \(n\.tellUser\) events\.emit\(/);
   });
 
-  it('the runtime auto-fix loop reads through it at both of its reads', () => {
-    expect(route.match(/withoutUnreachableOutsideHosts\(filterActionableErrors\(/g)?.length).toBe(2);
-    // …and no auto-fix read of the console goes around it.
-    expect(route).not.toMatch(/captured = filterActionableErrors\(cap\.errors\);/);
+  it('the runtime auto-fix loop reads through it at all three of its reads', () => {
+    // Before the repair, after it (the count a repair is judged by) and the final verdict. The first version of this
+    // fix missed the middle one: the baseline dropped the line and the after-count kept it, so a good repair could be
+    // judged to have added an error and be reverted (review of #4736).
+    expect(route.match(/withoutUnreachableOutsideHosts\(filterActionableErrors\(/g)?.length).toBe(3);
+    // CENSUS: inside the loop, no read of the console goes around it. A fourth read added bare fails here.
+    const start = route.indexOf('let runtimeServerRestarted = false;');
+    const end = route.indexOf('consoleReads.note({ captured: isAppConsoleCapture(fin,');
+    expect(start).toBeGreaterThan(0);
+    expect(end).toBeGreaterThan(start);
+    const bare = route.slice(start, end).match(/(?<!withoutUnreachableOutsideHosts\()filterActionableErrors\(/g) ?? [];
+    expect(bare).toEqual([]);
   });
 });

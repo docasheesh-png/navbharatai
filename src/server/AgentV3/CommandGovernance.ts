@@ -31,6 +31,17 @@ interface Rule {
   reason: string;
 }
 
+/** A real dotenv file as a path inside a command: `.env`, `.env.local`; never a template and never `process.env`. */
+const DOTENV_PATH = String.raw`(?:^|[\s/'"` + '`' + String.raw`=(,])\.env(?!\.(?:example|sample|template|dist|defaults?)\b)(?:\.[A-Za-z0-9_.-]+)?(?![A-Za-z0-9_])`;
+/** A call that opens a file, in the languages a one-liner is written in. */
+const FILE_READER = String.raw`(?:readFileSync|readFile|createReadStream|readTextFile(?:Sync)?|Bun\.file|\bopen\s*\(|read_text|File\.(?:read|open|foreach|readlines)|IO\.read(?:lines)?|file_get_contents|\bfile\s*\(|fopen|readfile|slurp|<\s*\$?[A-Za-z_]*\s*>)`;
+/** An inline program handed to an interpreter that reads a dotenv file (Q-3795). Exported for its test. */
+export const INTERPRETER_DOTENV_READ = new RegExp(
+  String.raw`\b(?:node|nodejs|deno|bun|tsx|ts-node|python[0-9.]*|ruby|perl|php)\b[^\n|;&]*?\s(?:-[A-Za-z]*[ecpr]\b|--eval\b|--print\b|eval\b)[\s\S]{0,4000}?(?:` +
+    `${FILE_READER}[\\s\\S]{0,400}?${DOTENV_PATH}|${DOTENV_PATH}[\\s\\S]{0,400}?${FILE_READER})`,
+  'i',
+);
+
 // Do not waive a whole-command exfiltration match based on a literal loopback URL.
 // Shell text does not prove curl/wget's effective destinations (config, proxies,
 // redirects, extra URLs and userinfo can change them). Keep this gate fail-closed;
@@ -67,6 +78,13 @@ const HIGH_RULES: Rule[] = [
   // second command. The same one-command span is used by every rule that pairs a verb with its argument (disk write,
   // key read, force-push, global install, kill -9, tee into /etc): `git push origin x && rm -f tmp` is not a force-push.
   { level: 'high', test: /\b(cat|less|more|head|tail|nl|xxd|od|strings|grep|awk|sed)\b(?:[^\n|;&]|[<>]&|&>)*(^|[\s/'"=])\.env(?!\.(example|sample|template|dist|defaults?)\b)(\.[A-Za-z0-9_.-]+)?\b/i, reason: 'reads a .env secrets file (exposes stored keys)' },
+  // 🕳 THE SAME READ THROUGH AN INTERPRETER (Q-3795, failedbr #2621). One minute after `cat .env | sed …` was refused,
+  // `node -e '…readFileSync(".env")…'` ran and exited 0: the rule above names shell readers, and a one-liner in node,
+  // python, ruby, perl, php, deno or bun opens the same file. It must be an inline program (-e / -c / -p / -r / eval)
+  // that both calls a file reader and names a real dotenv file; `process.env.X`, `require('dotenv').config()` and a
+  // read of `.env.example` do none of that and stay allowed. The reason is the same sentence, so the refusal carries
+  // the same answer (`envReadBlockedRemedy`: the saved key NAMES).
+  { level: 'high', test: INTERPRETER_DOTENV_READ, reason: 'reads a .env secrets file (exposes stored keys)' },
   { level: 'high', test: /\bchmod\s+(-[a-z]*\s+)*777\s+(\/|~|\$HOME)\b/i, reason: 'chmod 777 on a root/home path (insecure + dangerous)' },
   { level: 'high', test: /\bsudo\b/i, reason: 'runs with elevated privileges (sudo)' },
   { level: 'high', test: /\bgit\s+push\b(?:[^\n|;&]|[<>]&|&>)*(--force\b|\s-f\b)/i, reason: 'force-push rewrites remote history (can destroy others\' commits)' },

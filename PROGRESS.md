@@ -7569,3 +7569,11 @@ lines no longer say "verified READY", and the browser's verdict now leads the re
 - Sibling checked: `form-submit` journeys use the same fill path, so they get the image too. A non-image file input (PDF) is left alone and named.
 - Lock: `tests/aFormThatNeedsAPhotoIsGivenOne.test.ts` (10 tests, 3 in a real browser); reverted (image removed) and the browser test failed. All 53 journey test files pass (1059 tests).
 - Not proven: that #2623's form actually needed a photo. The report does not hold the app's files.
+
+## 2026-12-09 — Q-3795: a dotenv file read through `node -e` is the same read
+
+- Report 2621: `cat .env | sed …` was refused, and one minute later `node -e '…readFileSync(".env")…'` ran.
+- Root cause: the `.env` rule in `CommandGovernance.ts` listed shell readers by name. An interpreter one-liner opens the same file.
+- Fix: one new rule, `INTERPRETER_DOTENV_READ` (inline program + file reader + real dotenv path), same reason sentence so `envReadBlockedRemedy` answers with the saved key names.
+- Siblings: `read_file` on `.env` already returns names with values masked (probed). `printenv` is already refused. A script written to disk and then run is NOT covered; recorded in the row.
+- Lock: 9 refused commands in 7 languages and 8 allowed look-alikes; reverted and 10 failed. 323 governance tests pass.

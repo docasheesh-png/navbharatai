@@ -93,3 +93,52 @@ describe('the saved key names reach the builder before it asks (Q-3791)', () => 
     expect(route).toContain('savedKeyNames: Object.keys(vaultSecrets).filter((k) => k !== DB_PROVIDER_MARKER),');
   });
 });
+
+// 🕳 Q-3795 (failedbr #2621). One minute after `cat .env | sed …` was refused, the same file was read through
+// `node -e` and the command exited 0. The rule named shell readers only. Reversion: drop the INTERPRETER_DOTENV_READ
+// rule from the list and the "refused" cases below run.
+describe('the same read through an interpreter is the same read (Q-3795)', () => {
+  const refused = [
+    // The report's own command shape.
+    `node -e 'const fs=require("fs"); console.log(fs.readFileSync(".env","utf8").split("\\n").map(l=>l.split("=")[0]).join("\\n"))'`,
+    `node -p "require('fs').readFileSync('.env.local','utf8')"`,
+    `cd app && node --eval "import('node:fs').then(f=>console.log(f.readFileSync('./.env').toString()))"`,
+    `python3 -c "print(open('.env').read())"`,
+    `python -c 'import pathlib; print(pathlib.Path(".env").read_text())'`,
+    `ruby -e 'puts File.read(".env")'`,
+    `php -r 'echo file_get_contents(".env");'`,
+    `bun -e 'console.log(await Bun.file(".env.production").text())'`,
+    `deno eval 'console.log(Deno.readTextFileSync(".env"))'`,
+  ];
+  const allowed = [
+    `node -e "console.log(process.env.VITE_SUPABASE_URL ? 'set' : 'missing')"`,
+    `node -e "require('dotenv').config(); console.log(Object.keys(process.env).length)"`,
+    `node -e 'console.log(require("fs").readFileSync(".env.example","utf8"))'`,
+    `python3 -c "print(open('.env.example').read())"`,
+    `node -e 'console.log(require("fs").readFileSync("package.json","utf8").length)'`,
+    `node server.js`,
+    `python3 -c "import os; print(os.environ.get('PORT'))"`,
+    `node -e "console.log(require('fs').existsSync('.env'))"`,
+  ];
+  it.each(refused)('refused: %s', async (command) => {
+    const { classifyCommandRisk } = await import('../src/server/AgentV3/CommandGovernance');
+    const risk = classifyCommandRisk(command);
+    expect(risk.level).toBe('high');
+    expect(envReadBlockedRemedy(risk.reasons, ['A_KEY'])).toContain('A_KEY');
+  });
+  it.each(allowed)('allowed: %s', async (command) => {
+    const { classifyCommandRisk } = await import('../src/server/AgentV3/CommandGovernance');
+    expect(classifyCommandRisk(command).reasons.some((r) => /\.env secrets file/.test(r))).toBe(false);
+  });
+  it('the refusal never runs the read and shows no value', async () => {
+    const stream = new AgentEventStream();
+    const act = new MemActuator();
+    const d = new ToolDispatcher(act, 'ws-env-node', new WorkspaceState(stream), stream);
+    d.setUserSecrets({ VITE_SUPABASE_URL: 'https://secret-project.supabase.co' });
+    const r = await d.dispatch({ id: 'b1', name: 'bash', input: { command: refused[0] } });
+    expect(`${r.content}`).toMatch(/GOVERNANCE BLOCKED/);
+    expect(`${r.content}`).toContain('VITE_SUPABASE_URL');
+    expect(`${r.content}`).not.toContain('secret-project');
+    expect(act.commands).toEqual([]);
+  });
+});

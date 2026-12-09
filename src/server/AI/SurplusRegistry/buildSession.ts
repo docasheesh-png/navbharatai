@@ -158,6 +158,12 @@ export async function createSurplusBuildSession(options: {
   // the trip once a second one did. Lives on THIS session only, so it ends with the build — never global, never stored.
   const routeRefusalModels: string[] = [];
   let routeTrip: SurplusRouteTrip | undefined;
+  // Q-3790 (failedbr #2622): has any Surplus model answered a turn of THIS build yet, and did Surplus stand down because
+  // every model it could dispatch was benched before one did. See `standsDownBeforeFirstAnswer`.
+  let answeredOnce = false;
+  let stoodDownBeforeFirstAnswer = false;
+  /** Per model: failures that will not pass on a retry — an answer that could not be used, or an outright refusal. */
+  const unusableAnswersByModel = new Map<string, number>();
   // Owner 2026-11-16 ("ek bar me ek call wali limit hatao, 100+ call ek saath"): model calls of one build
   // used to be fully serialized here, so a build's agents waited on each other. They now run in parallel up
   // to `SURPLUS_PARALLEL_CALLS_PER_BUILD` (default 128; `1` restores the old one-at-a-time order). A queued
@@ -184,6 +190,7 @@ export async function createSurplusBuildSession(options: {
           if (terminalPolicyFailure) throw terminalPolicyFailure;
           // Q-3464: the route refused two different models — no further Surplus call in this build (the trip is per build).
           if (routeTrip) throw publicBuildEngineError('terminal_fold');
+          if (stoodDownBeforeFirstAnswer) throw publicBuildEngineError('terminal_fold');
           const workload = estimate(params), state = await adapter.readState(), at = now();
           // A winning model stays sticky. Only a durably resolved safe failed turn may change it.
           // After a market refusal only the PAIR is out (surplusPairRefusals): the same model on another seller stays eligible.
@@ -192,7 +199,11 @@ export async function createSurplusBuildSession(options: {
           let snapshot = eligibleSnapshot(state, workload, at, previous ? undefined : model, excluded);
           let plan = planSurplusDispatchCandidate(snapshot, state.reviews, workload, at, state.floorContract);
           if ((plan.status !== 'estimated_candidate' || !plan.selection) && benchedModels.size > 0 && !previous) {
-            // Every alternative is benched: un-bench once and retry on Surplus rather than refusing the build.
+            // Q-3790: nothing has answered yet, so there is no half-written work to protect and no warm cache to keep —
+            // reviving the model that just failed twice is a third and fourth wait for the same failure. Stand down.
+            const everyBenchWasAnUnusableAnswer = [...benchedModels].every(m => (unusableAnswersByModel.get(m) ?? 0) > 0 && unusableAnswersByModel.get(m) === failuresByModel.get(m));
+            if (standsDownBeforeFirstAnswer(answeredOnce, everyBenchWasAnUnusableAnswer)) { stoodDownBeforeFirstAnswer = true; throw publicBuildEngineError('terminal_fold'); }
+            // Every alternative is benched: un-bench and retry on Surplus rather than refusing a build it has been serving.
             for (const m of benchedModels) excluded.delete(m);
             benchedModels.clear();
             snapshot = eligibleSnapshot(state, workload, at, undefined, excluded);
@@ -323,6 +334,7 @@ export async function createSurplusBuildSession(options: {
           // the build (BR2525) and, pair by pair, killed sessions the market could still fill.
           const failures = (failuresByModel.get(permit.model) ?? 0) + (marketRefusal ? 0 : 1);
           failuresByModel.set(permit.model, failures);
+          if (willNotPass(failure)) unusableAnswersByModel.set(permit.model, (unusableAnswersByModel.get(permit.model) ?? 0) + 1);
           const bench = !terminalPolicyFailure && !marketRefusal && (failures >= SURPLUS_FAILURES_BEFORE_BENCH || refusedOutright(failure?.httpStatus));
           if (bench) {
             benchedModels.add(permit.model);
@@ -342,7 +354,7 @@ export async function createSurplusBuildSession(options: {
             attempt: failure?.attempt ?? 1, ...(typeof failure?.httpStatus === 'number' ? { httpStatus: failure.httpStatus } : {}), ...(failure?.engineCode ? { engineCode: failure.engineCode } : {}), ...(cause && cause !== 'unknown' ? { cause } : {}), benched: bench, ...(bench && !routeTrip && model !== permit.model ? { nextModel: model } : {}), ...(!bench && !terminalPolicyFailure && !routeTrip ? { sameModelRetry: true } : {}), ...(trippedNow ? { routeTripped: trippedNow } : {}) });
           if (retry) return { retry: true as const, receiptDurablyRecorded: true as const };
         },
-        onProviderUsed: permit => { model = permit.model; recordSurplusPairServed(permit.model, permit.providerId, now()); try { callbacks.onProviderUsed?.(permit); } catch { /* observation cannot hold the inference queue */ } },
+        onProviderUsed: permit => { model = permit.model; answeredOnce = true; recordSurplusPairServed(permit.model, permit.providerId, now()); try { callbacks.onProviderUsed?.(permit); } catch { /* observation cannot hold the inference queue */ } },
         onTurnComplete(result, used) {
           try { callbacks.onTurnComplete?.(result, used); }
           finally { if (result.usage.surplusReceipt?.callId) {
@@ -383,7 +395,7 @@ export async function createSurplusBuildSession(options: {
               return addFallbackMs(await native.runTurn({ ...params, deadlineAt }), now0 - turnStartedAt);
             } catch (error) {
               lastError = error;
-              if (!isSurplusTurnRetryable(error) || params.signal?.aborted || terminalPolicyFailure || routeTrip) throw error;
+              if (!isSurplusTurnRetryable(error) || params.signal?.aborted || terminalPolicyFailure || routeTrip || stoodDownBeforeFirstAnswer) throw error;
               if (attempt >= policy.retries) break;
               const wait = policy.backoffMs[Math.min(attempt, policy.backoffMs.length - 1)];
               try { console.warn(`[SURPLUS] stay-alive: turn retry ${attempt + 1}/${policy.retries} in ${wait}ms`); } catch { /* best-effort */ }
@@ -471,6 +483,39 @@ export function describeSurplusRouteTrip(trip: SurplusRouteTrip): string {
  */
 export function refusedOutright(httpStatus: number | undefined): boolean {
   return typeof httpStatus === 'number' && httpStatus >= 400 && httpStatus < 500 && httpStatus !== 408 && httpStatus !== 429;
+}
+
+/**
+ * 🪫 SURPLUS STANDS DOWN WHEN ITS ONLY MODELS ANSWERED UNUSABLY BEFORE ITS FIRST GOOD ANSWER (Q-3790, failedbr #2622).
+ *
+ * The un-bench ("every alternative is benched: clear the bench and retry") exists so two blips do not cost a build its
+ * Surplus engine. In #2622 it ran on something that was not a blip: the opening model ANSWERED (HTTP 200) with a
+ * completion that could not be used, twice, and was benched; the model named next could not be dispatched; the bench
+ * was cleared and the same model was asked the same thing a third and a fourth time — 120 s, 7% of the build's clock —
+ * before the tier's own ladder did the whole build. A timeout may pass; the same model given the same request and
+ * answering unusably is the same answer again, and so is an outright refusal (`willNotPass`). So: before any Surplus
+ * model has answered usably in this build, and when every benched model was benched ONLY by such failures, Surplus stands down for the build and the ladder
+ * starts at the second failure. A timeout, a dropped socket, or any failure after a first good answer keeps the
+ * un-bench exactly as it was. `SURPLUS_STAND_DOWN_BEFORE_FIRST_ANSWER=off` restores the old loop. PURE.
+ */
+export function standsDownBeforeFirstAnswer(answeredOnce: boolean, everyBenchWasAnUnusableAnswer: boolean, env: NodeJS.ProcessEnv = process.env): boolean {
+  if ((env['SURPLUS_STAND_DOWN_BEFORE_FIRST_ANSWER'] ?? '').trim().toLowerCase() === 'off') return false;
+  return !answeredOnce && everyBenchWasAnUnusableAnswer;
+}
+
+/**
+ * A failure asking again will not change: the engine answered and the answer could not be used, or it refused the
+ * request outright (`refusedOutright`: a 4xx other than 408 / 429). A timeout, a dropped socket, a 5xx and a rate
+ * limit may pass, and are not this. PURE.
+ */
+export function willNotPass(failure: { stage?: string; hasResponse?: boolean; httpStatus?: number } | undefined): boolean {
+  return isUnusableAnswer(failure) || (failure?.hasResponse === true && refusedOutright(failure.httpStatus));
+}
+
+/** The engine answered (not a refusal, not a timeout) and the answer could not be used. PURE. */
+export function isUnusableAnswer(failure: { stage?: string; hasResponse?: boolean; httpStatus?: number } | undefined): boolean {
+  if (!failure || failure.stage !== 'response_validation' || failure.hasResponse !== true) return false;
+  return failure.httpStatus === undefined || (failure.httpStatus >= 200 && failure.httpStatus < 300);
 }
 
 /** A model leaves this build's rotation only at this many failures (Q-3019: once was a cold-cache switch per blip). */

@@ -2496,11 +2496,19 @@ export class BuildDiagnostics {
       // ERROR on a build that had nothing wrong with it. On a user-stopped build the in-flight tool is
       // recorded as info, resolved, and says what really ended it. Every other not-ok end is unchanged.
       // `AGENTV3_STUCK_TOOL_STOP_INFO=off` restores the old record.
-      const cutByUser = (process.env['AGENTV3_STUCK_TOOL_STOP_INFO'] ?? '').trim().toLowerCase() !== 'off'
-        && stoppedByUser(this.issues);
+      const stopInfoOn = (process.env['AGENTV3_STUCK_TOOL_STOP_INFO'] ?? '').trim().toLowerCase() !== 'off';
+      const cutByUser = stopInfoOn && stoppedByUser(this.issues);
+      // 🔴 A TOOL THE TIME LIMIT CUT OFF DID NOT HANG EITHER (failedbr #2622, Q-3788). A `bash` call was 5 s old when
+      // the 25-minute cap fired; it was filed "Stuck on 'bash' — in-flight 5s, never completed", severity error, and
+      // the release gate counted it as a SECOND build-breaking blocker beside BUILD_TIMEOUT. One event, two blockers,
+      // and the second accused a command that had done nothing wrong. A tool younger than CAP_CUT_MAX_SECS when the
+      // cap fired was interrupted by the cap. An older one may be WHY the clock ran out, and stays the named culprit.
+      const cutByCap = stopInfoOn && this.issues.some((i) => i?.code === 'BUILD_TIMEOUT');
       for (const { tool, ts } of this.pending.values()) {
         const secs = Math.round((this.endedAt - ts) / 1000);
-        if (cutByUser) {
+        if (!cutByUser && cutByCap && secs < CAP_CUT_MAX_SECS) {
+          this.record({ phase: 'tool', severity: 'info', code: 'STUCK_TOOL', message: `'${tool}' had been running ${secs}s when the build's time ran out — cut off by the time limit, not stuck.`, autoResolved: true });
+        } else if (cutByUser) {
           this.record({ phase: 'tool', severity: 'info', code: 'STUCK_TOOL', message: `'${tool}' was still running (${secs}s) when the user stopped the build — cut off by the Stop, not stuck.`, autoResolved: true });
         } else {
           this.record({ phase: 'tool', severity: 'error', code: 'STUCK_TOOL', message: `Stuck on '${tool}' — in-flight ${secs}s, never completed.`, autoResolved: false });
@@ -4362,6 +4370,13 @@ export function buildWasStopped(issues: readonly BuildIssue[] | null | undefined
  * `stoppedByUser` counts only the user's. Legacy records keep their message check below.
  */
 export const ENGINE_STOP_CODE = 'ENGINE_STOPPED_BUILD' as const;
+
+/**
+ * How old an in-flight tool may be, when the wall-clock cap fires, and still count as "cut off by the cap" rather than
+ * "what the build hung on" (Q-3788). A minute: longer than an ordinary command, a preview update or a browser look
+ * takes, and far shorter than the multi-minute hangs STUCK_TOOL exists to name.
+ */
+export const CAP_CUT_MAX_SECS = 60;
 
 export function stoppedByUser(issues: readonly BuildIssue[] | null | undefined): boolean {
   if (!Array.isArray(issues)) return false;

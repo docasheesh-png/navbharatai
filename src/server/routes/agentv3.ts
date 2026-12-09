@@ -627,7 +627,7 @@ import { estimateTokens, contextUsage, tightestContextModel } from '../AgentV3/T
 import { buildGroundedContext, contentSearchTerms, selectGroundingCandidates, lastGroundingCost } from '../AgentV3/ContextReranker';
 import { groundingProvenance, dominantGroundingBlock } from '../AgentV3/contextBudget';
 import { fenceUntrusted } from '../AgentV3/UntrustedContent';
-import { renderCheckConsoleSince, recheckBeforeRepair, runtimeAutofixSince, splitAuthRefusals, splitAssetMisses } from '../AgentV3/renderCheckConsole';
+import { renderCheckConsoleSince, recheckBeforeRepair, runtimeAutofixSince, judgeRenderConsole, withoutUnreachableOutsideHosts } from '../AgentV3/renderCheckConsole';
 import { autoFixEnabled, releaseGateRedOutcomeMessage, reviewerAutoFixEnabled, reviewerWarningAutoFixEnabled, autoFixMaxAttempts, filterActionableErrors, buildRepairPrompt, autoFixWarning, reviewerAutofixOutcome, reviewerFixBudgetMs, reviewerFixShouldRetry, reviewCriticalUnresolvedSummary, releaseGateFailureSummary, runtimeVerifiedRecord, runtimeUncheckedRecord, runtimeErrorsRemainRecord, runtimeRecordFromPageChecks, runtimeCanBeVerified, partitionServerDown, type RuntimeError } from '../AgentV3/AutoFix';
 import { locatedErrorText } from '../AgentV3/runtimeErrorSite';
 import { fillGateFromLedger, renderProvenInLedger } from '../AgentV3/evidenceLedger';
@@ -23529,33 +23529,16 @@ async function noteBuildOutcome(
        * (build d62bf22d; see `splitAuthRefusals`). Noted once per build, for the admin report, so the
        * exclusion is visible rather than silent.
        */
-      let authRefusalNoted = false;
-      let assetMissNoted = false;
+      const consoleExclusionsNoted = new Set<string>();
       const renderJudgingConsole = (lines: string[]): string[] => {
-        const { kept: notAuth, authRefusals } = splitAuthRefusals(lines);
-        // A 404 for a favicon / manifest / icon / sw.js / font cannot stop a page painting (build 19e5f6fb).
-        const { kept, assetMisses } = splitAssetMisses(notAuth);
-        if (assetMisses.length > 0 && !assetMissNoted) {
-          assetMissNoted = true;
+        const judged = judgeRenderConsole(lines, consoleExclusionsNoted);
+        for (const n of judged.notes) {
           try {
-            buildDiag.record({
-              phase: 'preview', severity: 'info', code: 'PREVIEW_ASSET_404_IGNORED', autoResolved: true,
-              message: `${assetMisses.length} console line(s) were only a 404 for a static asset (icon / manifest / service worker / font) — not counted against the render; the DOM verdict still decides.`,
-              detail: assetMisses.slice(0, 3).join(' | ').slice(0, 400),
-            });
+            buildDiag.record({ phase: 'preview', severity: n.severity, code: n.code, autoResolved: n.autoResolved, message: n.message, detail: n.detail });
+            if (n.tellUser) events.emit({ type: 'narration', agent: 'architect', text: n.tellUser, ts: Date.now() });
           } catch { /* diagnostics are best-effort */ }
         }
-        if (authRefusals.length > 0 && !authRefusalNoted) {
-          authRefusalNoted = true;
-          try {
-            buildDiag.record({
-              phase: 'preview', severity: 'info', code: 'PREVIEW_AUTH_REFUSAL_IGNORED', autoResolved: true,
-              message: `${authRefusals.length} console line(s) were only a 401/403 answer to a signed-out visitor (our check browser never signs in) — not counted against the render.`,
-              detail: authRefusals.slice(0, 3).join(' | ').slice(0, 400),
-            });
-          } catch { /* diagnostics are best-effort */ }
-        }
-        return kept;
+        return judged.kept;
       };
       /**
        * ONE judged read of the live-preview console for a render check (rescue, verify loop, last-chance proof):
@@ -26052,7 +26035,7 @@ async function noteBuildOutcome(
           try {
             const cap = await actuator.getConsoleErrors!(workspaceId, sinceMs);
             if (cap.captured !== false) { captureAvailable = true; consoleReads.note({ captured: true }); } // count stays the final read's
-            captured = filterActionableErrors(cap.errors);
+            captured = withoutUnreachableOutsideHosts(filterActionableErrors(cap.errors));
           } catch { break; /* console capture needs a real sandbox — availability stays unproven */ }
           if (captured.length === 0) break; // captured, but no actionable errors — nothing to fix
           // A STOPPED SERVER IS RESTARTED, NOT REPAIRED — the verify loop's rule (2026-08-12), applied to
@@ -26189,7 +26172,7 @@ async function noteBuildOutcome(
           const fin = await actuator.getConsoleErrors!(workspaceId, sinceMs);
           // A stopped SERVER is not an error IN THE APP. It must neither accuse the app ("errors remain")
           // nor vouch for it ("runtime verified") — the app did not run, so the honest verdict is unchecked.
-          const finSplit = partitionServerDown(filterActionableErrors(fin.errors), internalPreviewUrl(lastPreviewUrl));
+          const finSplit = partitionServerDown(withoutUnreachableOutsideHosts(filterActionableErrors(fin.errors)), internalPreviewUrl(lastPreviewUrl));
           if (fin.captured !== false && !(finSplit.serverDown.length > 0 && finSplit.app.length === 0)) {
             captureAvailable = true;
           } else if (finSplit.serverDown.length > 0 && finSplit.app.length === 0) {

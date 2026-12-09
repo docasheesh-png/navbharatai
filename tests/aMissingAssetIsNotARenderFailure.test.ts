@@ -36,7 +36,10 @@ describe('a static-asset 404 does not judge a render', () => {
   });
 
   it('is wired into the one console filter every render check uses', () => {
-    const src = readFileSync('src/server/routes/agentv3.ts', 'utf8');
+    // #2622: the splits and their notes moved into ONE judgement (`judgeRenderConsole`); the route calls only that.
+    const route = readFileSync('src/server/routes/agentv3.ts', 'utf8');
+    expect(route).toMatch(/const judged = judgeRenderConsole\(lines, consoleExclusionsNoted\)/);
+    const src = readFileSync('src/server/AgentV3/renderCheckConsole.ts', 'utf8');
     expect(src).toMatch(/splitAssetMisses\(notAuth\)/);
     expect(src).toMatch(/PREVIEW_ASSET_404_IGNORED/);
   });

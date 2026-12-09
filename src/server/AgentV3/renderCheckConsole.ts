@@ -201,6 +201,137 @@ export function splitAssetMisses(lines: readonly string[]): { kept: string[]; as
 }
 
 /**
+ * 🔴 AN OUTSIDE ADDRESS THAT DOES NOT EXIST IS NOT A RENDER FAILURE (failedbr #2622, 2026-12-08).
+ *
+ * An edit added an election section to a doctors' app. At +1074 s the builder was done: the project
+ * typechecked, the finishing passes ran, and POST_GREEN_RECHECK_OK recorded that the app still rendered
+ * (324 CSS rules on the page). Then the render check read two console lines:
+ *
+ *     https://bkikxbdmtrcleagnuknm.supabase.co/rest/v1/profiles?select=id&limit=1 — net::ERR_NAME_NOT_RESOLVED
+ *     Failed to load resource: net::ERR_NAME_NOT_RESOLVED
+ *
+ * The host is the user's OWN Supabase address, from their saved keys, and it has no DNS record. Every render
+ * check requires an empty console, so the rendered app was filed PREVIEW_NOT_RENDERED and handed to a repair.
+ * The builder spent the remaining 390 s finding out the address was dead, the 25-minute cap fired, the gate
+ * went RED and the user was told a finished app was "NOT ready to use".
+ *
+ * THE CLASS is the one `splitAuthRefusals` and `splitAssetMisses` already close for two other lines: a fact
+ * about something OUTSIDE the app recorded as a fact about the app. No edit to the app's code can create a
+ * DNS record. So the line is taken out of the RENDER verdict, and the user is told the address by name.
+ *
+ * Precise on purpose:
+ *   • only a failure to REACH the host (no DNS record, no route, no network) — never an HTTP status, a CORS
+ *     refusal or ERR_FAILED, which are answers the app's own request earned;
+ *   • only a host outside the preview: localhost, a loopback address and the sandbox's own preview host stay
+ *     evidence (the app's own server being down is the app's business);
+ *   • never a code module or a stylesheet (.js / .mjs / .ts / .css): a page that lost its script or its styles
+ *     is judged by that;
+ *   • it removes CONSOLE evidence only. A page that did not paint is "not rendered" by the DOM verdict.
+ *
+ * `AGENTV3_OUTSIDE_HOST_IGNORE=off` restores the old behaviour without a deploy.
+ */
+export const HOST_UNREACHABLE_RE = /net::ERR_(?:NAME_NOT_RESOLVED|ADDRESS_UNREACHABLE|INTERNET_DISCONNECTED|NETWORK_CHANGED)\b/;
+const INSIDE_HOST_RE = /^(?:localhost|127(?:\.\d{1,3}){3}|0\.0\.0\.0|\[?::1\]?|.*\.e2b\.(?:app|dev))$/i;
+const CODE_OR_STYLE_URL_RE = /https?:\/\/\S+\.(?:m?[jt]sx?|vue|svelte|css)(?:[?#]\S*)?(?:\s|$)/i;
+
+function outsideHostIgnoreEnabled(): boolean {
+  return (process.env['AGENTV3_OUTSIDE_HOST_IGNORE'] ?? '').trim().toLowerCase() !== 'off';
+}
+
+/** The host a console line's URL names, lower-cased; '' when the line carries no absolute URL. PURE. */
+export function hostInConsoleLine(text: unknown): string {
+  const m = /https?:\/\/([^\s/:?#]+)/i.exec(String(text ?? ''));
+  return m ? m[1].toLowerCase() : '';
+}
+
+/**
+ * True when a console line says only that an address OUTSIDE the preview could not be reached at all. A
+ * URL-less echo of the same failure ("Failed to load resource: net::ERR_NAME_NOT_RESOLVED") counts: Chromium
+ * prints it beside the line that names the URL, and alone it can be tied to no line of the app. PURE.
+ */
+export function isUnreachableOutsideHost(text: unknown): boolean {
+  const t = String(text ?? '');
+  if (!HOST_UNREACHABLE_RE.test(t)) return false;
+  const host = hostInConsoleLine(t);
+  if (!host) return !/\s\/[\w.-]/.test(t); // URL-less echo; a relative path is the app's own server
+  if (INSIDE_HOST_RE.test(host)) return false;
+  return !CODE_OR_STYLE_URL_RE.test(t + ' ');
+}
+
+/** Split render-check console lines into judging lines and unreachable outside addresses. PURE. */
+export function splitUnreachableHosts(lines: readonly string[]): { kept: string[]; unreachable: string[]; hosts: string[] } {
+  const kept: string[] = [];
+  const unreachable: string[] = [];
+  const hosts: string[] = [];
+  const on = outsideHostIgnoreEnabled();
+  for (const l of Array.isArray(lines) ? lines : []) {
+    if (!(on && isUnreachableOutsideHost(l))) { kept.push(l); continue; }
+    unreachable.push(l);
+    const h = hostInConsoleLine(l);
+    if (h && !hosts.includes(h)) hosts.push(h);
+  }
+  // An echo with no named host proves nothing on its own: it is dropped only beside a line that names one.
+  if (hosts.length === 0 && unreachable.length > 0) return { kept: [...kept, ...unreachable], unreachable: [], hosts: [] };
+  return { kept, unreachable, hosts };
+}
+
+/**
+ * The same rule for the runtime auto-fix loop, which reads error OBJECTS: the sibling that would otherwise hand
+ * the very same line to a repair one step later. Order kept; the URL-less echo goes only beside a named host. PURE.
+ */
+export function withoutUnreachableOutsideHosts<T extends { text: string }>(errors: readonly T[]): T[] {
+  const list = Array.isArray(errors) ? errors : [];
+  const dropped = new Set(splitUnreachableHosts(list.map((e) => String(e?.text ?? ''))).unreachable);
+  return dropped.size === 0 ? [...list] : list.filter((e) => !dropped.has(String(e?.text ?? '')));
+}
+
+/** What the user is told, once a build, about an address their app calls that does not exist. PURE. */
+export function unreachableHostUserNote(hosts: readonly string[]): string {
+  const list = (hosts ?? []).slice(0, 3).join(', ');
+  if (!list) return '';
+  return `⚠️ Your app is running, but it calls an address that cannot be found: ${list}. `
+    + 'If this is your own service (for example a database project), it may have been deleted or its address may be mistyped — '
+    + 'check it in ⋮ More → Keys & Secrets. Until then, whatever the app loads from that address stays empty.';
+}
+
+export interface RenderConsoleNote { severity: 'info' | 'warning'; code: string; autoResolved: boolean; message: string; detail: string; tellUser?: string }
+
+/**
+ * THE ONE JUDGEMENT of a render check's console: the lines that may judge the render, and a note for each kind
+ * of line that may not, each written once a build (`noted` remembers). The route's closure used to carry the
+ * splits and their notes inline; a fourth kind of line would have been a fourth inline block. PURE but for `noted`.
+ */
+export function judgeRenderConsole(lines: readonly string[], noted: Set<string>): { kept: string[]; notes: RenderConsoleNote[] } {
+  const { kept: notAuth, authRefusals } = splitAuthRefusals(lines);
+  const { kept: notAsset, assetMisses } = splitAssetMisses(notAuth);
+  const { kept, unreachable, hosts } = splitUnreachableHosts(notAsset);
+  const notes: RenderConsoleNote[] = [];
+  const once = (code: string, n: Omit<RenderConsoleNote, 'code'>): void => {
+    if (noted.has(code)) return;
+    noted.add(code);
+    notes.push({ code, ...n });
+  };
+  const sample = (xs: readonly string[]): string => xs.slice(0, 3).join(' | ').slice(0, 400);
+  if (assetMisses.length > 0) once('PREVIEW_ASSET_404_IGNORED', {
+    severity: 'info', autoResolved: true,
+    message: `${assetMisses.length} console line(s) were only a 404 for a static asset (icon / manifest / service worker / font) — not counted against the render; the DOM verdict still decides.`,
+    detail: sample(assetMisses),
+  });
+  if (authRefusals.length > 0) once('PREVIEW_AUTH_REFUSAL_IGNORED', {
+    severity: 'info', autoResolved: true,
+    message: `${authRefusals.length} console line(s) were only a 401/403 answer to a signed-out visitor (our check browser never signs in) — not counted against the render.`,
+    detail: sample(authRefusals),
+  });
+  if (unreachable.length > 0) once('PREVIEW_OUTSIDE_HOST_UNREACHABLE', {
+    severity: 'info', autoResolved: true,
+    message: `${unreachable.length} console line(s) said only that an address outside the app could not be found (${hosts.slice(0, 3).join(', ')}) — a fact about that address, not about the app's code, so not counted against the render and not handed to a repair. The user was told the address.`,
+    detail: sample(unreachable),
+    tellUser: unreachableHostUserNote(hosts),
+  });
+  return { kept, notes };
+}
+
+/**
  * 🔴 WHAT A CLEAN CONSOLE READ COVERS (Q-2303, autopsy 8701aaa1 / c71e56de). The builder's `console_errors` tool said
  * "the console was read and it was clean" and the builder declared the game fixed — once after a read taken BEFORE
  * its last edit, so the browser had never run the code it was vouching for. A clean read is evidence only about the

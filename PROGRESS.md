@@ -7477,3 +7477,24 @@ request-notes entry; the route-wiring guard was reverted-and-failed before the c
 prompt; a build that drops one shows "Named by the user, and no file in this build mentions it" in its evaluation.
 **Open, honest:** no live build has run with this yet; a non-Latin-script part is contracted but not word-checked.
 **2026-12-09: #4731 merged** — Q-3785 closed (row removed, ID added to the closed list).
+
+## 2026-12-09 — Q-3787: an address that does not exist is not a render failure (failedbr #2622)
+
+**Report:** "hemburger menu me election wala option add karo…" on a doctors' app. RED, "NOT ready to use", 25-minute cap.
+**What happened:** the builder was done at +1074 s (typecheck clean, POST_GREEN_RECHECK_OK). The render check then read
+`https://<project>.supabase.co/… — net::ERR_NAME_NOT_RESOLVED` and its URL-less echo. The host is the user's own Supabase
+address and has no DNS record. The app was filed PREVIEW_NOT_RENDERED and handed to a repair, which spent 390 s finding
+out the address was dead; the cap fired.
+**Class:** a fact about something outside the app recorded as a fact about the app — the third sibling of the 401 echo
+(d62bf22d) and the asset 404 (19e5f6fb), both fixed one line at a time in the same closure.
+**Fix:** `renderCheckConsole.ts` — `splitUnreachableHosts` (only a failure to REACH an outside host; never localhost, the
+preview host, a `.js`/`.css` URL, an HTTP status or `ERR_FAILED`; the echo only beside a named host) and
+`judgeRenderConsole`, the one judgement all three splits now live in. The route's closure is one call. The runtime
+auto-fix loop, the sibling that would have started the same repair a step later, reads through
+`withoutUnreachableOutsideHosts`. The user is told the address once. Kill switch `AGENTV3_OUTSIDE_HOST_IGNORE=off`.
+**Locked by:** `tests/anAddressThatDoesNotExistIsNotARenderFailure.test.ts` (the report's own two lines; reverted-and-failed).
+**Ledger:** Q-3787 fixed in PR; Q-3788…Q-3791 OPEN, Q-3792 BLOCKED (truncated report), Q-3793 OPEN (four newer reports
+not yet autopsied). NOT COMPLETE for #2622.
+**Proactive note:** the builder had no allowed way to learn which keys the app has (Q-3791) and no early signal that the
+saved database address is dead. A check of the saved address at build start, told to the user before any work, would
+prevent this class instead of surviving it.

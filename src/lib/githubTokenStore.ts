@@ -41,3 +41,30 @@ export function clearGithubConnection(): void {
 export function readGithubOwner(): string | null {
   try { return localStorage.getItem(GH_OWNER_KEY); } catch { return null; }
 }
+
+/**
+ * SAID OUT LOUD WHEN A TOKEN LANDS IN THIS TAB (2026-12-08).
+ *
+ * A `storage` event only reaches OTHER tabs, so a screen in THIS tab that reads `gh_token` (the Pro
+ * panel's Publish → "I host it myself") had no way to learn that the native sign-in it started had
+ * just finished: App.tsx stored the token while the panel kept showing "Connect GitHub". Every
+ * same-tab writer calls `announceGithubConnected()` after storing the token; readers listen with
+ * `onGithubConnected`.
+ */
+export const GITHUB_CONNECTED_EVENT = 'nbai:github-connected';
+
+export function announceGithubConnected(): void {
+  try { window.dispatchEvent(new Event(GITHUB_CONNECTED_EVENT)); } catch { /* no window (tests, SSR) */ }
+}
+
+/** Subscribe to "a GitHub token was stored or changed". Returns the unsubscribe. */
+export function onGithubConnected(cb: () => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const onStorage = (e: StorageEvent) => { if (e.key === 'gh_token' || e.key === 'gh_token_signal') cb(); };
+  window.addEventListener(GITHUB_CONNECTED_EVENT, cb);
+  window.addEventListener('storage', onStorage);
+  return () => {
+    window.removeEventListener(GITHUB_CONNECTED_EVENT, cb);
+    window.removeEventListener('storage', onStorage);
+  };
+}

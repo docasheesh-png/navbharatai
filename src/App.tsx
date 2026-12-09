@@ -106,7 +106,7 @@ import { isNewAccount, decideSignupReport, SIGNUP_REPORTED_KEY } from './lib/sig
 import { authedHeaders } from './lib/authHeaders';
 import { writeFailure } from './lib/serverAnswer';
 import { LS_EVICTABLE, safeLS } from './lib/localStorageSafe';
-import { rememberGithubOwner, clearGithubConnection, readGithubOwner } from './lib/githubTokenStore';
+import { rememberGithubOwner, clearGithubConnection, readGithubOwner, announceGithubConnected } from './lib/githubTokenStore';
 import { performSignOut, defaultClearAuthStorage, deleteFirebaseAuthDb } from './lib/signOutFlow';
 import { authGateDecision, isAuthGatedView } from './lib/authGate';
 import { initPushNotifications, teardownPushNotifications } from './lib/pushNotifications';
@@ -2906,6 +2906,7 @@ export default function App() {
         setGithubToken(token);
         localStorage.setItem('gh_token', token);
         rememberGithubOwner(auth.currentUser?.uid);
+        announceGithubConnected();
         addLog('GitHub connected successfully.', 'success');
         fetchGitHubUser(token);
       } else if (e.data.type === 'GITHUB_AUTH_ERROR') {
@@ -2931,6 +2932,7 @@ export default function App() {
         setGithubToken(token);
         localStorage.setItem('gh_token', token);
         rememberGithubOwner(auth.currentUser?.uid);
+        announceGithubConnected();
         addLog('GitHub connected successfully via cross-tab channel.', 'success');
         fetchGitHubUser(token);
         localStorage.removeItem('gh_token_signal');
@@ -3021,6 +3023,7 @@ export default function App() {
           setGithubToken(token);
           localStorage.setItem('gh_token', token);
           rememberGithubOwner(auth.currentUser?.uid);
+          announceGithubConnected();
           addLog('GitHub connected successfully.', 'success');
           fetchGitHubUser(token);
           // THE REPORTED BUG (admin 2026-08-17). Everything above already worked — the sign-in genuinely
@@ -3066,6 +3069,7 @@ export default function App() {
       setGithubToken(ghReturn.token);
       localStorage.setItem('gh_token', ghReturn.token);
       rememberGithubOwner(auth.currentUser?.uid);
+      announceGithubConnected();
       addLog('GitHub connected (via redirect).', 'success');
       fetchGitHubUser(ghReturn.token);
     } else if (ghReturn.kind === 'rejected') {

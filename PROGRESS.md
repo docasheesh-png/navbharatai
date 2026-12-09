@@ -7422,3 +7422,23 @@ TS2740), and the build still showed as succeeded.
   allowance, a second repair on Weak is a cost decision for the admin.
 - Lock: `tests/aReadyLookingAppIsCompiledBeforeTheWalletFinish.test.ts` (fails when reverted); 551 done-signal/finish
   tests pass.
+## 2026-12-08 — Q-3785: Publish → "I host it myself" → Set up connects GitHub and finishes (admin screenshot)
+
+**Report:** in NavBharatAI Pro, Publish → Host it somewhere else → I host it myself → **Set up** did not connect GitHub.
+**Root cause 1 (phone app):** `AgentV3Panel.tsx` kept a private copy of the OAuth start. The app-level copy
+(`useGitHubConnect.ts`) had learned the native flow (in-app browser, device nonce, ticket on the app's own scheme); the
+panel's copy had not, so in the phone app it navigated the web view to GitHub with a web return address and the token
+never reached the app. **Root cause 2 (every platform):** with GitHub connected, the self-host screen read only
+`ownRepo` (imported repos) and ended in "import your existing repo" with no button — although every build with GitHub
+connected already saves to a private repo in the user's account (`deployRepo`).
+**Class:** drifted copies of one handshake; a screen step with no control.
+**Fix:** `src/lib/githubOauthStart.ts` is the one starter (both buttons call it); `announceGithubConnected` /
+`onGithubConnected` in `githubTokenStore.ts` tell a same-tab screen the token arrived; `selfHostSetup.ts` decides
+Connect → Save this app to my GitHub (existing `/api/agentv3/github/push-app`) → repo + host import links + Save latest
+version; `publishResume.ts` remembers which Publish screen asked, so the web round trip returns to "I host it myself".
+**Locked by:** `tests/aGithubSignInStartsInOnePlace.test.ts` (census: only the shared starter asks for the authorize URL)
+and `tests/selfHostSetup.test.ts` — both reverted-and-failed (6 failures on the old files).
+**Watch on the next real use:** on the phone app, Connect GitHub opens GitHub inside the app, and on return the screen
+shows Step 2 without a reload.
+
+**2026-12-08: #4682 merged** — Q-3768 closed (row removed, ID added to the closed list). Q-3773 stays IN PROGRESS.

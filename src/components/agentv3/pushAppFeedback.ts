@@ -26,12 +26,19 @@ export interface PushAppResult {
  * deliberately NOT overwritten, and a user who reads "Saved to owner/repo" would otherwise look at
  * that branch, see their old code, and conclude the save failed.
  */
-export function pushSavedLine(d: PushAppResult | null | undefined): string {
+export function pushSavedLine(d: PushAppResult | null | undefined, context: 'backend' | 'selfhost' = 'backend'): string {
   const name = (d?.fullName || `${d?.owner ?? ''}/${d?.repo ?? ''}`).trim();
   if (d?.mode === 'foreign-repo' && d.pushedBranch) {
     const def = (d.defaultBranch || 'main').trim() || 'main';
     return `Saved to ${name} on the "${d.pushedBranch}" branch. Your "${def}" branch was not touched — it `
       + `holds your own history. Deploys build from "${d.pushedBranch}", so what you see here is what goes live.`;
+  }
+  // The NEXT STEP differs by screen: the backend card deploys from here; on "I host it myself" the user
+  // connects the repo on their own host — telling them to "deploy the backend" there names a button
+  // that screen does not have.
+  if (context === 'selfhost') {
+    const branch = (d?.pushedBranch || d?.defaultBranch || '').trim();
+    return `Saved to ${name}${branch ? ` (branch "${branch}")` : ''}. Now import this repo on your own host below.`;
   }
   return `Saved to ${name}. You can deploy the backend now.`;
 }

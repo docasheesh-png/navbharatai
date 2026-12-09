@@ -125,7 +125,7 @@ describe('🔒 the wiring — the long actions pass their ceiling, and no caller
   });
 
   it('🔒 a push that outlived its request is followed up from the durable record, not assumed either way', () => {
-    expect(chooser).toContain('if (isFetchTimeout(e)) void awaitRepoFact();');
+    expect(chooser).toContain('if (isFetchTimeout(e)) void awaitRepoFact(say, context);');
     expect(chooser).toContain('/api/agentv3/conversations/${encodeURIComponent(workspaceId)}');
     expect(chooser).toContain('repoFactOf(');
   });

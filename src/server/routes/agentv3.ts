@@ -17933,9 +17933,9 @@ async function noteBuildOutcome(
         thirdPartyPlayers: thirdPartyAdFactsAtStart.players,
         thirdPartyOwnAds: thirdPartyAdFactsAtStart.ownAds,
         offerAccepted,
-        bugHuntAskedByUser,
         savedKeyNames: Object.keys(vaultSecrets).filter((k) => k !== DB_PROVIDER_MARKER),
         savedAddressGoneKeys: recordSavedAddressGone(buildDiag, dispatcher.savedAddressGoneVerdicts()),
+        bugHuntAskedByUser,
       });
       const requestNotesText = requestNoteSet.text;
       // The facts each note was derived from, kept under their old names so every report line and

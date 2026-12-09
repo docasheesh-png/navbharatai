@@ -103,6 +103,7 @@ export const NOT_A_REPAIR_CODES: ReadonlySet<string> = new Set([
   'USAGE_NOT_REPORTED',
   'FAILED_ATTEMPT_COST_UNKNOWN', // Q-2920: a failed attempt's cost is unknown — reported, nothing repaired
   'CHEAP_REVIEW_NOT_RUN',
+  'SAVED_DATABASE_ADDRESS_GONE', // Q-3797: a saved address no longer exists — told to the builder and the user, nothing repaired
   // A repair that was UNDONE: the defect it targeted is still there.
   'RUNTIME_FIX_REGRESSED',
   'DESIGN_HEAL_REVERTED',

@@ -120,7 +120,8 @@ describe('the player has a body', () => {
     expect(game).toMatch(/options\.playerBody !== false && !firstPerson/);
     expect(game).toContain('this.player.object.add(options.playerBody)');
     expect(game).toContain('Math.atan2(v.x, v.z)');
-    expect(game).toContain('this.hero.update(delta, speed, this.player.isGrounded)');
+    // The speed is signed: an armed hero stepping back plays its stride in reverse (anArmedHeroKeepsItsFaceOnTheTarget).
+    expect(game).toMatch(/this\.hero\.update\(delta, [^;]*\bspeed\b[^;]*, this\.player\.isGrounded\)/);
     expect(game).toContain('this.hero?.dispose()');
   });
 });

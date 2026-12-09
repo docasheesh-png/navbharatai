@@ -2493,11 +2493,11 @@ export interface Humanoid {
   aim: (on: boolean) => void;
   /** Is the body in the aim pose now? */
   aiming: () => boolean;
-  /** Does the right hand hold a gun or a bow? An armed hero keeps facing where the camera aims, even while it walks away. */
+  /** A gun or a bow in the right hand? (The shell keeps an armed hero facing the aim.) */
   armed: () => boolean;
-  /** Is the stride playing backwards (the last update() was given a negative speed)? A model in the hero's place follows it. */
+  /** Stepping backwards (the last update() had a negative speed)? */
   backwards: () => boolean;
-  /** Drive the pose. dt in seconds; speed in world units/second (negative = stepping backwards); grounded false while airborne. */
+  /** Drive the pose. dt in seconds; speed in world units/second (negative: a step back); grounded false while airborne. */
   update: (dt: number, speed: number, grounded?: boolean) => void;
   /**
    * Play a one-shot ACTION pose over the walk, so the body visibly does what the button did: 'punch', 'swing'

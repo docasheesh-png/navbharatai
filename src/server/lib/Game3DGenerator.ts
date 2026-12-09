@@ -504,6 +504,8 @@ export class CameraRig {
 
   /** Aim mode (Aim held): closer, further to the side, a narrower view. Only with the shoulder framing, only on the ground. */
   setAiming(on: boolean): void { this.aimingNow = !!on && this.shoulder !== null; }
+  /** Is the view aiming now (Aim held, shoulder framing, on the ground)? The ONE answer the body's aim pose follows too. */
+  get aiming(): boolean { return this.aimingOnGround; }
 
   private get aimingOnGround(): boolean { return this.aimingNow && this.airNow === 'ground'; }
 
@@ -2489,6 +2491,8 @@ export interface Humanoid {
   hold: (item: THREE.Object3D | null, subject?: string | null) => void;
   /** Raise the arms to aim what the right hand holds, straight ahead, while the legs keep walking. */
   aim: (on: boolean) => void;
+  /** Is the body in the aim pose now? */
+  aiming: () => boolean;
   /** Drive the pose. dt in seconds; speed in world units/second; grounded false while airborne. */
   update: (dt: number, speed: number, grounded?: boolean) => void;
   /**
@@ -2994,6 +2998,10 @@ export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
 
   let phase = 0;
   let aiming = false;
+  // The last speed and footing update() was given: aim() re-poses with them, never with a made-up "standing on the ground"
+  // (that told a body in mid-air it had landed, and a long jump played the landing squash the moment the player aimed).
+  let lastSpeed = 0;
+  let lastGrounded = true;
   let held: THREE.Object3D | null = null;
   let heldStyle = '';   // gripFrame's style of what the right hand holds: it decides the carry pose and the support hand
   // 🎬 THE ACTION LAYER (admin 2026-11-19: "fire button press kiya goli chalne lagi par character goli chalate huye
@@ -3125,6 +3133,7 @@ export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
       action = null;
       return;
     }
+    lastSpeed = speed; lastGrounded = grounded;
     const moving = speed > 0.05;
     // Stride frequency rises with speed but saturates — a sprint is a faster stride, not a blur.
     const freq = Math.min(2.2 + speed * 0.85, 9);
@@ -3233,7 +3242,9 @@ export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
         held = frame; heldStyle = String(frame.userData.nbGrip || '');
       }
     },
-    aim: (on: boolean) => { aiming = on; update(0, 0, true); },
+    // Called every step by the shell with the camera's aim (Game.ts): only a CHANGE re-poses, so holding Aim costs nothing.
+    aim: (on: boolean) => { if (aiming === !!on) return; aiming = !!on; update(0, lastSpeed, lastGrounded); },
+    aiming: () => aiming,
     update,
     act,
     acting: () => action?.name ?? null,

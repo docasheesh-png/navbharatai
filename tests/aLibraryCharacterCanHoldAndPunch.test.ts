@@ -127,3 +127,23 @@ describe('🔒 one sentence for a missing move, everywhere', () => {
     expect(readFileSync(join(__dirname, '..', 'src/server/AgentV3/platformDoneTurn.ts'), 'utf8')).toMatch(/lackedMovesClause\(moves\.lacks\)/);
   });
 });
+
+// PUBG-style autopsy 2026-12-05: the shell aims the kit person with the camera's aim (hero.aim); a library character standing
+// in its place used to keep its arms down. It now holds the aim stance from its skeleton (AIM_STANCE) while aiming.
+describe('🎯 a library character aims with the camera', () => {
+  it('aim(true): the gun hand comes up and forward and stays there through the clips; aim(false): back to the clip', async () => {
+    const c = PB.createPlayerCharacter(new THREE.Group(), { file: '/models/hero.glb' });
+    await settle();
+    const hand = handOf(c);
+    c.update(0.016);
+    const rest = world(hand).clone();
+    c.aim(true);
+    for (let i = 0; i < 3; i++) c.update(0.016);
+    const up = world(hand);
+    expect(up.y - rest.y, 'raised to shoulder height').toBeGreaterThan(0.3);
+    expect(up.z - rest.z, 'held out ahead (+Z is the character\'s forward)').toBeGreaterThan(0.3);
+    c.aim(false);
+    c.update(0.016);
+    expect(world(hand).distanceTo(rest)).toBeLessThan(1e-3);
+  });
+});

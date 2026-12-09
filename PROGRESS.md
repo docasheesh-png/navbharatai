@@ -7555,3 +7555,8 @@ address whose name no longer existed; the probe's "could not check" status is ne
 exist is said to the user at build start, filed as `SAVED_DATABASE_ADDRESS_GONE`, given to every lane as a request note,
 and shown on the Secrets screen. Kill switch `AGENTV3_SAVED_ADDRESS_CHECK=off`. `AGENTV3_CREDENTIAL_PROBE` is now in the
 registry (it left the undocumented baseline). **Locked by** `tests/aSavedAddressThatDoesNotExistIsSaidAtTheStart.test.ts`.
+
+**#2623 autopsy** ("Create a instagram like app": delivered, charged, gate RED on a failed journey). Rows Q-3800 to Q-3805.
+**Q-3800 fixed in this PR:** the reply said "verified READY (92/100)" and "it did not pass" together. The build-check
+lines no longer say "verified READY", and the browser's verdict now leads the reply. **Locked by**
+`tests/aRedGateOnRuntimeEvidenceIsToldToTheUser.test.ts` (a census over `src/server/AgentV3`; it found a sibling line).

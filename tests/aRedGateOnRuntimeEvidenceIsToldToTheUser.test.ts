@@ -128,3 +128,33 @@ describe('🔒 wiring: after the verdict flip, before the UNKNOWN line, and insi
     expect(route).toContain("if (gate.state === 'red' && (gateBlockers > 0 || runtimeRed) && settled && settled.ok) {");
   });
 });
+
+// ONE REPLY, ONE VERDICT (failedbr #2623, Q-3800). The reply the user read:
+//   "Step limit reached (80) — but the app itself is verified READY (score 92/100). … ⚠️ I checked this app in a real
+//    browser and it did not pass … I have NOT confirmed that it works."
+// Two verdicts, the wrong one first. The build-check line no longer says "verified READY" (it scores the build; it does
+// not open the app), and the browser's verdict leads. Reversion: restore either and one of these fails.
+describe('a reply never carries two verdicts (Q-3800)', () => {
+  it('the browser verdict comes first, the earlier reply after it', () => {
+    const out = applyGateRedNotice({ ok: true, summary: 'Step limit reached (80) — the app passed its build checks (score 92/100).' }, { state: 'red' }, { preview: 'passed', pages: 'passed', journeys: 'failed' } as never);
+    expect(out.summary.indexOf('I have NOT confirmed that it works')).toBeGreaterThanOrEqual(0);
+    expect(out.summary.indexOf('I have NOT confirmed that it works')).toBeLessThan(out.summary.indexOf('Step limit reached'));
+  });
+
+  it('no platform-written line says "verified READY": a build score is not a browser check', async () => {
+    const { readFileSync, readdirSync, statSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const offenders: string[] = [];
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const p = join(dir, name);
+        if (statSync(p).isDirectory()) { walk(p); continue; }
+        if (!/\.tsx?$/.test(name) || /\.test\.tsx?$/.test(name)) continue;
+        const code = readFileSync(p, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/ .*$/gm, '');
+        if (/verified READY/.test(code)) offenders.push(p);
+      }
+    };
+    walk(join(process.cwd(), 'src/server/AgentV3'));
+    expect(offenders).toEqual([]);
+  });
+});

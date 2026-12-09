@@ -7517,3 +7517,16 @@ the reversed stride and the model's reversed clip were each put back and failed.
 **Not covered by a test:** the library asset handle's `reverse` (`GameAssetRuntimeGenerator.ts`) needs a real GLTF load;
 it mirrors the tested `.glb` path. There is no sideways step animation: a strafe uses the forward stride.
 **Queue:** Q-3786 opened (#4734). Q-3774–Q-3780 closed: they merged in #4730; their rows were still open.
+
+**2026-12-09: #4736 merged** — Q-3787 closed (row removed, ID added to the closed list). A review finding on that PR was
+real and fixed before merge: the auto-fix loop reads the console three times and the first version covered two.
+
+## 2026-12-09 — Q-3788: a tool the time limit cut off is not stuck (failedbr #2622)
+
+**Problem:** `bash` was 5 s old when the 25-minute cap fired; it was filed "Stuck on 'bash' — in-flight 5s, never
+completed" (error, unresolved) and the gate counted two build-breaking blockers for one event.
+**Root:** `BuildDiagnostics.finish` records every tool in flight at a not-ok end as an error; only the user's Stop was
+excepted. **Fix:** a tool younger than `CAP_CUT_MAX_SECS` (60 s) when BUILD_TIMEOUT fired is info, resolved; an older one
+stays the named culprit. **Locked by:** `tests/aToolTheUserStoppedDidNotHang.test.ts` (reverted-and-failed, 2 failures).
+**Also recorded:** Q-3794, a CI-only failure of the Athree robot check's 8 s budget (not this session's area).
+**#2622 is still NOT COMPLETE:** Q-3789, Q-3790, Q-3791 OPEN; Q-3792 BLOCKED; Q-3793 OPEN.

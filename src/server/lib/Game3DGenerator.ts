@@ -2493,7 +2493,11 @@ export interface Humanoid {
   aim: (on: boolean) => void;
   /** Is the body in the aim pose now? */
   aiming: () => boolean;
-  /** Drive the pose. dt in seconds; speed in world units/second; grounded false while airborne. */
+  /** Does the right hand hold a gun or a bow? An armed hero keeps facing where the camera aims, even while it walks away. */
+  armed: () => boolean;
+  /** Is the stride playing backwards (the last update() was given a negative speed)? A model in the hero's place follows it. */
+  backwards: () => boolean;
+  /** Drive the pose. dt in seconds; speed in world units/second (negative = stepping backwards); grounded false while airborne. */
   update: (dt: number, speed: number, grounded?: boolean) => void;
   /**
    * Play a one-shot ACTION pose over the walk, so the body visibly does what the button did: 'punch', 'swing'
@@ -3134,10 +3138,15 @@ export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
       return;
     }
     lastSpeed = speed; lastGrounded = grounded;
+    // 🔫 A NEGATIVE SPEED IS A STEP BACKWARDS (admin 2026-12-09: "hath me gun hai to character backword move hona chahiye
+    // joystick piche khichne se"). A hero holding a gun keeps facing the target while the joystick pulls it away, so the
+    // shell passes the speed signed by which way it moves against where it faces: the same stride, played in reverse.
+    const backwards = speed < 0;
+    speed = Math.abs(speed);
     const moving = speed > 0.05;
     // Stride frequency rises with speed but saturates — a sprint is a faster stride, not a blur.
     const freq = Math.min(2.2 + speed * 0.85, 9);
-    phase += dt * (moving ? freq : 2.0);
+    phase += dt * (moving ? (backwards ? -freq : freq) : 2.0);
 
     const swing = moving ? Math.min(0.42 + speed * 0.06, 0.95) : 0.06;
     const s = Math.sin(phase);
@@ -3189,7 +3198,8 @@ export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
       chest.rotation.y = aiming ? 0 : RIGHT * -s * swing * 0.18;
       hips.rotation.y = RIGHT * s * swing * 0.1;
       hips.position.y = legH + (moving ? Math.abs(Math.sin(phase * 2)) * 0.02 * (1 + speed * 0.1) : Math.sin(phase) * 0.006);
-      spine.rotation.x = moving ? Math.min(0.02 + speed * 0.012, 0.16) : 0.01;
+      // Stepping back, the body leans back a touch instead of into a stride it is not taking.
+      spine.rotation.x = moving ? (backwards ? -0.03 : Math.min(0.02 + speed * 0.012, 0.16)) : 0.01;
     }
     // A landing after a real fall is SEEN: the body squashes, unless it is mid-action.
     if (grounded && !grounded0 && airTime > 0.18 && !action) act('land', Math.min(1, airTime / 0.6));
@@ -3245,6 +3255,9 @@ export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
     // Called every step by the shell with the camera's aim (Game.ts): only a CHANGE re-poses, so holding Aim costs nothing.
     aim: (on: boolean) => { if (aiming === !!on) return; aiming = !!on; update(0, lastSpeed, lastGrounded); },
     aiming: () => aiming,
+    // A gun or a bow in the hand: the shell keeps such a hero facing where the camera aims (Game.ts).
+    armed: () => !!held && (heldStyle === 'pistol' || heldStyle === 'rifle' || heldStyle === 'bow'),
+    backwards: () => lastSpeed < 0,
     update,
     act,
     acting: () => action?.name ?? null,

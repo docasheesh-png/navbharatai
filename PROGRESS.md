@@ -7477,3 +7477,23 @@ request-notes entry; the route-wiring guard was reverted-and-failed before the c
 prompt; a build that drops one shows "Named by the user, and no file in this build mentions it" in its evaluation.
 **Open, honest:** no live build has run with this yet; a non-Latin-script part is contracted but not word-checked.
 **2026-12-09: #4731 merged** — Q-3785 closed (row removed, ID added to the closed list).
+
+## 2026-12-09 — An armed hero keeps its face on the target (admin screenshot, NBG open-world shooter)
+
+**Ask (admin, verbatim):** "jab aim enemy ki taraf hai, joystick ko opposite move karaye, to character ka face enemy ki
+taraf rahna chahiye … hath me gun nahi hai, to abhi ke jaise enemy ko peeth dikha ke bhaga sakte hai, hath me gun hai to
+character backword move hona chahiye joystick piche khichne se … sabhi games ke liye".
+**Root cause:** the shell (`GameShellGenerator.ts`, `Game.ts` fixedUpdate) faced the hero along its velocity unless the
+camera was aiming. A gun in the hand did not change that, so pulling the joystick back turned the hero around.
+**Class:** "armed" was not a state the body read; only "aiming" was. Sibling: a model character in the hero's place
+copies the hero's facing (fixed by the same change) but played its walk clip forwards (fixed: it now plays it backwards).
+**Fix:** armed = the game's own gun (`handGun`), or a gun/bow the hero holds (`Humanoid.armed()`, also a gun put in a
+model's hand via `holdItem`), with the camera behind the hero (third-person/chase; a top-down camera keeps walk-facing).
+Armed → the body faces where the camera looks; a step away from that passes a negative speed, and `Humanoid.update`
+plays the same stride in reverse (`backwards()`). The model character follows (`PlayerModel.reverse`, the library asset
+handle's `reverse`, the made gait's phase). Empty-handed, nothing changed.
+**Locked by:** `tests/anArmedHeroKeepsItsFaceOnTheTarget.test.ts` (9 tests on the real generated kit): the shell rule,
+the reversed stride and the model's reversed clip were each put back and failed.
+**Not covered by a test:** the library asset handle's `reverse` (`GameAssetRuntimeGenerator.ts`) needs a real GLTF load;
+it mirrors the tested `.glb` path. There is no sideways step animation: a strafe uses the forward stride.
+**Queue:** Q-3786 opened (this PR). Q-3774–Q-3780 closed: they merged in #4730; their rows were still open.

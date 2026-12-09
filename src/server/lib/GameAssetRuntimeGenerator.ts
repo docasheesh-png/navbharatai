@@ -229,6 +229,8 @@ export interface GameAssetHandle {
   dispose(): void;
   /** Cross-fade to the clip for a role (e.g. 'punch'); false when this model has no such clip. Models only. */
   play?(role: string, fadeSeconds?: number): boolean;
+  /** Play the walk or run clip backwards (an armed player stepping back while it faces the target). Models only. */
+  reverse?(on: boolean): void;
 }
 
 let assetJobs = 0;
@@ -461,13 +463,23 @@ async function mountGameAsset(
       document.body.appendChild(credit);
     }
     let disposed = false;
+    // Only a step plays backwards: a punch or a jump while stepping back still plays forwards.
+    let back = false;
+    let currentRole = '';
+    const stepping = (role: string) => role === 'walk' || role === 'run';
     const handle: GameAssetHandle = {
       root, source: 'model',
       update(dt) { if (!disposed && Number.isFinite(dt) && dt > 0) mixer?.update(Math.min(dt, 0.1)); },
+      reverse(on) {
+        back = !!on;
+        if (current && stepping(currentRole)) current.timeScale = back ? -1 : 1;
+      },
       play(role, fadeSeconds = 0.15) {
         const c = roleClips.get(role);
         if (disposed || !mixer || !c) return false;
         const next = mixer.clipAction(c);
+        currentRole = role;
+        next.timeScale = back && stepping(role) ? -1 : 1;
         if (next === current) return true;
         next.reset().setEffectiveWeight(1).play();
         if (current) current.crossFadeTo(next, Math.max(0, Math.min(fadeSeconds, 1)), false);

@@ -73,7 +73,7 @@ export function significantWords(part: string): string[] {
  * blank hai"), a restyle ("make the header blue, the buttons round") or prose, and none of those names a part.
  */
 const PARTS_OPENER = /\b(?:with|including|includes?|such as|having|has|have|contains?|add|adding|plus|jisme|jismein|jisme[iy]n|jinme|jinmein|usme|usmein|isme|ismein|ke saath|daalo|dalo|jodo|jod do)\b|:/i;
-/** The same openers in Devanagari, where `\\b` does not see a word edge. */
+/** The same openers in Devanagari, where `\b` does not see a word edge. */
 const PARTS_OPENER_INDIC = /जिसमें|जिसमे|जिनमें|इसमें|उसमें|के साथ|जोड़ो|डालो/;
 /** A bullet or numbered line: one part per line, the list form a written spec uses. */
 const BULLET = /^\s*(?:[-*•]|\d{1,3}[.)])\s+\S/;

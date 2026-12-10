@@ -91,6 +91,10 @@ describe.skipIf(!haveBrowser)('in a real browser', () => {
     '/': app('<input placeholder="Write a caption" id="cap"><input type="file" accept="image/*" id="pic" hidden>', "document.getElementById('pic').files.length > 0"),
     // A form whose required field the check has no value for: a document, not a picture.
     '/cv': app('<input placeholder="Write a caption" id="cap"><input type="file" accept=".pdf" name="resume" id="pic" required formnovalidate>', "document.getElementById('pic').files.length > 0"),
+    // An input that takes only JPEG, and a form that checks the type it was given (review of #4738).
+    '/jpeg': app('<input placeholder="Write a caption" id="cap"><input type="file" accept="image/jpeg" id="pic" hidden>', "document.getElementById('pic').files.length > 0 && document.getElementById('pic').files[0].type === 'image/jpeg'"),
+    // An input that takes only a type the check cannot make: nothing is attached.
+    '/gif': app('<input placeholder="Write a caption" id="cap"><input type="file" accept="image/gif" name="anim" id="pic" required formnovalidate>', "document.getElementById('pic').files.length > 0"),
     // Nothing is required and nothing is saved: the app's own failure, still reported as one.
     '/broken': app('<input placeholder="Write a caption" id="cap">', 'false'),
   };
@@ -127,6 +131,19 @@ describe.skipIf(!haveBrowser)('in a real browser', () => {
     expect(r.leftEmpty).toEqual(['file:resume']);
     expect(r.note.startsWith(JOURNEY_REQUIRED_LEFT_EMPTY_NOTE)).toBe(true);
     expect(summarizeJourneys([r]).ok).toBe(true);
+  }, 120_000);
+
+  it('an input that takes only JPEG is given a JPEG, not the PNG', async () => {
+    const r = await run('/jpeg');
+    expect(r.verdict).toBe('passed');
+    expect(r.attached).toBe(1);
+  }, 120_000);
+
+  it('an input that takes only a type the check cannot make gets nothing', async () => {
+    const r = await run('/gif');
+    expect(r.attached).toBe(0);
+    expect(r.verdict).toBe('unreachable');
+    expect(r.leftEmpty).toEqual(['file:anim']);
   }, 120_000);
 
   it('an app that does not save is still a failed journey', async () => {

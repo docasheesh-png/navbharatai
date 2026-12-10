@@ -7585,3 +7585,8 @@ lines no longer say "verified READY", and the browser's verdict now leads the re
 - Fix: `canDispatch` in `buildSession.ts` applies those same checks before naming; with no candidate the notice carries `noOtherModel` and says so.
 - An existing test asserted "model-a is benched for this build" in a turn that then answered on model-a. That assertion encoded the untrue sentence and was changed to the new one.
 - Lock: two tests (expired review: nothing named; valid second model: named and really used). Reverted and the first failed. Surplus directory: 689 passed.
+
+## 2026-12-10 — review of #4738: two findings, both real, both fixed
+
+- The journey's image did not match the input's accepted type (a PNG went to an `image/jpeg` input). Now PNG, JPEG or WebP is chosen from `accept`; JPEG and WebP are drawn by the browser; an input that accepts none of the three gets nothing. Two real-browser tests added.
+- `canDispatch` planned against the session's opening state while `authorize` reads the state fresh. It now reads the current state. Test with a review that runs out after the session opened; reverted and failed.

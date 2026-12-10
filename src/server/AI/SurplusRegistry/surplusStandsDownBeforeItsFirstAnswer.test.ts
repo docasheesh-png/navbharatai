@@ -167,6 +167,23 @@ describe('a next model is named only when a turn can go to it (Q-3796)', () => {
     expect(describeSurplusAttemptFailure(benched!)).not.toMatch(/the next turn moves to/);
     expect(describeSurplusAttemptFailure(benched!)).toMatch(/no other model can be dispatched/);
   });
+  it('the review runs out AFTER the session was created: the state read now decides, not the opening one', async () => {
+    const s = scripted(['model-a', 'model-b'], ['timeout', 'timeout', 'ok']);
+    const session = await s.make();
+    // model-b was dispatchable when the session opened; its review has since run out.
+    // A separate object, so the session's opening state is untouched and only a fresh read can see the change.
+    const later = structuredClone(await s.adapter.readState());
+    for (const c of later.capabilities) if (c.model === 'model-b') (c as { expiresAt: number }).expiresAt = now - 1;
+    (s.adapter.readState as ReturnType<typeof vi.fn>).mockImplementation(async () => later);
+    const seen: SurplusAttemptFailure[] = [];
+    const runner = session!.runner({ onAttemptFailed: f => seen.push(f) });
+    await runner.runTurn(params).catch(() => undefined);
+    await runner.runTurn(params).catch(() => undefined);
+    const benched = seen.find(f => f.benched);
+    expect(benched).toBeDefined();
+    expect(benched!.nextModel).toBeUndefined();
+    expect(benched!.noOtherModel).toBe(true);
+  });
   it('a model the plan accepts is still named, and the next turn really runs on it', async () => {
     const s = scripted(['model-a', 'model-b'], ['timeout', 'timeout', 'ok']);
     const session = await s.make();

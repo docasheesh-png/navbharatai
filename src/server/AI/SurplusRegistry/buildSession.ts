@@ -187,11 +187,11 @@ export async function createSurplusBuildSession(options: {
       const authorizedFallbacks = new WeakSet<object>();
       const marketRefusedPermits = new WeakSet<object>();
       /** Would the dispatch plan accept this model now? The same checks `authorize` makes, so a model is named next only if a turn can go to it (Q-3796). */
-      function canDispatch(candidate: string, workload: Workload, at: number): boolean {
+      function canDispatch(state: SurplusReviewedState, candidate: string, workload: Workload, at: number): boolean {
         try {
-          const plan = planSurplusDispatchCandidate(eligibleSnapshot(initialState, workload, at, candidate, benchedModels), initialState.reviews, workload, at, initialState.floorContract);
+          const plan = planSurplusDispatchCandidate(eligibleSnapshot(state, workload, at, candidate, benchedModels), state.reviews, workload, at, state.floorContract);
           if (plan.status !== 'estimated_candidate' || !plan.selection) return false;
-          const review = capability(initialState, plan.selection, at, workload);
+          const review = capability(state, plan.selection, at, workload);
           return !(isSurplusClaudeFamily(candidate) && (surplusFloorOfBuildBaseUrl(review.endpoint) ?? -1) < SURPLUS_CLAUDE_MIN_DISCOUNT_PCT);
         } catch { return false; }
       }
@@ -352,11 +352,14 @@ export async function createSurplusBuildSession(options: {
               // Q-3754: only a model with a pair the market can still fill. qwen3-coder was named next while every one of its
               // sellers had just refused (remembered 20 min), so the next turn had nothing to dispatch to and fell to Weak.
               const at = now();
-              const fillable = (initialState.snapshot?.offers ?? []).filter(o => !surplusPairRefused(o.model, o.providerId, at)).map(o => o.model);
+              // The state as it is NOW, the one `authorize` will read for the next turn (review of #4738): an offer or a
+              // review can change after the session was created. The opening state stands in only if the read fails.
+              const current = await adapter.readState().catch(() => initialState);
+              const fillable = (current.snapshot?.offers ?? []).filter(o => !surplusPairRefused(o.model, o.providerId, at)).map(o => o.model);
               // Q-3796: and only a model the dispatch plan accepts. "The next turn moves to X" was written three times in
               // one build about a model the plan then refused, so the bench was cleared and the same model ran again.
               const workloadNow = issued.get(permit)?.workload ?? initialWorkload;
-              const alt = nextStrongestSurplusModel(fillable.filter(m => canDispatch(m, workloadNow, at)), benchedModels, options.tier);
+              const alt = nextStrongestSurplusModel(fillable.filter(m => canDispatch(current, m, workloadNow, at)), benchedModels, options.tier);
               if (alt) model = alt; else noOtherModel = true;
             }
           }

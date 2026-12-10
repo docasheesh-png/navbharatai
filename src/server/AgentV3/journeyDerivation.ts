@@ -2024,9 +2024,20 @@ for (const j of journeys) {
     const pickerCount = Math.min(await pickers.count(), 3);
     for (let i = 0; i < pickerCount; i++) {
       const picker = pickers.nth(i);
-      const accept = String(await picker.getAttribute('accept').catch(() => '') || '').toLowerCase();
-      if (accept && !['image', 'png', 'jpg', 'jpeg', 'webp', '*/*'].some((w) => accept.includes(w))) continue;
-      const ok = await picker.setInputFiles({ name: 'journey-check.png', mimeType: 'image/png', buffer: Buffer.from(${JSON.stringify(JOURNEY_IMAGE_BASE64)}, 'base64') }, { timeout: 4000 }).then(() => true).catch(() => false);
+      // The image is of a type the input itself accepts (review of #4738): a PNG handed to an input that takes only
+      // JPEG is refused by a form that checks, and that refusal would again read as the app's failure. PNG comes from
+      // the fixture; JPEG and WebP are drawn by this browser. An input that accepts none of the three is left alone.
+      const wants = String(await picker.getAttribute('accept').catch(() => '') || '').toLowerCase().split(',').map((w) => w.trim()).filter(Boolean);
+      const kind = [['png', 'image/png', '.png'], ['jpeg', 'image/jpeg', '.jpg', '.jpeg', 'image/jpg'], ['webp', 'image/webp', '.webp']]
+        .find((k) => wants.length === 0 || wants.some((w) => w === 'image/*' || w === '*/*' || k.slice(1).includes(w)));
+      if (!kind) continue;
+      let data = ${JSON.stringify(JOURNEY_IMAGE_BASE64)};
+      if (kind[0] !== 'png') {
+        const url = String(await page.evaluate((mime) => { const c = document.createElement('canvas'); c.width = 2; c.height = 2; const g = c.getContext('2d'); if (g) { g.fillStyle = '#888'; g.fillRect(0, 0, 2, 2); } return c.toDataURL(mime); }, kind[1]).catch(() => ''));
+        if (!url.startsWith('data:' + kind[1] + ';base64,')) continue;
+        data = url.slice(url.indexOf(',') + 1);
+      }
+      const ok = await picker.setInputFiles({ name: 'journey-check.' + (kind[0] === 'jpeg' ? 'jpg' : kind[0]), mimeType: kind[1], buffer: Buffer.from(data, 'base64') }, { timeout: 4000 }).then(() => true).catch(() => false);
       if (ok) out.attached++;
     }
     if (out.attached > 0) await page.waitForTimeout(300);

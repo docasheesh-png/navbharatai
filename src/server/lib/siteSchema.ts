@@ -24,6 +24,8 @@ export function organizationJsonLd(): Record<string, unknown> {
     name: OFFICIAL_NAME,
     alternateName: [...OFFICIAL_ALT_NAMES],
     url: OFFICIAL_SITE_URL,
+    // The tagline people search with (admin 2026-12-10). Kept identical in index.html's static copy.
+    slogan: 'Bharat ka AI',
     logo: OFFICIAL_LOGO_URL,
     email: OFFICIAL_CONTACT_EMAIL,
     founder: { '@type': 'Person', name: 'Dr. Asheesh' },
@@ -75,7 +77,11 @@ export function homeJsonLd(): Record<string, unknown> {
 }
 
 /** A public sub-page: its WebPage (or AboutPage), tied to the same WebSite and Organization. */
-export function pageJsonLd(input: { url: string; name: string; description: string; type?: 'WebPage' | 'AboutPage' }): Record<string, unknown> {
+export function pageJsonLd(input: {
+  url: string; name: string; description: string; type?: 'WebPage' | 'AboutPage';
+  /** The page's own visible FAQ. Stated as FAQPage so answer engines can quote it (AEO, 2026-12-10). */
+  faq?: ReadonlyArray<{ q: string; a: string }>;
+}): Record<string, unknown> {
   const graph: Record<string, unknown>[] = [{
     '@type': input.type ?? 'WebPage',
     '@id': `${input.url}#webpage`,
@@ -89,7 +95,33 @@ export function pageJsonLd(input: { url: string; name: string; description: stri
   }];
   // The Organization node itself is stated once per page that is ABOUT it; elsewhere it is referenced.
   if (input.type === 'AboutPage') graph.push(organizationJsonLd(), websiteJsonLd());
+  // 🔒 ONLY THE QUESTIONS THE PAGE SHOWS. Structured data that says more than the visible page is the
+  // thing search engines penalise, so the FAQ is read from the same array the HTML renders.
+  if (input.faq?.length) {
+    graph.push({
+      '@type': 'FAQPage',
+      '@id': `${input.url}#faq`,
+      isPartOf: { '@id': `${input.url}#webpage` },
+      inLanguage: 'en-IN',
+      mainEntity: input.faq.map((f) => ({
+        '@type': 'Question',
+        name: plainText(f.q),
+        acceptedAnswer: { '@type': 'Answer', text: plainText(f.a) },
+      })),
+    });
+  }
   return { '@context': 'https://schema.org', '@graph': graph };
+}
+
+/** The inline Markdown subset the pages use (**bold**, *italic*, `code`, [text](url)) as plain text. */
+export function plainText(md: string): string {
+  return String(md ?? '')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /**

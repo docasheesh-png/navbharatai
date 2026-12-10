@@ -127,7 +127,7 @@ export function renderMarketingPage(page: MarketingPage, origin: string): string
   return pageShell({
     origin, path: page.path, title: page.title, description: page.description,
     bodyHtml: body.join('\n'),
-    jsonLd: pageJsonLd({ url: `${origin}${page.path}`, name: page.title, description: page.description }),
+    jsonLd: pageJsonLd({ url: `${origin}${page.path}`, name: page.title, description: page.description, faq: page.faq }),
   });
 }
 

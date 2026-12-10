@@ -477,6 +477,7 @@ import { fastLaneRungDecision, fastLaneReasoningGateEnabled, fastLaneSkipsGame }
 import { recordReasoningStays } from '../AgentV3/FastLaneBudget';
 import { applyLeftoverNetAfterBuild } from '../AgentV3/leftoverComponents';
 import { withLaterEvidence } from '../AgentV3/buildPhases/staleSummaryPhase';
+import { withSuggestionsNamedAsSuggestions } from '../AgentV3/buildPhases/suggestionsNotRequests';
 import { sweepScratchAtTurnEnd } from '../AgentV3/buildPhases/turnEndScratch';
 import { type GameScopeContract } from '../AgentV3/gameIntent';
 import { prepareGameAssets, workspaceGameAssetPersistence } from '../AgentV3/gameAssets/assetSeed';
@@ -831,7 +832,7 @@ import { buildAdminReportRecord, saveAdminBuildReport, sanitizeUserNote } from '
 import { renderRescueEligible, renderRescueConfirmsSuccess, summaryAfterRescue } from '../AgentV3/renderRescue';
 import { entryIsStillTheStarter, starterRenderNote, importNeverTheStarter } from '../AgentV3/stillTheStarterApp';
 import { readProjectElsewhere, shouldAnswerProjectElsewhere, projectElsewhereSteer, projectElsewhereFallback } from '../AgentV3/projectElsewhere';
-import { runProvenApp, verdictHeldMessage, type ProdBuildOutcome, type LateFlip } from '../AgentV3/runProvenApp';
+import { runProvenApp, renderedButBuildFailed, verdictHeldMessage, type ProdBuildOutcome, type LateFlip } from '../AgentV3/runProvenApp';
 import { shouldAttemptPlatformPreview, platformPreviewBudgetMs, platformPreviewPort } from '../AgentV3/deliveryProof';
 import { devServerLaunchPlan, startFilesFromPaths } from '../AgentV3/devServerLaunchPlan';
 import { floorTimeoutForTokens } from '../AgentV3/floorBudget';
@@ -26284,6 +26285,7 @@ async function noteBuildOutcome(
           // claim a typecheck happened when it did not.
           // …or a write-time compile that really looked at the project (Q-3249: "no typecheck ran" beside 5 write-time runs).
           typecheckRan: gateEvidence.typecheck !== 'not-run' || writeTimeTypecheckRan(dispatcher.writeTypecheckStats()),
+          typecheckFailed: gateEvidence.typecheck === 'failed', // "no TypeScript errors" over a failed type check (#2619)
           prodBuildFailed: prodBuildOutcome === 'failed', // "game build clean hai" over a failed production build (#2526)
           // "A beautiful, polished UI" about a page the browser painted as raw HTML (renderStyle.ts).
           renderUnstyled: currentRenderStyle()?.verdict === 'unstyled',
@@ -26604,7 +26606,7 @@ async function noteBuildOutcome(
           // files this turn authored, by the reviewer's own rule (`reviewChangedPaths`); a fresh build's
           // headline names no count, so it keeps reading the whole map.
           const summaryPaths = isEditMode ? reviewChangedPaths(writtenFiles, finishingPaths, preseededGolden) : [...writtenFiles.keys()];
-          const summaryText = summarizeProject(getWorkspaceMemory(workspaceId).graph(), prompt, { previewLive: !!lastPreviewUrl, changedFiles: summaryPaths.length, editMode: isEditMode, changedPaths: summaryPaths, platformAdded: isEditMode ? writtenFiles.size - summaryPaths.length : 0, awaitingShell: awaitsShellNow(), packageJson: await readSummaryManifest({ stopped: () => abort.signal.aborted, read: () => withTimeout(actuator.readFile(workspaceId, 'package.json'), 5_000, 'summary-manifest') }), runProven: runProof().proven });
+          const summaryText = summarizeProject(getWorkspaceMemory(workspaceId).graph(), prompt, { previewLive: !!lastPreviewUrl, changedFiles: summaryPaths.length, editMode: isEditMode, changedPaths: summaryPaths, platformAdded: isEditMode ? writtenFiles.size - summaryPaths.length : 0, awaitingShell: awaitsShellNow(), packageJson: await readSummaryManifest({ stopped: () => abort.signal.aborted, read: () => withTimeout(actuator.readFile(workspaceId, 'package.json'), 5_000, 'summary-manifest') }), renderedButBuildFailed: renderedButBuildFailed({ browserRendered: browserRenderProven, prodBuild: prodBuildOutcome, reason: runProof().reason }), runProven: runProof().proven });
           if (summaryText) events.emit({ type: 'narration', agent: 'architect', text: summaryText, ts: Date.now() });
         } catch { /* summary is best-effort — never affects the build */ }
       }
@@ -28994,6 +28996,7 @@ async function noteBuildOutcome(
           );
           buildDiag.recordManifest(manifest);
         } catch { /* manifest is best-effort — never blocks the build or report */ }
+        result = withSuggestionsNamedAsSuggestions(result, { prompt, userConfirmedTheFeatures: featureConfirmation !== null, freshBuild: intent === 'new_build' && !isEditMode, requirementAware: requirementAwareBuildEnabled(), userAskedForAnApp: userAskedForAnAppToBeBuilt(prompt) }, buildDiag); // a suggestion is never called the user's request (#2619)
         result = withLaterEvidence(result, buildDiag); buildDiag.finish(result.ok, result.summary); // a reply older than a later finding or the cap says so (staleSummaryPhase.ts, #2566)
         diagnostics = buildDiag.report();
         lastDiagnostics.set(buildKey, diagnostics);

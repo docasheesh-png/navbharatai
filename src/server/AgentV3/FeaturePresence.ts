@@ -294,10 +294,13 @@ const FEATURES: FeatureDef[] = [
     requested: /\b(list|tasks?|items?|notes?|todos?|entries|records|feed)\b/,
     // A real list OR an honest empty-state ("no tasks yet") both count as "the list surface exists".
     present: (h, t) => {
-      if (/<(?:ul|ol)\b/.test(h) || /role=["']list["']/.test(h) || (h.match(/<li\b/g) || []).length >= 1) return 'control';
+      if (rendersAListSurface(h)) return 'control';
       // AN EMPTY-STATE SENTENCE IS NOT A CAPTURED LIST. It still counts as "the list surface exists",
       // but only as PROSE — this is the exact branch that vouched for a partial capture in 56f0c645.
-      return /\bno (?:tasks?|items?|notes?|todos?|results?|entries)\b|\bempty\b|\badd (?:a|your first)\b/.test(t)
+      // "No posts yet" is the same sentence about a different noun (Q-3802): the noun list named six and a feed has none of them.
+      // The noun must be a PLURAL, the word for a collection (review of #4739): "No account yet? Sign up" is a login page's
+      // sentence, and it must not stand in for a feed that is not there.
+      return /\bno (?:tasks?|items?|notes?|todos?|results?|entries)\b|\bno (?:[a-z]+ )?[a-z]{2,}s yet\b|\bnothing (?:here|to show)\b|\bempty\b|\badd (?:a|your first)\b/.test(t)
         ? 'text'
         : false;
     },
@@ -336,6 +339,30 @@ const FEATURES: FeatureDef[] = [
  * the build's rootCause on a fully-working app. Detecting the shell lets the caller stay HONEST ("couldn't
  * verify the DOM") instead of lying that a working app has no features. Pure.
  */
+/**
+ * Does the page show a LIST of things, whatever tags it is built from? (Q-3802, failedbr #2623.)
+ *
+ * The probe knew one shape: `<ul>` / `<ol>` / `<li>` / `role="list"`. An "instagram like app" shows its posts as a
+ * feed of cards, a ledger shows rows of a table, and neither uses a list tag, so "List / items has NO visible control"
+ * was reported about a home screen that was a list from top to bottom. A list is repetition, so each shape here is
+ * something REPEATED: list tags, `role="feed"` / `listitem`, two or more `<article>`s, two or more table rows, or three
+ * or more elements carrying the very same card-like class. One article or one card is a page, not a list. PURE.
+ */
+export function rendersAListSurface(htmlLower: string): boolean {
+  const h = htmlLower;
+  if (/<(?:ul|ol)\b/.test(h) || /role=["'](?:list|feed|listitem)["']/.test(h) || (h.match(/<li\b/g) || []).length >= 1) return true;
+  if ((h.match(/<article\b/g) || []).length >= 2) return true;
+  if ((h.match(/<tr\b/g) || []).length >= 2 || (h.match(/role=["']row["']/g) || []).length >= 2) return true;
+  const seen = new Map<string, number>();
+  for (const m of h.matchAll(/\bclass=["']([^"']{3,200})["']/g)) {
+    if (!/(?:^|[\s_-])(?:card|item|post|tile|entry|row)(?:$|[\s_-])/.test(m[1])) continue;
+    const n = (seen.get(m[1]) ?? 0) + 1;
+    if (n >= 3) return true;
+    seen.set(m[1], n);
+  }
+  return false;
+}
+
 /**
  * Is this page a SIGN-IN SCREEN — a password field and hardly anything else to press or read? Then the
  * app's features are behind it, and nothing else can be judged from it. Deliberately narrow: a page with

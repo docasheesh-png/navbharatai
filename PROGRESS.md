@@ -7590,3 +7590,27 @@ lines no longer say "verified READY", and the browser's verdict now leads the re
 
 - The journey's image did not match the input's accepted type (a PNG went to an `image/jpeg` input). Now PNG, JPEG or WebP is chosen from `accept`; JPEG and WebP are drawn by the browser; an input that accepts none of the three gets nothing. Two real-browser tests added.
 - `canDispatch` planned against the session's opening state while `authorize` reads the state fresh. It now reads the current state. Test with a review that runs out after the session opened; reverted and failed.
+
+## 2026-12-10 — #4737 and #4738 merged; seven queue rows closed
+
+- #4737 (Q-3788) and #4738 (Q-3790, Q-3791, Q-3795, Q-3796, Q-3797, Q-3800, Q-3801) merged on green CI. Their rows are deleted and the IDs are in the closed list.
+- Still open from reports 2621 to 2623: Q-3789 (blocked on the admin's choice), Q-3792 (blocked, truncated report), Q-3793, Q-3794, Q-3798, Q-3799, Q-3802 to Q-3805.
+
+## 2026-12-10 — Q-3804: each Surplus dispatch guard has its own cause
+
+- Report 2623 showed `route_review_expired` for a dispatch failure that benched a model. Three guards in `productionAdapter.ts`, each joining two or three conditions with "or", mapped to that one cause.
+- Fix: seven single-condition guards, seven causes (`dispatchCause.ts`). No behaviour change: the same conditions throw at the same points.
+- Lock: a test that fails when two guards share a cause.
+- Open root cause: whether a pre-send guard failure should bench the model. Blocked until a report names which guard fires (row Q-3804).
+
+## 2026-12-10 — Q-3802: a feed of cards is a list
+
+- Report 2623: "List / items has NO visible control" on an app whose home screen is a feed.
+- Root cause: `FeaturePresence.ts` detected a list only by list tags. Fix: `rendersAListSurface` detects repetition in the shapes apps actually use; the empty-state sentence accepts any noun ("no posts yet").
+- Sibling looked at: `journeyDerivation.rendersList` reads source code, not a rendered page, and already matches `.map(` rendering; left as it is.
+- Lock: `tests/aFeedOfCardsIsAList.test.ts`, 14 tests, including five look-alikes that must NOT count. 402 feature-presence tests pass.
+
+## 2026-12-10 — review of #4739: the empty-state sentence needs a collection noun
+
+- Finding (real): "no <word> yet" also matched "No account yet? Sign up", so a login page's sentence could stand in for a missing feed.
+- Fix: the noun must be a plural ("no posts yet", "no saved posts yet"). Tests for three collection sentences and three that are not.

@@ -1128,6 +1128,16 @@ export function missingDomainFeatures(appText: string, source: string): { domain
  *  with NO clarifying round-trip (friction-free requirement awareness). Returns '' when there is nothing
  *  worth adding (no domain, or nothing missing), so a clear/generic prompt is left exactly as-is. Pure. */
 /**
+ * The domain suggestions a build's guidance actually hands the builder — the ONE list. `buildRequirementGuidance` prints
+ * it and the reply check (`buildPhases/suggestionsNotRequests.ts`) reads it, so a reply is never corrected about a
+ * suggestion this build was not given (the cap of six, a stated small scope, a turn that asked for no app). PURE.
+ */
+export function domainSuggestionsSupplied(g: RequirementGaps, opts: { userAskedForAnApp?: boolean; userAskedForSmallScope?: boolean } = {}): string[] {
+  if (opts.userAskedForAnApp === false || opts.userAskedForSmallScope === true || !shouldSurfaceRequirementGaps(g)) return [];
+  return g.likelyMissing.slice(0, 6);
+}
+
+/**
  * Did the user state the app's SIZE themselves — "a simple daily habit tracker", "a basic calculator",
  * "chhota sa notes app", "keep it simple"? PURE, precision-first.
  *
@@ -1181,8 +1191,8 @@ export function buildRequirementGuidance(
   // Domain feature guidance — only when a real domain has genuinely-missing features AND an app was asked for.
   // A user who stated the size ("a simple habit tracker") has already answered the scope question —
   // see `userAskedForSmallScope`. The India half below is unaffected: it invents no feature.
-  if (askedForAnApp && opts.userAskedForSmallScope !== true && shouldSurfaceRequirementGaps(g)) {
-    const feats = g.likelyMissing.slice(0, 6);
+  {
+    const feats = domainSuggestionsSupplied(g, opts);
     if (feats.length > 0) {
       parts.push([
         `[REQUIREMENT AWARENESS — this looks like a ${g.domain} app]`,

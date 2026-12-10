@@ -15,7 +15,7 @@
 //
 // PURE apart from one best-effort diagnostic record. Never throws, never changes `ok`, the bill or any field but
 // `summary`. Kept out of the build handler, which only shrinks (Q-3237).
-import { analyzeRequirementGaps } from '../../lib/RequirementGapAnalyzer';
+import { analyzeRequirementGaps, domainSuggestionsSupplied, userAskedForSmallScope } from '../../lib/RequirementGapAnalyzer';
 
 export const SUGGESTION_CALLED_REQUEST_CODE = 'SUGGESTION_CALLED_REQUEST';
 
@@ -66,10 +66,11 @@ export function bulletsClaimedAsRequested(summary: string): string[] {
  * The platform's own suggestions that the reply lists as something the user requested. Empty when the user confirmed
  * the feature card (then they ARE the user's choices), or when the reply makes no such claim. PURE.
  */
-export function suggestionsCalledRequests(summary: string, prompt: string, userConfirmedTheFeatures: boolean): string[] {
-  if (userConfirmedTheFeatures) return [];
+export function suggestionsCalledRequests(summary: string, prompt: string, userConfirmedTheFeatures: boolean, guidance: { supplied: boolean; userAskedForAnApp: boolean } = { supplied: true, userAskedForAnApp: true }): string[] {
+  if (userConfirmedTheFeatures || !guidance.supplied) return [];
   let suggested: string[] = [];
-  try { suggested = analyzeRequirementGaps(prompt).likelyMissing; } catch { return []; }
+  // Exactly the list the build prompt was given — never a suggestion this build did not receive.
+  try { suggested = domainSuggestionsSupplied(analyzeRequirementGaps(prompt), { userAskedForAnApp: guidance.userAskedForAnApp, userAskedForSmallScope: userAskedForSmallScope(prompt) }); } catch { return []; }
   if (suggested.length === 0) return [];
   const bullets = bulletsClaimedAsRequested(summary);
   if (bullets.length === 0) return [];
@@ -88,12 +89,12 @@ export interface SuggestionDiag {
 /** Append the correction to the reply the user is about to read. Idempotent; returns the same object when there is nothing to correct. */
 export function withSuggestionsNamedAsSuggestions<T extends { summary: string }>(
   result: T,
-  opts: { prompt: string; userConfirmedTheFeatures: boolean; freshBuild: boolean },
+  opts: { prompt: string; userConfirmedTheFeatures: boolean; freshBuild: boolean; requirementAware: boolean; userAskedForAnApp: boolean },
   diag?: SuggestionDiag,
 ): T {
   try {
     if (!opts.freshBuild || typeof result?.summary !== 'string' || result.summary.includes(NOTE_MARK)) return result;
-    const labels = suggestionsCalledRequests(result.summary, opts.prompt, opts.userConfirmedTheFeatures);
+    const labels = suggestionsCalledRequests(result.summary, opts.prompt, opts.userConfirmedTheFeatures, { supplied: opts.requirementAware === true, userAskedForAnApp: opts.userAskedForAnApp === true });
     if (labels.length === 0) return result;
     try {
       diag?.record({

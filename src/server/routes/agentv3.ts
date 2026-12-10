@@ -28996,7 +28996,7 @@ async function noteBuildOutcome(
           );
           buildDiag.recordManifest(manifest);
         } catch { /* manifest is best-effort — never blocks the build or report */ }
-        result = withSuggestionsNamedAsSuggestions(result, { prompt, userConfirmedTheFeatures: featureConfirmation !== null, freshBuild: intent === 'new_build' && !isEditMode }, buildDiag); // a suggestion is never called the user's request (#2619)
+        result = withSuggestionsNamedAsSuggestions(result, { prompt, userConfirmedTheFeatures: featureConfirmation !== null, freshBuild: intent === 'new_build' && !isEditMode, requirementAware: requirementAwareBuildEnabled(), userAskedForAnApp: userAskedForAnAppToBeBuilt(prompt) }, buildDiag); // a suggestion is never called the user's request (#2619)
         result = withLaterEvidence(result, buildDiag); buildDiag.finish(result.ok, result.summary); // a reply older than a later finding or the cap says so (staleSummaryPhase.ts, #2566)
         diagnostics = buildDiag.report();
         lastDiagnostics.set(buildKey, diagnostics);

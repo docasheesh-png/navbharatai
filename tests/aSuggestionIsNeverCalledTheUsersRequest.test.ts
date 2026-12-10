@@ -6,7 +6,7 @@ import {
   bulletsClaimedAsRequested, lineNamesSuggestion, suggestionsCalledRequests, withSuggestionsNamedAsSuggestions, SUGGESTION_CALLED_REQUEST_CODE,
 } from '../src/server/AgentV3/buildPhases/suggestionsNotRequests';
 import { auditSummaryClaims, typecheckCleanClaimed } from '../src/server/AgentV3/claimAudit';
-import { analyzeRequirementGaps } from '../src/server/lib/RequirementGapAnalyzer';
+import { analyzeRequirementGaps, buildRequirementGuidance, domainSuggestionsSupplied } from '../src/server/lib/RequirementGapAnalyzer';
 import { readFileSync } from 'node:fs';
 
 const PROMPT = 'Build a focus session and todo app for me';
@@ -49,23 +49,41 @@ describe('a platform suggestion is never called the user\'s request (#2619)', ()
   it('corrects the reply in plain words, records it once, and is idempotent', () => {
     const recorded: string[] = [];
     const diag = { record: (r: { code: string }) => { recorded.push(r.code); } };
-    const once = withSuggestionsNamedAsSuggestions({ ok: true, summary: REPLY }, { prompt: PROMPT, userConfirmedTheFeatures: false, freshBuild: true }, diag);
+    const once = withSuggestionsNamedAsSuggestions({ ok: true, summary: REPLY }, { prompt: PROMPT, userConfirmedTheFeatures: false, freshBuild: true, requirementAware: true, userAskedForAnApp: true }, diag);
     expect(once.summary.startsWith(REPLY)).toBe(true);
     expect(once.summary).toMatch(/One correction: .*these were my own suggestions.*not in your request/s);
     expect(once.ok).toBe(true);
-    const twice = withSuggestionsNamedAsSuggestions(once, { prompt: PROMPT, userConfirmedTheFeatures: false, freshBuild: true }, diag);
+    const twice = withSuggestionsNamedAsSuggestions(once, { prompt: PROMPT, userConfirmedTheFeatures: false, freshBuild: true, requirementAware: true, userAskedForAnApp: true }, diag);
     expect(twice).toBe(once);
     expect(recorded).toEqual([SUGGESTION_CALLED_REQUEST_CODE]);
   });
 
   it('says nothing when the user confirmed the features on the card — then they are the user\'s choices', () => {
     const r = { ok: true, summary: REPLY };
-    expect(withSuggestionsNamedAsSuggestions(r, { prompt: PROMPT, userConfirmedTheFeatures: true, freshBuild: true })).toBe(r);
+    expect(withSuggestionsNamedAsSuggestions(r, { prompt: PROMPT, userConfirmedTheFeatures: true, freshBuild: true, requirementAware: true, userAskedForAnApp: true })).toBe(r);
   });
 
   it('says nothing on an edit turn, where this prompt is not the original request', () => {
     const r = { ok: true, summary: REPLY };
-    expect(withSuggestionsNamedAsSuggestions(r, { prompt: PROMPT, userConfirmedTheFeatures: false, freshBuild: false })).toBe(r);
+    expect(withSuggestionsNamedAsSuggestions(r, { prompt: PROMPT, userConfirmedTheFeatures: false, freshBuild: false, requirementAware: true, userAskedForAnApp: true })).toBe(r);
+  });
+
+  it('says nothing about a suggestion this build was never given (review of #4740)', () => {
+    const r = { ok: true, summary: REPLY };
+    const on = { prompt: PROMPT, userConfirmedTheFeatures: false, freshBuild: true, requirementAware: true, userAskedForAnApp: true };
+    // The requirement-aware build is switched off, the turn asked for no app, or the user stated a small scope.
+    expect(withSuggestionsNamedAsSuggestions(r, { ...on, requirementAware: false })).toBe(r);
+    expect(withSuggestionsNamedAsSuggestions(r, { ...on, userAskedForAnApp: false })).toBe(r);
+    expect(withSuggestionsNamedAsSuggestions(r, { ...on, prompt: 'Build a simple focus session and todo app for me' })).toBe(r);
+  });
+
+  it('reads the very list the build prompt printed, cap included', () => {
+    const g = analyzeRequirementGaps('Build a hospital management app');
+    const supplied = domainSuggestionsSupplied(g, {});
+    expect(supplied.length).toBeLessThanOrEqual(6);
+    const guidance = buildRequirementGuidance(g, {});
+    for (const f of supplied) expect(guidance).toContain(`- ${f}`);
+    for (const f of g.likelyMissing.slice(6)) expect(guidance).not.toContain(`- ${f}`);
   });
 
   it('says nothing when the user really asked for the feature', () => {

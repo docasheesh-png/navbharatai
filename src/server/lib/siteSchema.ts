@@ -24,6 +24,8 @@ export function organizationJsonLd(): Record<string, unknown> {
     name: OFFICIAL_NAME,
     alternateName: [...OFFICIAL_ALT_NAMES],
     url: OFFICIAL_SITE_URL,
+    // The tagline people search with (admin 2026-12-10). Kept identical in index.html's static copy.
+    slogan: 'Bharat ka AI',
     logo: OFFICIAL_LOGO_URL,
     email: OFFICIAL_CONTACT_EMAIL,
     founder: { '@type': 'Person', name: 'Dr. Asheesh' },

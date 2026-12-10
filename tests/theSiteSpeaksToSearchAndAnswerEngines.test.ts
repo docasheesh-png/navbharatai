@@ -11,7 +11,7 @@ import { INDIAN_AI_ASSISTANT_PAGE, MARKETING_PAGES } from '../src/content/market
 import { renderMarketingPage } from '../src/server/lib/marketingPages';
 import { llmsTxt, LLMS_PATH } from '../src/server/lib/siteIndex';
 import { SERVER_ROUTE_EXACT } from '../src/server/lib/spaFallback';
-import { plainText } from '../src/server/lib/siteSchema';
+import { plainText, organizationJsonLd } from '../src/server/lib/siteSchema';
 
 const ORIGIN = 'https://navbharatai.com';
 function jsonLdOf(html: string): any[] {
@@ -25,6 +25,12 @@ describe('the words people search for are where engines read them', () => {
     expect(INDIAN_AI_ASSISTANT_PAGE.title).toContain('Bharat ka AI');
     expect(INDIAN_AI_ASSISTANT_PAGE.title).toContain('Indian AI');
     expect(INDIAN_AI_ASSISTANT_PAGE.h1).toContain('Bharat ka AI');
+    // The no-JavaScript fallback is the text a crawler sees before rendering.
+    expect(index).toMatch(/<noscript>[\s\S]*<h1>[^<]*Bharat ka AI[^<]*<\/h1>/);
+  });
+  it('the Organization carries the tagline, in the served data and its static copy', () => {
+    expect(organizationJsonLd().slogan).toBe('Bharat ka AI');
+    expect(readFileSync(join(process.cwd(), 'index.html'), 'utf8')).toContain('"slogan": "Bharat ka AI"');
   });
   it('titles and descriptions stay inside what a result shows', () => {
     for (const p of MARKETING_PAGES) {

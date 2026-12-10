@@ -1,0 +1,69 @@
+// "Bharat ka AI" — the public site tells search engines and AI assistants what NavBharatAI is
+// (admin 2026-12-10: "koi bharat ka ai, indian ai search kare, navbharatai pahle dikhe").
+//
+// What code can do for ranking: say the right words in the places engines read (title, h1, description),
+// state the visible FAQ as FAQPage (AEO), and publish /llms.txt (GEO/AIO). Every statement is DERIVED
+// from the same records the pages render, so structured data can never say more than the page.
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { INDIAN_AI_ASSISTANT_PAGE, MARKETING_PAGES } from '../src/content/marketing';
+import { renderMarketingPage } from '../src/server/lib/marketingPages';
+import { llmsTxt, LLMS_PATH } from '../src/server/lib/siteIndex';
+import { SERVER_ROUTE_EXACT } from '../src/server/lib/spaFallback';
+import { plainText } from '../src/server/lib/siteSchema';
+
+const ORIGIN = 'https://navbharatai.com';
+function jsonLdOf(html: string): any[] {
+  return [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+}
+
+describe('the words people search for are where engines read them', () => {
+  it('the homepage title and the Indian AI page say "Bharat ka AI"', () => {
+    const index = readFileSync(join(process.cwd(), 'index.html'), 'utf8');
+    expect(index).toMatch(/<title>[^<]*Bharat ka AI[^<]*<\/title>/);
+    expect(INDIAN_AI_ASSISTANT_PAGE.title).toContain('Bharat ka AI');
+    expect(INDIAN_AI_ASSISTANT_PAGE.title).toContain('Indian AI');
+    expect(INDIAN_AI_ASSISTANT_PAGE.h1).toContain('Bharat ka AI');
+  });
+  it('titles and descriptions stay inside what a result shows', () => {
+    for (const p of MARKETING_PAGES) {
+      expect(p.title.length, p.path).toBeLessThanOrEqual(60);
+      expect(p.description.length, p.path).toBeLessThanOrEqual(160);
+    }
+  });
+  it('no page claims a model of our own', () => {
+    const all = JSON.stringify(MARKETING_PAGES);
+    expect(all).not.toMatch(/our own (foundation )?model\b(?! of its own)/i);
+    expect(llmsTxt(ORIGIN)).toContain('does not claim to have trained its own foundation model');
+  });
+});
+
+describe('FAQPage — exactly the questions the page shows (AEO)', () => {
+  it('every product page with a FAQ states it, question for question', () => {
+    for (const page of MARKETING_PAGES.filter((p) => p.faq?.length)) {
+      const html = renderMarketingPage(page, ORIGIN);
+      const faq = jsonLdOf(html).flatMap((d) => d['@graph'] ?? []).find((n: any) => n['@type'] === 'FAQPage');
+      expect(faq, page.path).toBeTruthy();
+      expect(faq.mainEntity.map((q: any) => q.name)).toEqual(page.faq!.map((f) => plainText(f.q)));
+    }
+  });
+  it('answers carry no Markdown', () => {
+    expect(plainText('See **Pricing** and [About](/about), `x`.')).toBe('See Pricing and About, x.');
+  });
+});
+
+describe('/llms.txt (GEO / AIO)', () => {
+  const txt = llmsTxt(ORIGIN);
+  it('names every product page with its own title and description', () => {
+    for (const p of MARKETING_PAGES) expect(txt).toContain(`- [${p.title}](${ORIGIN}${p.path}): ${p.description}`);
+  });
+  it('starts with the site name and a summary, as the convention asks', () => {
+    expect(txt.startsWith('# NavBharatAI\n\n> ')).toBe(true);
+    expect(txt).toContain('Bharat ka AI');
+  });
+  it('is served as a file, never swallowed by the app shell', () => {
+    expect(SERVER_ROUTE_EXACT).toContain(LLMS_PATH);
+    expect(readFileSync(join(process.cwd(), 'src/server/routes/siteIndex.ts'), 'utf8')).toContain('app.get(LLMS_PATH');
+  });
+});

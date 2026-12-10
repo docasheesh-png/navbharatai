@@ -7614,3 +7614,8 @@ lines no longer say "verified READY", and the browser's verdict now leads the re
 
 - Finding (real): "no <word> yet" also matched "No account yet? Sign up", so a login page's sentence could stand in for a missing feed.
 - Fix: the noun must be a plural ("no posts yet", "no saved posts yet"). Tests for three collection sentences and three that are not.
+
+## 2026-12-10 — #4739 merged; Q-3802 closed
+
+- #4739 (Q-3802, Q-3804's report half) merged on green CI. Q-3802's row is deleted and its ID is in the closed list. Q-3804 stays blocked on a report that names the guard.
+- Resume point: Q-3793 (autopsies of failedbr #2624, then #2619), then Q-3798, Q-3799, Q-3803, Q-3805. Q-3789 waits on the admin's choice.

@@ -7652,3 +7652,7 @@ The earlier fix for the first row was incomplete: it asked the model not to do i
 Proactive note for the admin: Q-3810 is the larger lever. A user who types one line and has a small balance should get that one line working first; today part of the balance goes to extras the user never saw or agreed to.
 
 Added the same day: Q-3812 — the recap said "runtime is not verified" about an app the browser had rendered, because one sentence covered every unproven reason. A rendered app whose production build failed now says exactly that (`ProjectSummary.ts`, `runProvenApp.ts`). Fixed in the same PR.
+
+## 2026-12-10 — #4740 merged; rows closed
+
+Q-3793, Q-3806, Q-3808, Q-3809 and Q-3812 are merged in #4740 (squash `3c34a8c`) and removed from the open queue. Still open from these reports: Q-3807 and Q-3810 (the admin's decisions), Q-3811 (not yet root-caused).

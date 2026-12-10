@@ -7590,3 +7590,8 @@ lines no longer say "verified READY", and the browser's verdict now leads the re
 
 - The journey's image did not match the input's accepted type (a PNG went to an `image/jpeg` input). Now PNG, JPEG or WebP is chosen from `accept`; JPEG and WebP are drawn by the browser; an input that accepts none of the three gets nothing. Two real-browser tests added.
 - `canDispatch` planned against the session's opening state while `authorize` reads the state fresh. It now reads the current state. Test with a review that runs out after the session opened; reverted and failed.
+
+## 2026-12-10 — #4737 and #4738 merged; seven queue rows closed
+
+- #4737 (Q-3788) and #4738 (Q-3790, Q-3791, Q-3795, Q-3796, Q-3797, Q-3800, Q-3801) merged on green CI. Their rows are deleted and the IDs are in the closed list.
+- Still open from reports 2621 to 2623: Q-3789 (blocked on the admin's choice), Q-3792 (blocked, truncated report), Q-3793, Q-3794, Q-3798, Q-3799, Q-3802 to Q-3805.

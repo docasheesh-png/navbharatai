@@ -213,6 +213,7 @@ export const PROCESS_ONLY_CODES = new Set([
   'ONESHOT_SCOPE_YIELD',
   'RUNTIME_UNCHECKED',           // our console capture failed — the class `VERIFY_DID_NOT_RUN` above already names
   'CLAIM_UNSUPPORTED',           // OUR closing summary over-claimed, and the summary is corrected in place — the class of SUMMARY_OFF_TOPIC
+  'SUGGESTION_CALLED_REQUEST',   // OUR reply called the platform's own suggestions the user's request, and the reply now corrects it (#2619)
   'SUMMARY_SUPERSEDED',          // OUR closing summary predates a later finding / the cap, and the summary now says so (staleSummary.ts, #2566)
   'TIMELINE_TRUNCATED',          // our diagnostics timeline hit its own entry cap
   'PREVIEW_REVIVAL_RECIPE',      // our storage could not keep the wake-up recipe; the preview itself rendered

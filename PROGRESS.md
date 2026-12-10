@@ -7635,3 +7635,19 @@ Tally: 1 self-heal (the "repair"), 4 workarounds (Surplus fallbacks), 0 skips, 1
 | Estimate 9 to 25 min for a text edit | the estimate follows the app's size | added to Q-3803 |
 
 Proactive note for the admin: on this app three builds in a row lost most of their time to one stale saved address. The address check at build start (Q-3797) is the lever; the next build of this app is the proof.
+
+## 2026-12-10 — Autopsy of failedbr #2619, second pass (Q-3808 to Q-3811)
+
+The row Q-3793 said #2619 was not autopsied. That was wrong: another session did it on 2026-12-08 (Q-3779, Q-3780). This pass re-read the whole report and covers what that one did not.
+
+| Problem | Root cause | State |
+|---|---|---|
+| Reply called four platform suggestions "features from your original request" | the only guard was a sentence in the build prompt (autopsy 12c642ed), and it was broken | Q-3808, fixed in this PR: the reply is checked and corrected (`buildPhases/suggestionsNotRequests.ts`) |
+| Reply said "compiles with no TypeScript errors" over a failed type check | the claim audit had no form for that wording and no fact for "ran and failed" | Q-3809, fixed in this PR (`claimAudit.ts`, `typecheckFailed`) |
+| The build's balance went on features nobody asked for, and their half-done required fields broke the production build | suggestions are built by default when no feature card was answered | Q-3810, blocked on the admin's choice (A recommended: build what was asked, offer the rest afterwards) |
+| Truncated answers, dropped `index.css`, a repair that made errors worse, stale Surplus snapshot, contradictory closing lines | not root-caused in this pass | Q-3811, open |
+
+The earlier fix for the first row was incomplete: it asked the model not to do it. A reply rule that must hold is now checked on the reply itself.
+
+Proactive note for the admin: Q-3810 is the larger lever. A user who types one line and has a small balance should get that one line working first; today part of the balance goes to extras the user never saw or agreed to.
+

@@ -477,6 +477,7 @@ import { fastLaneRungDecision, fastLaneReasoningGateEnabled, fastLaneSkipsGame }
 import { recordReasoningStays } from '../AgentV3/FastLaneBudget';
 import { applyLeftoverNetAfterBuild } from '../AgentV3/leftoverComponents';
 import { withLaterEvidence } from '../AgentV3/buildPhases/staleSummaryPhase';
+import { withSuggestionsNamedAsSuggestions } from '../AgentV3/buildPhases/suggestionsNotRequests';
 import { sweepScratchAtTurnEnd } from '../AgentV3/buildPhases/turnEndScratch';
 import { type GameScopeContract } from '../AgentV3/gameIntent';
 import { prepareGameAssets, workspaceGameAssetPersistence } from '../AgentV3/gameAssets/assetSeed';
@@ -26284,6 +26285,7 @@ async function noteBuildOutcome(
           // claim a typecheck happened when it did not.
           // …or a write-time compile that really looked at the project (Q-3249: "no typecheck ran" beside 5 write-time runs).
           typecheckRan: gateEvidence.typecheck !== 'not-run' || writeTimeTypecheckRan(dispatcher.writeTypecheckStats()),
+          typecheckFailed: gateEvidence.typecheck === 'failed', // "no TypeScript errors" over a failed type check (#2619)
           prodBuildFailed: prodBuildOutcome === 'failed', // "game build clean hai" over a failed production build (#2526)
           // "A beautiful, polished UI" about a page the browser painted as raw HTML (renderStyle.ts).
           renderUnstyled: currentRenderStyle()?.verdict === 'unstyled',
@@ -28994,6 +28996,7 @@ async function noteBuildOutcome(
           );
           buildDiag.recordManifest(manifest);
         } catch { /* manifest is best-effort — never blocks the build or report */ }
+        result = withSuggestionsNamedAsSuggestions(result, { prompt, userConfirmedTheFeatures: featureConfirmation !== null, freshBuild: intent === 'new_build' && !isEditMode }, buildDiag); // a suggestion is never called the user's request (#2619)
         result = withLaterEvidence(result, buildDiag); buildDiag.finish(result.ok, result.summary); // a reply older than a later finding or the cap says so (staleSummaryPhase.ts, #2566)
         diagnostics = buildDiag.report();
         lastDiagnostics.set(buildKey, diagnostics);

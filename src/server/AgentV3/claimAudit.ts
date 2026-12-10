@@ -56,6 +56,8 @@ export interface MeasuredFacts {
    * `undefined` means the caller could not tell us, and silence is never an accusation.
    */
   typecheckRan?: boolean;
+  /** The type check RAN on the final files and FAILED (build report #2619). `undefined`/false is never an accusation. */
+  typecheckFailed?: boolean;
   /**
    * The production build (prodBuildGate.ts) ran and FAILED on this build. Build report #2526 (2026-11-25): the summary said
    * "4 purane TypeScript error bhi theek kar diye (game build clean hai)" while PROD_BUILD_FAILED, in the same report, quoted
@@ -414,8 +416,9 @@ export function previewRendersClaimed(text: string): boolean {
  */
 const TYPECHECK_CLEAN = new RegExp([
   /\b(?:type[\s-]?check(?:s|ing|ed)?|tsc|typescript)\b[^.!\n]{0,40}?\b(?:passes?|passed|passing|clean|cleanly|succeeds?|succeeded|no errors?)\b/,
-  /\b(?:no|zero)\s+(?:[\w-]+\s+){0,3}?type\s+errors?\b/,
-  /\b(?:compiles?|compiled)\s+(?:cleanly|successfully|without errors?)\b/,
+  // "no type errors", and (build report #2619) "compiles with no TypeScript errors" / "zero compile errors"
+  /\b(?:no|zero)\s+(?:[\w-]+\s+){0,3}?(?:type|typescript|tsc|compile|compiler|compilation)\s+errors?\b/,
+  /\b(?:compiles?|compiled)\s+(?:cleanly|successfully|without\s+(?:[\w-]+\s+){0,2}?errors?)\b/,
 ].map((r) => r.source).join('|'), 'i');
 
 /**
@@ -725,6 +728,15 @@ export function auditSummaryClaims(summary: string, facts: MeasuredFacts): Claim
       kind: 'typecheck-clean',
       claimed: 'that the project type-checks cleanly',
       measured: 'no typecheck ran on this build, so nothing was compiled to find out',
+    });
+  }
+  // "Compiles with no TypeScript errors" over a type check that RAN and still found errors (build report #2619). The
+  // production-build fact below says the same only when that build was reached; this one is the type check's own verdict.
+  if (facts.typecheckFailed === true && facts.prodBuildFailed !== true && typecheckCleanClaimed(text)) {
+    out.push({
+      kind: 'typecheck-clean',
+      claimed: 'that the project type-checks cleanly',
+      measured: 'the type check ran on this build and still found errors, which are in the report',
     });
   }
   // "Build clean" over a production build that failed (build report #2526). Only when it really ran and failed.

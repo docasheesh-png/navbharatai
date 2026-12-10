@@ -832,7 +832,7 @@ import { buildAdminReportRecord, saveAdminBuildReport, sanitizeUserNote } from '
 import { renderRescueEligible, renderRescueConfirmsSuccess, summaryAfterRescue } from '../AgentV3/renderRescue';
 import { entryIsStillTheStarter, starterRenderNote, importNeverTheStarter } from '../AgentV3/stillTheStarterApp';
 import { readProjectElsewhere, shouldAnswerProjectElsewhere, projectElsewhereSteer, projectElsewhereFallback } from '../AgentV3/projectElsewhere';
-import { runProvenApp, verdictHeldMessage, type ProdBuildOutcome, type LateFlip } from '../AgentV3/runProvenApp';
+import { runProvenApp, renderedButBuildFailed, verdictHeldMessage, type ProdBuildOutcome, type LateFlip } from '../AgentV3/runProvenApp';
 import { shouldAttemptPlatformPreview, platformPreviewBudgetMs, platformPreviewPort } from '../AgentV3/deliveryProof';
 import { devServerLaunchPlan, startFilesFromPaths } from '../AgentV3/devServerLaunchPlan';
 import { floorTimeoutForTokens } from '../AgentV3/floorBudget';
@@ -26606,7 +26606,7 @@ async function noteBuildOutcome(
           // files this turn authored, by the reviewer's own rule (`reviewChangedPaths`); a fresh build's
           // headline names no count, so it keeps reading the whole map.
           const summaryPaths = isEditMode ? reviewChangedPaths(writtenFiles, finishingPaths, preseededGolden) : [...writtenFiles.keys()];
-          const summaryText = summarizeProject(getWorkspaceMemory(workspaceId).graph(), prompt, { previewLive: !!lastPreviewUrl, changedFiles: summaryPaths.length, editMode: isEditMode, changedPaths: summaryPaths, platformAdded: isEditMode ? writtenFiles.size - summaryPaths.length : 0, awaitingShell: awaitsShellNow(), packageJson: await readSummaryManifest({ stopped: () => abort.signal.aborted, read: () => withTimeout(actuator.readFile(workspaceId, 'package.json'), 5_000, 'summary-manifest') }), runProven: runProof().proven });
+          const summaryText = summarizeProject(getWorkspaceMemory(workspaceId).graph(), prompt, { previewLive: !!lastPreviewUrl, changedFiles: summaryPaths.length, editMode: isEditMode, changedPaths: summaryPaths, platformAdded: isEditMode ? writtenFiles.size - summaryPaths.length : 0, awaitingShell: awaitsShellNow(), packageJson: await readSummaryManifest({ stopped: () => abort.signal.aborted, read: () => withTimeout(actuator.readFile(workspaceId, 'package.json'), 5_000, 'summary-manifest') }), renderedButBuildFailed: renderedButBuildFailed({ browserRendered: browserRenderProven, prodBuild: prodBuildOutcome, reason: runProof().reason }), runProven: runProof().proven });
           if (summaryText) events.emit({ type: 'narration', agent: 'architect', text: summaryText, ts: Date.now() });
         } catch { /* summary is best-effort — never affects the build */ }
       }

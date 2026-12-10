@@ -7651,3 +7651,4 @@ The earlier fix for the first row was incomplete: it asked the model not to do i
 
 Proactive note for the admin: Q-3810 is the larger lever. A user who types one line and has a small balance should get that one line working first; today part of the balance goes to extras the user never saw or agreed to.
 
+Added the same day: Q-3812 — the recap said "runtime is not verified" about an app the browser had rendered, because one sentence covered every unproven reason. A rendered app whose production build failed now says exactly that (`ProjectSummary.ts`, `runProvenApp.ts`). Fixed in the same PR.

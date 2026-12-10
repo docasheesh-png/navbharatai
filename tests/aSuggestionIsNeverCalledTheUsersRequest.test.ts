@@ -128,3 +128,44 @@ describe('"no TypeScript errors" over a failed type check is corrected (#2619)',
     expect(readFileSync('src/server/routes/agentv3.ts', 'utf8')).toContain("typecheckFailed: gateEvidence.typecheck === 'failed'");
   });
 });
+
+// Q-3812 — the same report said "✅ Preview verified — it renders correctly" and, fifty seconds later, "📝 Source files
+// prepared — runtime is not verified". The browser HAD rendered it; what failed was the production build.
+import { summarizeProject, isProjectSummaryNarration, RENDERED_BUT_BUILD_FAILED_HEADLINE } from '../src/server/AgentV3/ProjectSummary';
+import { runProvenApp, renderedButBuildFailed } from '../src/server/AgentV3/runProvenApp';
+
+describe('a rendered app whose production build failed is not called "runtime not verified" (#2619)', () => {
+  const graph = { files: ['src/App.tsx', 'index.html'], symbols: [], components: ['App'], routes: [], imports: {}, dependencies: ['react'] } as never;
+  const BASE = { browserRendered: true, prodBuild: 'failed' as const, previewFailed: false, pagesFailed: false, journeyFailed: false, runtimeCrashBlocker: false, deliveryRefused: false, stopped: false };
+
+  it('the real case: rendered, production build failed — the recap says both facts', () => {
+    const proof = runProvenApp(BASE);
+    expect(proof.proven).toBe(false);
+    const only = renderedButBuildFailed({ browserRendered: true, prodBuild: 'failed', reason: proof.reason });
+    expect(only).toBe(true);
+    const s = summarizeProject(graph, '', { runProven: false, renderedButBuildFailed: only, packageJson: null });
+    expect(s.split('\n')[0]).toBe(RENDERED_BUT_BUILD_FAILED_HEADLINE);
+    expect(s).not.toMatch(/runtime is not verified|not a verified runtime stack/);
+    expect(isProjectSummaryNarration(s)).toBe(true);
+  });
+
+  it('nothing rendered: the old wording stands', () => {
+    const proof = runProvenApp({ ...BASE, browserRendered: false });
+    const only = renderedButBuildFailed({ browserRendered: false, prodBuild: 'failed', reason: proof.reason });
+    expect(only).toBe(false);
+    expect(summarizeProject(graph, '', { runProven: false, renderedButBuildFailed: only, packageJson: null })).toMatch(/runtime is not verified/);
+  });
+
+  it('rendered but STOPPED, with a failed build: an earlier veto owns the wording', () => {
+    const proof = runProvenApp({ ...BASE, stopped: true });
+    expect(renderedButBuildFailed({ browserRendered: true, prodBuild: 'failed', reason: proof.reason })).toBe(false);
+  });
+
+  it('a proven run is untouched whatever the flag says', () => {
+    expect(summarizeProject(graph, '', { runProven: true, renderedButBuildFailed: true, packageJson: null }).split('\n')[0]).toBe("✅ Here's what I built:");
+  });
+
+  it('the build route asks the question of the same evidence the proof used', () => {
+    expect(readFileSync('src/server/routes/agentv3.ts', 'utf8')).toContain('renderedButBuildFailed: renderedButBuildFailed({ browserRendered: browserRenderProven, prodBuild: prodBuildOutcome, reason: runProof().reason }), runProven: runProof().proven })');
+  });
+});

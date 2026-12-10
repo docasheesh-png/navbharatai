@@ -85,6 +85,12 @@ function runHint(stack: string, previewLive: boolean, packageJson?: string | nul
 export const ANALYSIS_ONLY_HEADLINE = '🔍 I analyzed your project — no files were changed. Overview:';
 /** The first line of a fresh-build recap. */
 export const BUILT_HEADLINE = "✅ Here's what I built:";
+/**
+ * The app opened in a real browser, and its production build then failed (build report #2619, Q-3812). The run is not
+ * "proven" — but "runtime is not verified" was false too: the same report said "Preview verified — it renders correctly"
+ * fifty seconds earlier. Each of the two facts is said as what it is.
+ */
+export const RENDERED_BUT_BUILD_FAILED_HEADLINE = '⚠️ The app opens in the preview, but its production build failed, so Publish and the APK will not work until that is fixed:';
 
 /**
  * Is this narration the project recap THIS MODULE wrote — a deliverable, not a struggle?
@@ -103,6 +109,7 @@ export function isProjectSummaryNarration(text: string | null | undefined): bool
   return first === ANALYSIS_ONLY_HEADLINE
     || first === BUILT_HEADLINE
     || first === '📝 Source files prepared — runtime is not verified:'
+    || first === RENDERED_BUT_BUILD_FAILED_HEADLINE
     || /^🔍 I analyzed your project\. Your source files are untouched — I only wrote /.test(first)
     || /^🔍 I analyzed your project — none of your files were changed; NavBharatAI only added /.test(first)
     || /^✅ Done — I changed \d+ files? in your project/.test(first)
@@ -142,7 +149,7 @@ const ENGINE_CONFIG_PATH = /^(\.env(\..*)?|\.gitignore|\.npmrc|\.nvmrc)$/;
  */
 const NOTE_PATH = /\.(md|mdx|markdown|txt)$/i;
 
-export function summarizeProject(graph: ProjectGraph, request: string, opts?: { previewLive?: boolean; changedFiles?: number; editMode?: boolean; changedPaths?: string[]; platformAdded?: number; awaitingShell?: string | null; packageJson?: string | null; runProven?: boolean }): string {
+export function summarizeProject(graph: ProjectGraph, request: string, opts?: { previewLive?: boolean; changedFiles?: number; editMode?: boolean; changedPaths?: string[]; platformAdded?: number; awaitingShell?: string | null; packageJson?: string | null; runProven?: boolean; renderedButBuildFailed?: boolean }): string {
   void request; // reserved for future tailoring; summary is graph-derived for now.
   if (!graph || graph.files.length === 0) return '';
   // Default TRUE (backward-compatible) — the caller passes the REAL preview state (whether a live
@@ -180,6 +187,8 @@ export function summarizeProject(graph: ProjectGraph, request: string, opts?: { 
   // live preview didn't start automatically — open the Preview tab", about a turn that wrote two type
   // files for an app whose shell is the plan's last module. There is nothing to open yet, and saying so
   // is the whole message.
+  // Only ever narrows the unproven wording; a proven run is untouched.
+  const renderedOnly = opts?.runProven === false && opts?.renderedButBuildFailed === true;
   const awaitingShell = String(opts?.awaitingShell ?? '').trim();
   if (awaitingShell && !analysisOnly) {
     lines.push(`🧩 Built one part of your app${typeof changed === 'number' && changed > 0 ? `: ${changed} file${changed === 1 ? '' : 's'}${named}` : ''}.`);
@@ -201,9 +210,9 @@ export function summarizeProject(graph: ProjectGraph, request: string, opts?: { 
   } else if (editRun) {
     lines.push(`✅ Done — I changed ${changed} file${changed === 1 ? '' : 's'} in your project${named}. Overview:`);
   } else {
-    lines.push(opts?.runProven === false ? '📝 Source files prepared — runtime is not verified:' : BUILT_HEADLINE);
+    lines.push(opts?.runProven !== false ? BUILT_HEADLINE : renderedOnly ? RENDERED_BUT_BUILD_FAILED_HEADLINE : '📝 Source files prepared — runtime is not verified:');
   }
-  lines.push(opts?.runProven === false ? `Detected source: ${stack} (not a verified runtime stack)` : `Stack: ${stack}`);
+  lines.push(opts?.runProven === false && !renderedOnly ? `Detected source: ${stack} (not a verified runtime stack)` : `Stack: ${stack}`);
 
   const counts: string[] = [`${graph.files.length} file${graph.files.length === 1 ? '' : 's'}`];
   if (graph.components.length) {

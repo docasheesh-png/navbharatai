@@ -62,6 +62,8 @@ export interface RunEvidence {
   stopped: boolean;
 }
 
+const PROD_BUILD_FAILED_REASON = 'the production build RAN and failed';
+
 export interface RunProof {
   /** True when the app has been proven to run by evidence a static finding cannot outrank. */
   proven: boolean;
@@ -81,7 +83,7 @@ export function runProvenApp(ev: Partial<RunEvidence> | null | undefined): RunPr
   if (e.browserRendered !== true) return { proven: false, reason: 'no real-browser render this build' };
   if (e.stopped === true) return { proven: false, reason: 'the build was stopped' };
   if (e.deliveryRefused === true) return { proven: false, reason: 'the delivery was a refusal, not the app' };
-  if (e.prodBuild === 'failed') return { proven: false, reason: 'the production build RAN and failed' };
+  if (e.prodBuild === 'failed') return { proven: false, reason: PROD_BUILD_FAILED_REASON };
   if (e.previewFailed === true) return { proven: false, reason: 'a later preview check found it broken' };
   if (e.pagesFailed === true) return { proven: false, reason: 'a page route failed to render in a real browser' };
   if (e.journeyFailed === true) return { proven: false, reason: 'a real user journey failed' };
@@ -95,6 +97,15 @@ export function runProvenApp(ev: Partial<RunEvidence> | null | undefined): RunPr
   if (unconfirmed.length > 0) return { proven: false, reason: `runtime evidence is incomplete or invalid (${unconfirmed.join(', ')})` };
   const build = e.prodBuild === 'ok' ? ' and its production build succeeded' : '';
   return { proven: true, reason: `a real browser rendered it with a clean console${build}` };
+}
+
+/**
+ * The ONE reason a run is unproven is "a real browser rendered it, and the production build then failed" — nothing else
+ * vetoed it (build report #2619). The user's recap says exactly that instead of "runtime is not verified", which the
+ * render itself contradicts. Asks `runProvenApp`'s own reason, so the two can never disagree about which veto came first. PURE.
+ */
+export function renderedButBuildFailed(e: { browserRendered: boolean; prodBuild: ProdBuildOutcome; reason: string }): boolean {
+  return e.browserRendered === true && e.prodBuild === 'failed' && e.reason === PROD_BUILD_FAILED_REASON;
 }
 
 /** Which late flip asked, so the admin line says WHAT wanted to fail the build. */

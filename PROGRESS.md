@@ -7609,3 +7609,8 @@ lines no longer say "verified READY", and the browser's verdict now leads the re
 - Root cause: `FeaturePresence.ts` detected a list only by list tags. Fix: `rendersAListSurface` detects repetition in the shapes apps actually use; the empty-state sentence accepts any noun ("no posts yet").
 - Sibling looked at: `journeyDerivation.rendersList` reads source code, not a rendered page, and already matches `.map(` rendering; left as it is.
 - Lock: `tests/aFeedOfCardsIsAList.test.ts`, 14 tests, including five look-alikes that must NOT count. 402 feature-presence tests pass.
+
+## 2026-12-10 — review of #4739: the empty-state sentence needs a collection noun
+
+- Finding (real): "no <word> yet" also matched "No account yet? Sign up", so a login page's sentence could stand in for a missing feed.
+- Fix: the noun must be a plural ("no posts yet", "no saved posts yet"). Tests for three collection sentences and three that are not.

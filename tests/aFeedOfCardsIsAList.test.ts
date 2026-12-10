@@ -43,6 +43,14 @@ describe("the report's case: a feed asked for, a feed shown", () => {
     const r = checkFeaturePresence(prompt, page('<p>No posts yet</p>'));
     expect(r.probes.find((p) => p.feature === 'list')).toMatchObject({ present: true, via: 'text' });
   });
+  it.each(['No photos yet', 'No saved posts yet', 'No messages yet'])('an empty state about a collection counts: %s', (line) => {
+    const r = checkFeaturePresence(prompt, page(`<p>${line}</p>`));
+    expect(r.probes.find((p) => p.feature === 'list')).toMatchObject({ present: true, via: 'text' });
+  });
+  it.each(['No account yet? Sign up', 'No internet yet', 'There is no rush yet'])('a sentence about one thing does not: %s', (line) => {
+    const r = checkFeaturePresence(prompt, page(`<p>${line}</p>`));
+    expect(r.missing).toContain('List / items');
+  });
   it('a page with no list and no empty state is still reported', () => {
     const r = checkFeaturePresence(prompt, page('<main><h1>Welcome</h1><button>Add post</button></main>'));
     expect(r.missing).toContain('List / items');

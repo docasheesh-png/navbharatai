@@ -298,7 +298,9 @@ const FEATURES: FeatureDef[] = [
       // AN EMPTY-STATE SENTENCE IS NOT A CAPTURED LIST. It still counts as "the list surface exists",
       // but only as PROSE — this is the exact branch that vouched for a partial capture in 56f0c645.
       // "No posts yet" is the same sentence about a different noun (Q-3802): the noun list named six and a feed has none of them.
-      return /\bno (?:tasks?|items?|notes?|todos?|results?|entries)\b|\bno [a-z]+(?: [a-z]+)? yet\b|\bnothing (?:here|to show)\b|\bempty\b|\badd (?:a|your first)\b/.test(t)
+      // The noun must be a PLURAL, the word for a collection (review of #4739): "No account yet? Sign up" is a login page's
+      // sentence, and it must not stand in for a feed that is not there.
+      return /\bno (?:tasks?|items?|notes?|todos?|results?|entries)\b|\bno (?:[a-z]+ )?[a-z]{2,}s yet\b|\bnothing (?:here|to show)\b|\bempty\b|\badd (?:a|your first)\b/.test(t)
         ? 'text'
         : false;
     },

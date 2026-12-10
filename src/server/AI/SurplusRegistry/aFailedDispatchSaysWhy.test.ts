@@ -107,10 +107,24 @@ describe('🔎 a failed dispatch names its cause — this codebase\'s own codes,
     expect(surplusDispatchCause(new SurplusBuildUnavailableError('expired_or_replayed_dispatch'))).toMatch(/^unavailable_/);
     expect(surplusDispatchCause(tagScopeFailure(new Error('x'), { stage: 'reservation', reason: 'reservation_failed' }))).toBe('reservation_failed');
     expect(surplusDispatchCause(new Error('Surplus converted request exceeds reviewed capability'))).toBe('request_exceeds_reviewed_context');
-    expect(surplusDispatchCause(new Error('Surplus dispatch observation or route review expired'))).toBe('route_review_expired');
+    expect(surplusDispatchCause(new Error('Surplus route review expired before dispatch'))).toBe('route_review_expired');
     const abort = new Error('The operation was aborted'); abort.name = 'AbortError';
     expect(surplusDispatchCause(abort)).toBe('aborted');
   });
+  // Q-3804 (failedbr #2623): three compound guards shared the cause `route_review_expired`, so a report could not tell an
+  // expired review from a changed price observation, a plan that moved to another route, a permit mismatch or a stop.
+  it('no two dispatch guards share a cause: each guard is one condition with its own name', () => {
+    const causes = Object.values(SURPLUS_DISPATCH_GUARD_CAUSES);
+    expect(new Set(causes).size).toBe(causes.length);
+    expect(Object.keys(SURPLUS_DISPATCH_GUARD_CAUSES).filter(m => / or /.test(m)).sort()).toEqual(['Surplus API key missing or invalid for live builder', 'Unissued or replayed Surplus dispatch']);
+    expect(surplusDispatchCause(new Error('Surplus price observation changed since the permit'))).toBe('price_observation_changed');
+    expect(surplusDispatchCause(new Error('Surplus dispatch plan now selects another route'))).toBe('plan_selects_another_route');
+    expect(surplusDispatchCause(new Error('Surplus dispatch plan no longer has a candidate'))).toBe('plan_has_no_candidate');
+    expect(surplusDispatchCause(new Error('Surplus dispatch does not match its permit'))).toBe('permit_mismatch');
+    expect(surplusDispatchCause(new Error('Surplus dispatch stopped before it was sent'))).toBe('stopped_before_send');
+    expect(surplusDispatchCause(new Error('Surplus route review expired during reservation'))).toBe('route_review_expired_during_reservation');
+  });
+
   it('upstream text never becomes a cause: anything not ours is "unknown", and "unknown" is left out of the notice', async () => {
     expect(surplusDispatchCause(new Error('socket hang up at 10.0.0.7 key=sk-secret'))).toBe('unknown');
     const line = describeSurplusAttemptFailure({ model: 'm', stage: 'dispatch', reason: 'dispatch_failed', attempt: 1 });

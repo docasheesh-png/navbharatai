@@ -7595,3 +7595,10 @@ lines no longer say "verified READY", and the browser's verdict now leads the re
 
 - #4737 (Q-3788) and #4738 (Q-3790, Q-3791, Q-3795, Q-3796, Q-3797, Q-3800, Q-3801) merged on green CI. Their rows are deleted and the IDs are in the closed list.
 - Still open from reports 2621 to 2623: Q-3789 (blocked on the admin's choice), Q-3792 (blocked, truncated report), Q-3793, Q-3794, Q-3798, Q-3799, Q-3802 to Q-3805.
+
+## 2026-12-10 — Q-3804: each Surplus dispatch guard has its own cause
+
+- Report 2623 showed `route_review_expired` for a dispatch failure that benched a model. Three guards in `productionAdapter.ts`, each joining two or three conditions with "or", mapped to that one cause.
+- Fix: seven single-condition guards, seven causes (`dispatchCause.ts`). No behaviour change: the same conditions throw at the same points.
+- Lock: a test that fails when two guards share a cause.
+- Open root cause: whether a pre-send guard failure should bench the model. Blocked until a report names which guard fires (row Q-3804).

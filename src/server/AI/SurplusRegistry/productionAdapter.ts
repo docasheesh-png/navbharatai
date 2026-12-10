@@ -172,8 +172,11 @@ export function createProductionSurplusAdapter(env: NodeJS.ProcessEnv = process.
       if (!record || record.startedAt !== null) throw new Error('Unissued or replayed Surplus dispatch');
       assertLive(env);
       synthesizeLiveReviews(env, record.state.snapshot, now, record.config);
-      if (record.review.expiresAt <= now || permit.endpoint !== record.review.endpoint || request.model !== permit.model
-          || request.provider !== permit.providerId || object(request.si_route).objective !== 'price') throw new Error('Expired or mismatched Surplus dispatch');
+      // One guard, one message (Q-3804): "expired or mismatched", "observation or review expired" and "expired or stopped"
+      // all reached the report as one cause, so report 2623 could not say which of five different things had happened.
+      if (record.review.expiresAt <= now) throw new Error('Surplus route review expired before dispatch');
+      if (permit.endpoint !== record.review.endpoint || request.model !== permit.model
+          || request.provider !== permit.providerId || object(request.si_route).objective !== 'price') throw new Error('Surplus dispatch does not match its permit');
       reviewedEvidence(record.config, record.review, now);
       const recheck = () => {
         if (!surplusRegistryConfig(env).models.includes(permit.model)) throw new Error('Surplus model no longer configured');
@@ -185,10 +188,9 @@ export function createProductionSurplusAdapter(env: NodeJS.ProcessEnv = process.
           throw new Error('Surplus converted request exceeds reviewed capability');
         }
         const plan = planSurplusDispatchCandidate(snapshot, record.state.reviews, workload, Date.now(), record.state.floorContract);
-        if (plan.status !== 'estimated_candidate' || !plan.selection || plan.snapshotVersion !== permit.priceGeneration
-            || plan.selection.model !== permit.model || plan.selection.providerId !== permit.providerId) {
-          throw new Error('Surplus dispatch observation or route review expired');
-        }
+        if (plan.status !== 'estimated_candidate' || !plan.selection) throw new Error('Surplus dispatch plan no longer has a candidate');
+        if (plan.snapshotVersion !== permit.priceGeneration) throw new Error('Surplus price observation changed since the permit');
+        if (plan.selection.model !== permit.model || plan.selection.providerId !== permit.providerId) throw new Error('Surplus dispatch plan now selects another route');
         return plan.selection;
       };
       const selection = recheck();
@@ -207,7 +209,8 @@ export function createProductionSurplusAdapter(env: NodeJS.ProcessEnv = process.
       reviewedEvidence(record.config, record.review, Date.now());
       recheck();
       permit.assertCurrent?.();
-      if (signal.aborted || record.review.expiresAt <= Date.now()) throw new Error('Surplus dispatch expired or stopped');
+      if (signal.aborted) throw new Error('Surplus dispatch stopped before it was sent');
+      if (record.review.expiresAt <= Date.now()) throw new Error('Surplus route review expired during reservation');
       // Capture this reviewed credential generation, never a key retained by an older transport.
       // The request is sent on the permit's own floor route (min85, or min90 for Claude on Weak), already validated above.
       return createSurplusBuildTransport(dispatchEnv, globalThis.fetch, permit.endpoint)(request, signal);

@@ -16,11 +16,15 @@ import { surplusTransportErrorCode } from './transport';
 /** The production adapter's own dispatch guards (productionAdapter.ts), by their exact message. */
 export const SURPLUS_DISPATCH_GUARD_CAUSES: Readonly<Record<string, string>> = Object.freeze({
   'Unissued or replayed Surplus dispatch': 'replayed_dispatch',
-  'Expired or mismatched Surplus dispatch': 'route_review_expired',
+  'Surplus route review expired before dispatch': 'route_review_expired',
+  'Surplus dispatch does not match its permit': 'permit_mismatch',
   'Surplus model no longer configured': 'model_unconfigured',
   'Surplus converted request exceeds reviewed capability': 'request_exceeds_reviewed_context',
-  'Surplus dispatch observation or route review expired': 'route_review_expired',
-  'Surplus dispatch expired or stopped': 'route_review_expired',
+  'Surplus dispatch plan no longer has a candidate': 'plan_has_no_candidate',
+  'Surplus price observation changed since the permit': 'price_observation_changed',
+  'Surplus dispatch plan now selects another route': 'plan_selects_another_route',
+  'Surplus dispatch stopped before it was sent': 'stopped_before_send',
+  'Surplus route review expired during reservation': 'route_review_expired_during_reservation',
   'Surplus builder is disabled': 'switched_off',
   'Surplus API key missing or invalid for live builder': 'key_missing',
   'Surplus durable reservation unavailable': 'reservation_failed',

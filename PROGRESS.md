@@ -7619,3 +7619,19 @@ lines no longer say "verified READY", and the browser's verdict now leads the re
 
 - #4739 (Q-3802, Q-3804's report half) merged on green CI. Q-3802's row is deleted and its ID is in the closed list. Q-3804 stays blocked on a report that names the guard.
 - Resume point: Q-3793 (autopsies of failedbr #2624, then #2619), then Q-3798, Q-3799, Q-3803, Q-3805. Q-3789 waits on the admin's choice.
+
+## 2026-12-10 — autopsy of failedbr #2624 (edit: remove the ₹ lines from the home page; delivered YELLOW, 15.8 min)
+
+Tally: 1 self-heal (the "repair"), 4 workarounds (Surplus fallbacks), 0 skips, 1 shipped imperfect (a failing test, unnamed), 3 struggles.
+
+| Item | Root cause | State |
+|---|---|---|
+| Six Surplus failures, 78 s, first builder step at +94 s | Q-3790 / Q-3796 / Q-3804 class | Fixed in #4738 and #4739, merged after this build |
+| `PREVIEW_NOT_RENDERED` on a saved database address that no longer exists, then a 10-minute repair of a healthy app | Q-3787 / Q-3797 class | Fixed in #4736 and #4738, merged after this build. Third time on this one app (#2621, #2622, #2624): the first fix was not yet live for any of them |
+| Two refused `.env` reads | Q-3791 / Q-3795 class | Fixed in #4738 |
+| 13 scratch `probe*.mjs` files written into the project and removed | Q-3759 (open row, earlier report) | Open there |
+| `playwright: FAIL (1/2 …)` with no test named | the Playwright parser read counts only; Maven too | Q-3806, fixed in this PR |
+| The turn's bill included the false repair | billing follows the turn, whatever started the work | Q-3807, blocked on the admin's choice |
+| Estimate 9 to 25 min for a text edit | the estimate follows the app's size | added to Q-3803 |
+
+Proactive note for the admin: on this app three builds in a row lost most of their time to one stale saved address. The address check at build start (Q-3797) is the lever; the next build of this app is the proof.

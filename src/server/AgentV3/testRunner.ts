@@ -556,6 +556,14 @@ export function parseTestOutcome(
       failed = toInt(out.match(/(\d+)\s+failed/i)?.[1]) ?? 0;
       const flaky = toInt(out.match(/(\d+)\s+flaky/i)?.[1]) ?? 0;
       if (passed != null) total = passed + (failed ?? 0) + flaky;
+      // 🏷 WHICH TEST (Q-3806, failedbr #2624). Every other framework here names its failing tests; this one did
+      // not, so the report said "playwright: FAIL (1/2 passed, 1 failed)" and nothing else, and the repair prompt
+      // had no name to hand the builder. Playwright prints each failure as "  1) [project] › file:line:col › title ──"
+      // and lists them again under "N failed". Both forms are read; the rule characters and timings are dropped.
+      for (const fm of out.matchAll(/^[ \t]*(?:\d+\)[ \t]+)?((?:\[[^\]\n]+\][ \t]+›[ \t]+)?[^\s›][^\n›]*\.(?:spec|test|e2e)\.[cm]?[jt]sx?:\d+:\d+[ \t]+›[ \t]+[^\n]+?)[ \t]*(?:─+|\(\d[\d.]*m?s\))?[ \t]*$/gm)) {
+        const name = fm[1].replace(/[ \t]*─+[ \t]*$/, '').trim();
+        if (name && !failingTests.includes(name)) failingTests.push(name);
+      }
       break;
     }
     case 'pytest': {
@@ -582,6 +590,12 @@ export function parseTestOutcome(
         total = run;
         failed = fail;
         passed = run - fail;
+      }
+      // The census in tests/aFailedPlaywrightTestIsNamed.test.ts found this case silent too (Q-3806). Surefire marks each
+      // failing test "<<< FAILURE!" or "<<< ERROR!": "com.x.FooTest.bar -- Time elapsed: …" (3.x) or "bar(com.x.FooTest)  Time
+      // elapsed: …" (2.x). The per-class "Tests run: …" line carries the same marker and is not a test.
+      for (const fm of out.matchAll(/^(?:\[ERROR\][ \t]+)?(?!Tests run:)([A-Za-z_$][\w$.]*(?:\([\w$.]+\))?)[ \t]+(?:--[ \t]+)?Time elapsed:[^\n]*<<<[ \t]+(?:FAILURE|ERROR)!/gm)) {
+        if (fm[1] && !failingTests.includes(fm[1])) failingTests.push(fm[1]);
       }
       break;
     }

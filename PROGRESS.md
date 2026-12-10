@@ -7602,3 +7602,10 @@ lines no longer say "verified READY", and the browser's verdict now leads the re
 - Fix: seven single-condition guards, seven causes (`dispatchCause.ts`). No behaviour change: the same conditions throw at the same points.
 - Lock: a test that fails when two guards share a cause.
 - Open root cause: whether a pre-send guard failure should bench the model. Blocked until a report names which guard fires (row Q-3804).
+
+## 2026-12-10 — Q-3802: a feed of cards is a list
+
+- Report 2623: "List / items has NO visible control" on an app whose home screen is a feed.
+- Root cause: `FeaturePresence.ts` detected a list only by list tags. Fix: `rendersAListSurface` detects repetition in the shapes apps actually use; the empty-state sentence accepts any noun ("no posts yet").
+- Sibling looked at: `journeyDerivation.rendersList` reads source code, not a rendered page, and already matches `.map(` rendering; left as it is.
+- Lock: `tests/aFeedOfCardsIsAList.test.ts`, 14 tests, including five look-alikes that must NOT count. 402 feature-presence tests pass.

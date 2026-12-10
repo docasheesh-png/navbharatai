@@ -262,7 +262,7 @@ import {
   a11yIssueCount, slowRouteCount,
 } from '../AgentV3/PageRouteCheck';
 import {
-  deriveJourneys, runnableJourneys, journeyScript, parseJourneyResults, persistenceEvidence, summarizeJourneys, noJourneyReason, appHasNoDataEntry, appOnlyShowsWhatItHolds, dataEntryEvidence,
+  deriveJourneys, runnableJourneys, journeyScript, parseJourneyResults, persistenceEvidence, summarizeJourneys, journeyDetailLine, noJourneyReason, appHasNoDataEntry, appOnlyShowsWhatItHolds, dataEntryEvidence,
   JOURNEY_TIMEOUT_MS, writesToUserDatabase,
 } from '../AgentV3/journeyDerivation';
 import {
@@ -795,6 +795,7 @@ import { terminalUsageStore } from '../AgentV3/TerminalUsageStore';
 import { lintBuiltApp, designLintSummary, a11yLintSummary, a11yRepairAddendum } from '../AgentV3/buildQualityLint';
 import { restateDesignAfterRepair } from '../AgentV3/designAfterRepair';
 import { withRequestNotes, requestNotesFor } from '../AgentV3/requestNotes';
+import { recordSavedAddressGone } from '../AgentV3/buildPhases/savedAddressGone';
 import { abortBuild, abortCauseOf, abortRequestedAtOf, interruptedBeforeAnyVerdict, seedKeptSentence, passAbort, changeWasStopped } from '../AgentV3/buildAbortCause';
 import { workspaceHoldsUserApp, userOwnedFileCount, appSourceFileCount, couldBeAppCode, editBannerText } from '../AgentV3/userProjectFiles';
 import { zeroBillReasonFor } from '../AgentV3/zeroBillReason';
@@ -17932,6 +17933,8 @@ async function noteBuildOutcome(
         thirdPartyPlayers: thirdPartyAdFactsAtStart.players,
         thirdPartyOwnAds: thirdPartyAdFactsAtStart.ownAds,
         offerAccepted,
+        savedKeyNames: Object.keys(vaultSecrets).filter((k) => k !== DB_PROVIDER_MARKER),
+        savedAddressGoneKeys: recordSavedAddressGone(buildDiag, dispatcher.savedAddressGoneVerdicts()),
         bugHuntAskedByUser,
       });
       const requestNotesText = requestNoteSet.text;
@@ -24923,7 +24926,7 @@ async function noteBuildOutcome(
               code: !verdict.ran ? 'JOURNEY_NOT_RUN' : verdict.ok ? 'JOURNEY_PASSED' : 'JOURNEY_FAILED',
               message: verdict.summary,
               autoResolved: verdict.ok && verdict.ran,
-              detail: journeyResults.map((r) => `${r.verdict.toUpperCase()} ${r.route} (${r.step}) — ${r.note}`).join('\n'),
+              detail: journeyResults.map((r) => journeyDetailLine(r, journeys.find((j) => j.id === r.id))).join('\n'),
             });
             // SHOW THE USER THAT WE ACTUALLY CHECKED (gap analysis 2026-09-10). Everything above goes
             // into the ADMIN diagnostics report, which the user cannot open — so the hardest and most

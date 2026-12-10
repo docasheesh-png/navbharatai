@@ -7530,3 +7530,63 @@ excepted. **Fix:** a tool younger than `CAP_CUT_MAX_SECS` (60 s) when BUILD_TIME
 stays the named culprit. **Locked by:** `tests/aToolTheUserStoppedDidNotHang.test.ts` (reverted-and-failed, 2 failures).
 **Also recorded:** Q-3794, a CI-only failure of the Athree robot check's 8 s budget (not this session's area).
 **#2622 is still NOT COMPLETE:** Q-3789, Q-3790, Q-3791 OPEN; Q-3792 BLOCKED; Q-3793 OPEN.
+
+## 2026-12-09 — Q-3790 and Q-3791 (failedbr #2622), and the autopsy of #2621
+
+**#2621 autopsy** (new build of the same doctors' app, cut at the 25-minute cap): the same three classes as #2622.
+The cap came from the repair of a render that was not broken (Q-3787, merged in #4736). New rows: Q-3795 to Q-3799.
+
+**Q-3790 — Surplus asked a model that had answered unusably a third and fourth time.** Root: the un-bench, written for
+blips, ran on a failure a retry cannot change. Fix: before a first usable answer, when every benched model failed only in
+ways that will not pass, Surplus stands down and the ladder starts (`standsDownBeforeFirstAnswer`, `willNotPass`).
+Timeouts and anything after a first usable answer are unchanged. Kill switch `SURPLUS_STAND_DOWN_BEFORE_FIRST_ANSWER=off`.
+**Locked by** `surplusStandsDownBeforeItsFirstAnswer.test.ts` (reverted-and-failed).
+
+**Q-3791 — the key names existed only inside a refusal.** Fix: the `saved-keys` request note tells every lane the names
+before it writes. **Locked by** `tests/aBlockedEnvReadNamesTheKeys.test.ts` (reverted-and-failed) and the note census.
+
+**#2622:** Q-3787, Q-3788 merged or in PR; Q-3790, Q-3791 in this PR; Q-3789 BLOCKED on the admin's choice (the cap's
+verdict depends on what was running when it fired: #2621 delivered, #2622 RED; fixing it changes who is charged);
+Q-3792 BLOCKED (truncated report). Remaining with no state: none.
+
+**Q-3797 — "we could not reach it" and "it is not there" were one fact.** Both builds were wired to a saved database
+address whose name no longer existed; the probe's "could not check" status is never shown, so the first sign was a
+"failed render" twenty minutes in. Fix: the probe looks the name up (with a control name), and an address that does not
+exist is said to the user at build start, filed as `SAVED_DATABASE_ADDRESS_GONE`, given to every lane as a request note,
+and shown on the Secrets screen. Kill switch `AGENTV3_SAVED_ADDRESS_CHECK=off`. `AGENTV3_CREDENTIAL_PROBE` is now in the
+registry (it left the undocumented baseline). **Locked by** `tests/aSavedAddressThatDoesNotExistIsSaidAtTheStart.test.ts`.
+
+**#2623 autopsy** ("Create a instagram like app": delivered, charged, gate RED on a failed journey). Rows Q-3800 to Q-3805.
+**Q-3800 fixed in this PR:** the reply said "verified READY (92/100)" and "it did not pass" together. The build-check
+lines no longer say "verified READY", and the browser's verdict now leads the reply. **Locked by**
+`tests/aRedGateOnRuntimeEvidenceIsToldToTheUser.test.ts` (a census over `src/server/AgentV3`; it found a sibling line).
+
+## 2026-12-09 — Q-3801: a form that needs a photo is given one, and the journey line says what was done
+
+- Report 2623 went RED on `JOURNEY_FAILED: the item was submitted but never appeared on the page`; the line named no form, field or control.
+- Root cause: the journey runner skips file inputs when it derives fields (nothing to type), so a post form that needs a photo was submitted without one. Its refusal was coded as the app's failure. The result object carried no record of what the runner did.
+- Fix (`journeyDerivation.ts`): picture inputs in the submit control's own form get a real 1x1 PNG; required controls still empty at submit are recorded, and "never appeared" with one of those is `unreachable`; `journeyDetailLine` writes the detail and the route calls it (the inline template is gone).
+- Sibling checked: `form-submit` journeys use the same fill path, so they get the image too. A non-image file input (PDF) is left alone and named.
+- Lock: `tests/aFormThatNeedsAPhotoIsGivenOne.test.ts` (10 tests, 3 in a real browser); reverted (image removed) and the browser test failed. All 53 journey test files pass (1059 tests).
+- Not proven: that #2623's form actually needed a photo. The report does not hold the app's files.
+
+## 2026-12-09 — Q-3795: a dotenv file read through `node -e` is the same read
+
+- Report 2621: `cat .env | sed …` was refused, and one minute later `node -e '…readFileSync(".env")…'` ran.
+- Root cause: the `.env` rule in `CommandGovernance.ts` listed shell readers by name. An interpreter one-liner opens the same file.
+- Fix: one new rule, `INTERPRETER_DOTENV_READ` (inline program + file reader + real dotenv path), same reason sentence so `envReadBlockedRemedy` answers with the saved key names.
+- Siblings: `read_file` on `.env` already returns names with values masked (probed). `printenv` is already refused. A script written to disk and then run is NOT covered; recorded in the row.
+- Lock: 9 refused commands in 7 languages and 8 allowed look-alikes; reverted and 10 failed. 323 governance tests pass.
+
+## 2026-12-09 — Q-3796: Surplus names a next model only when a turn can go to it
+
+- Reports 2621 and 2622 said "the next turn moves to <model>" and the next turn ran the benched model again.
+- Root cause: two lists. The notice's model came from offers filtered by permission and pair refusals; the dispatch in `authorize` also needs the plan, a live capability review and (for one family) the 90% floor.
+- Fix: `canDispatch` in `buildSession.ts` applies those same checks before naming; with no candidate the notice carries `noOtherModel` and says so.
+- An existing test asserted "model-a is benched for this build" in a turn that then answered on model-a. That assertion encoded the untrue sentence and was changed to the new one.
+- Lock: two tests (expired review: nothing named; valid second model: named and really used). Reverted and the first failed. Surplus directory: 689 passed.
+
+## 2026-12-10 — review of #4738: two findings, both real, both fixed
+
+- The journey's image did not match the input's accepted type (a PNG went to an `image/jpeg` input). Now PNG, JPEG or WebP is chosen from `accept`; JPEG and WebP are drawn by the browser; an input that accepts none of the three gets nothing. Two real-browser tests added.
+- `canDispatch` planned against the session's opening state while `authorize` reads the state fresh. It now reads the current state. Test with a review that runs out after the session opened; reverted and failed.

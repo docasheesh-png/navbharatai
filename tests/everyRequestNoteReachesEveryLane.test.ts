@@ -50,6 +50,10 @@ const NOTE_PRODUCERS = [
   // `requestScopeVerdict` since #3692 (the note and its reason, read through `scope?.note`).
   'unsupportedStackBuilderNote', 'scriptRequestBuilderNote', 'unknownNameBuilderNote', 'requestScopeVerdict',
   'nonSmartphoneBuildRule', 'thirdPartyLimitsBuilderNote',
+  // Q-3791: which keys the app has, by name — a fact about the app the request is for.
+  'savedKeyNamesBuilderNote',
+  // Q-3797: the saved database address does not exist — a fact about what the app is wired to.
+  'savedAddressGoneBuilderNote',
 ] as const;
 
 /**

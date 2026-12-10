@@ -5610,3 +5610,25 @@ neutral file, so an existing game's controls never change. `off` switches it off
   no-route / no-network siblings; never localhost, the preview's own host, a `.js` / `.css` URL, an HTTP status or
   `ERR_FAILED`) does not judge a render check and does not start a runtime repair. The user is told the address once
   (`PREVIEW_OUTSIDE_HOST_UNREACHABLE`). Code: `renderCheckConsole.ts` → `splitUnreachableHosts`, `judgeRenderConsole`.
+
+- **`SURPLUS_STAND_DOWN_BEFORE_FIRST_ANSWER`** (2026-12-09, failedbr #2622, Q-3790) — NOT set; default ON; `off` reverts.
+  When on, a build whose Surplus engine has not yet given one usable answer, and whose every benched model was benched
+  ONLY by failures a retry will not change (an answer that came back HTTP 2xx and could not be used, or an outright
+  4xx refusal other than 408 / 429), stops using Surplus for that build instead of clearing the bench; the tier's own
+  ladder starts then. A timeout, a dropped connection, a 5xx, a rate limit and any failure after a first usable answer
+  are unchanged (the bench is still cleared and retried). Changes no price, tier or ladder.
+  Code: `src/server/AI/SurplusRegistry/buildSession.ts` → `standsDownBeforeFirstAnswer`, `willNotPass`.
+
+- **`AGENTV3_SAVED_ADDRESS_CHECK`** (2026-12-09, failedbr #2621 and #2622, Q-3797) — NOT set; default ON; `off` reverts.
+  When on, and the start-of-build credential probe (`AGENTV3_CREDENTIAL_PROBE`) cannot reach the database address the
+  user saved, the platform looks the name up: not found while a control name is found means the saved address does not
+  exist. The user is told once, the report gets `SAVED_DATABASE_ADDRESS_GONE` (a warning, never an app blocker), and
+  every build lane is told in the request notes (`saved-address-gone`). Anything less certain stays "could not check".
+  Only a host that already passed `supabaseProbeUrl` is looked up. The Secrets screen's key check shows the same
+  verdict. Code: `credentialProbe.ts` → `addressGoneVerdict`, `buildPhases/savedAddressGone.ts`.
+
+- **`AGENTV3_CREDENTIAL_PROBE`** (documented 2026-12-09; the switch dates from 2026-08) — NOT set; default ON; `off`
+  disables it. When on, a build that has saved keys checks the ones it safely can against the provider's own free,
+  read-only endpoint at build start (at most 8, 8 s each, 15 s in all) and tells the user only a proven key or a
+  rejected one. `off` makes no outbound check; keys are still written to the app. Code: `credentialProbe.ts` →
+  `credentialProbeEnabled`, `probeCredentials`; called from `ToolDispatcher.ensureUserSecretsEnvFile`.

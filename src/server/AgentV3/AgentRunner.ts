@@ -2181,7 +2181,10 @@ export class AgentRunner {
               summary = `Step limit reached (${stepCap}) — your files are saved. The readiness check did not finish in time, so this app is NOT verified yet; send another message to continue.`;
               if (unassessedFailsBuild()) ok = false;
             } else if (readiness.ready) {
-              summary = `Step limit reached (${stepCap}) — but the app itself is verified READY (score ${readiness.score}/100). Files are saved; send another message to keep improving it.`;
+              // "verified READY" claimed more than this check knows (failedbr #2623, Q-3800): it scores the build, it does not
+              // open the app as a user. The real-browser checks run after this line is written, and when one failed the
+              // same reply read "verified READY (92/100)" and "it did not pass … I have NOT confirmed that it works".
+              summary = `Step limit reached (${stepCap}) — the app passed its build checks (score ${readiness.score}/100). Files are saved; send another message to keep improving it.`;
             } else {
               ok = false;
               // User-facing: short + plain (admin 2026-08-02). The exact blockers stay on the health card +
@@ -2212,7 +2215,7 @@ export class AgentRunner {
                       summary = `Step limit reached (${stepCap}) — endgame repair cut the compile errors ${verdict.errorsBefore} → ${verdict.errorsAfter}, but the readiness check did not finish, so this app is NOT verified yet.`;
                     } else if (after.ready) {
                       ok = true;
-                      summary = `Step limit reached (${stepCap}) — endgame repair then fixed the remaining ${verdict.errorsBefore} compile error(s) (${verdict.deterministicFixes.length} mechanically, ${verdict.llmFilesWritten} file(s) via one batch pass) and the app is verified READY (score ${after.score}/100).`;
+                      summary = `Step limit reached (${stepCap}) — endgame repair then fixed the remaining ${verdict.errorsBefore} compile error(s) (${verdict.deterministicFixes.length} mechanically, ${verdict.llmFilesWritten} file(s) via one batch pass) and the app now passes its build checks (score ${after.score}/100).`;
                     } else {
                       summary = `Step limit reached (${stepCap}) — endgame repair cut the compile errors ${verdict.errorsBefore} → ${verdict.errorsAfter}, but the build is still NOT ready (score ${after.score}/100).${after.blockers.length ? ` Must fix: ${after.blockers.join('; ')}.` : ''}`;
                     }

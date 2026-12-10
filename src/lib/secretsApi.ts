@@ -91,8 +91,9 @@ export interface SecretVerdict {
   names: string[];
   /** The provider as the user knows it — "Stripe". */
   provider: string;
-  /** 'working' is the only status that means proven; 'unreachable'/'not-testable' mean we could not tell. */
-  status: 'working' | 'rejected' | 'unreachable' | 'not-testable';
+  /** 'working' is the only status that means proven; 'unreachable'/'not-testable' mean we could not tell;
+   *  'address-gone' means the saved address itself does not exist. */
+  status: 'working' | 'rejected' | 'unreachable' | 'address-gone' | 'not-testable';
   message: string;
 }
 

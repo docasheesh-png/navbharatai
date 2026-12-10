@@ -682,7 +682,7 @@ describe('AgentRunner — evidence-based step-limit verdict (working app ≠ fai
     const events: AgentEvent[] = [];
     const result = await cappedRunner({ readiness: true, readinessGate: true }, events).run('build an app');
     expect(result.ok).toBe(true);
-    expect(result.summary).toContain('READY');
+    expect(result.summary).toContain('passed its build checks'); // not "verified READY": a build score is not a browser check (Q-3800)
     const done = events.find((e) => e.type === 'done') as { readiness?: { ready: boolean; score: number } } | undefined;
     expect(done?.readiness?.ready).toBe(true);
     expect(done?.readiness?.score).toBe(92);

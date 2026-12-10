@@ -767,7 +767,7 @@ const CredentialTable: React.FC<{
                 <span
                   className={`text-[10px] leading-snug ${
                     verdict.status === 'working' ? 'text-success'
-                      : verdict.status === 'rejected' ? 'text-danger'
+                      : verdict.status === 'rejected' || verdict.status === 'address-gone' ? 'text-danger'
                         : 'text-faint'
                   }`}
                 >

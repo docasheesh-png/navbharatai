@@ -74,7 +74,9 @@ export function applyGateRedNotice<T extends { ok: boolean; summary: string }>(
           + '(AGENTV3_RUNTIME_RED_FLIP is off — billing semantics unchanged). The user was told in their summary.',
       });
     } catch { /* an advisory line must never affect a build */ }
-    return { ...result, summary: `${result.summary}\n\n${line}` };
+    // THE STRONGER VERDICT LEADS (failedbr #2623, Q-3800). Appended, it sat under a reply written before the browser
+    // check ran — the reader met "the app is ready" first and the correction last.
+    return { ...result, summary: `${line}\n\n${result.summary}` };
   } catch {
     return result;
   }

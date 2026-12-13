@@ -7668,3 +7668,7 @@ derived from the page records (GEO/AIO), served as a file and kept out of the SP
 **Locked by:** `tests/theSiteSpeaksToSearchAndAnswerEngines.test.ts`.
 **Owner's off-site steps (not code):** Google Search Console + Bing Webmaster Tools (verify, submit sitemap),
 official social profiles into `OFFICIAL_SOCIAL_PROFILES`, links from Indian tech press / directories, Hindi videos.
+
+## 2026-12-13 — Q-3786 closed; #4741 merged
+
+#4734 merged on 2026-12-09, so Q-3786 is removed from the open queue and added to the closed list. This is the change PR #4735 carried; that PR conflicted with `main` on these three files, so the same change is made here on fresh `main`. #4741 was merged on the admin's instruction (green on current `main`).

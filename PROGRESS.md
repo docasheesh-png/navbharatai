@@ -7652,3 +7652,23 @@ The earlier fix for the first row was incomplete: it asked the model not to do i
 Proactive note for the admin: Q-3810 is the larger lever. A user who types one line and has a small balance should get that one line working first; today part of the balance goes to extras the user never saw or agreed to.
 
 Added the same day: Q-3812 — the recap said "runtime is not verified" about an app the browser had rendered, because one sentence covered every unproven reason. A rendered app whose production build failed now says exactly that (`ProjectSummary.ts`, `runProvenApp.ts`). Fixed in the same PR.
+
+## 2026-12-13 — Why a built game hangs, measured; the first root cause fixed (admin: "bade se bada game bhi hang na kare")
+
+**Ask:** built games hang, in the builder and in App Mart; find the root cause and fix it for the biggest game.
+**Method:** a generated open-world game (city, town, village, 100 houses, 60 characters) was built with the kit as it
+ships, run in Chromium at 4x CPU slowdown, and profiled (frame times, long tasks, CPU profile). No real phone and no
+real user's game were available; the numbers are script (CPU) time, not GPU time.
+**Found, in order of measured cost:**
+1. three's own per-object work is the bulk (about 65–75% of script time): each kit person is 16 draw calls → Q-3814 OPEN.
+2. Whole-world walks every step: colliders collected per mover (11.8%), house roofs (6.1%), doors, actors → Q-3813, fixed here.
+3. A 2.5–3.3 s freeze at the start (world + city + music in one task) → Q-3815 OPEN. Sound prewarm spaced out here.
+4. App Mart serves the no-build preview page, re-downloaded on every open (read from code) → Q-3816 OPEN.
+5. The governor has no CPU lever → Q-3817 OPEN.
+**Fixed in this PR (Q-3813):** scene-graph version + shared collider list + per-step matrix refresh + `sceneObjects` for
+houses and actors; seated characters kept in a set. After: colliders 3.6%, roofs 1.6% of script time. The frame time in
+the software-rendered test did not change, because drawing dominates it; that is Q-3814.
+**Class:** a per-frame cost that grows with the size of the world, not with what is near the player.
+**Locked by:** `tests/aGameNeverWalksTheWholeWorldEveryFrame.test.ts` (reverted-and-failed, 3 tests).
+**Earlier fix that missed the sibling:** `bulletCollision.ts` already kept its collider list for a short time; the
+character, the camera, vehicles and physics did not.

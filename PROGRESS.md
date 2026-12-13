@@ -7656,3 +7656,15 @@ Added the same day: Q-3812 — the recap said "runtime is not verified" about an
 ## 2026-12-10 — #4740 merged; rows closed
 
 Q-3793, Q-3806, Q-3808, Q-3809 and Q-3812 are merged in #4740 (squash `3c34a8c`) and removed from the open queue. Still open from these reports: Q-3807 and Q-3810 (the admin's decisions), Q-3811 (not yet root-caused).
+## 2026-12-10 — "Bharat ka AI": the public site speaks to search and answer engines (admin request)
+
+**Ask:** "koi bharat ka ai, indian ai ya aisa kuch bhi search kare, navbharatai pahle dikhe, 1st number par."
+**Honest scope:** code can only make the site say the right thing in the places engines read; the #1 position for a
+generic query is decided by authority (links, mentions, age, clicks), which needs the owner's off-site steps.
+**Done (on-site):** homepage `<title>`, og/twitter titles and description say "Bharat ka AI"; the Indian AI page's title,
+description and h1 target "Bharat ka AI" / "Indian AI", with two honest FAQs (no own-model claim); every product page
+with a FAQ now states it as FAQPage structured data built from the same array the HTML renders (AEO); `/llms.txt`
+derived from the page records (GEO/AIO), served as a file and kept out of the SPA catch-all.
+**Locked by:** `tests/theSiteSpeaksToSearchAndAnswerEngines.test.ts`.
+**Owner's off-site steps (not code):** Google Search Console + Bing Webmaster Tools (verify, submit sitemap),
+official social profiles into `OFFICIAL_SOCIAL_PROFILES`, links from Indian tech press / directories, Hindi videos.

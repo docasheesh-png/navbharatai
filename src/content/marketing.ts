@@ -182,10 +182,10 @@ export const AI_APP_BUILDER_PAGE: MarketingPage = {
 
 export const INDIAN_AI_ASSISTANT_PAGE: MarketingPage = {
   path: INDIAN_AI_ASSISTANT_PATH,
-  title: 'Indian AI Assistant for Everyday Work — NavBharatAI',
+  title: 'Bharat ka AI — Indian AI Assistant | NavBharatAI',
   description:
-    'An AI assistant built in India for Indian users: chat in Hindi, English or Hinglish, pay in rupees by UPI, and get help with study, work and business.',
-  h1: 'An AI assistant built in India, for the way India works',
+    'Bharat ka AI: an Indian AI assistant and app builder made in India. Chat in Hindi, English or Hinglish, pay in rupees by UPI, and build apps by describing them.',
+  h1: 'Bharat ka AI: an AI assistant built in India, for the way India works',
   intro: [
     'NavBharatAI is an AI platform made in India, by an Indian founder, for Indian users. It brings together an AI chat assistant, specialist assistants for everyday Indian needs, and an [AI app builder](/ai-app-builder) — in one app, on the web and on Android.',
   ],
@@ -227,6 +227,8 @@ export const INDIAN_AI_ASSISTANT_PAGE: MarketingPage = {
     },
   ],
   faq: [
+    { q: 'What is "Bharat ka AI"?', a: 'It is how we describe NavBharatAI: an AI platform designed and built in India, for Indian users. It answers in Hindi, English or Hinglish, charges in rupees, follows Indian law, and can also build an app, website or game from a description. The language models underneath come from AI providers; NavBharatAI has not trained its own foundation model.' },
+    { q: 'Is NavBharatAI an Indian AI app?', a: 'Yes. NavBharatAI is made in India by an Indian founder, and it is on Google Play and in any browser. See About NavBharatAI for who builds it.' },
     { q: 'Is NavBharatAI free?', a: 'AI chat has a daily usage allowance. Eligible use beyond that allowance is paid from your wallet at the displayed rate; guests must sign in to continue. Check the in-app counter and Wallet & Billing for the limits and price that apply to you. App building and other paid features use the same wallet. See Pricing.' },
     { q: 'Which languages does it understand?', a: 'Hindi, English and Hinglish (Hindi written in English letters) are the languages the product is designed around.' },
     { q: 'Is there an app?', a: 'Yes — NavBharatAI is on Google Play, and it also works in any modern browser.' },

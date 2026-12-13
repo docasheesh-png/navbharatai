@@ -23,7 +23,7 @@
 
 import { ALL_PUBLIC_LEGAL_PATHS } from './legalPaths';
 import { CHECKOUT_HANDOFF_PATH } from './checkoutHandoff';
-import { ROBOTS_PATH, SITEMAP_PATH } from './siteIndex';
+import { ROBOTS_PATH, SITEMAP_PATH, LLMS_PATH } from './siteIndex';
 import { MARKETING_PATHS } from '../../content/marketing';
 import { USE_CASE_INDEX_PATH, useCasePaths } from './useCaseCatalog';
 import { HOW_IT_WORKS_PATH } from './howItWorksPage';
@@ -51,6 +51,7 @@ export const SERVER_ROUTE_EXACT: readonly string[] = [
   '/status',  // U-15 public status page (routes/health.ts)
   ROBOTS_PATH,  // robots.txt and sitemap.xml (routes/siteIndex.ts) — a crawler must get the file, not index.html
   SITEMAP_PATH,
+  LLMS_PATH,     // llms.txt — an AI assistant must get the file, not index.html
   // The checkout hand-off page (routes/checkoutHandoff.ts). Forgetting it here would be the worst
   // version of this module's own bug: the native app would open a payment link and be served the
   // app shell with a 200, i.e. a blank-looking page instead of a checkout, with nothing failing.

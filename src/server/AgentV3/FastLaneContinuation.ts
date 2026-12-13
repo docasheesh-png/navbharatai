@@ -241,6 +241,25 @@ export function unterminatedTailPath(text: string): string | null {
   return path || null;
 }
 
+/**
+ * The measured shape of a file block that is about to be discarded for lacking its end marker (build report #2619,
+ * Q-3811). The report said only "src/index.css was not closed" after a continuation that ended NORMALLY — which fits two
+ * different stories: the model finished the file and forgot the marker, or it stopped mid-rule. Only the text tells
+ * them apart, and it was thrown away unmeasured. This records what it was, never the content itself: size, how the last
+ * call ended, whether its braces balance, and the kind of character it ends on. It decides nothing. PURE.
+ */
+export function droppedTailShape(block: string, lastStopReason: string | null): string {
+  const body = String(block ?? '').replace(/^<<<FILE[^\n]*\n?/, '');
+  const trimmed = body.trimEnd();
+  let open = 0;
+  let close = 0;
+  for (const ch of trimmed) { if (ch === '{') open++; else if (ch === '}') close++; }
+  const lastChar = trimmed.slice(-1);
+  const ending = !trimmed ? 'empty' : lastChar === '}' ? 'a closing brace' : lastChar === ';' ? 'a semicolon' : lastChar === '>' ? 'a closing tag' : /[A-Za-z0-9.!?]/.test(lastChar) ? 'a word or sentence' : 'other punctuation';
+  const balance = open === close ? 'braces balanced' : `${open - close > 0 ? open - close : close - open} brace(s) ${open > close ? 'left open' : 'too many closed'}`;
+  return `${trimmed.length} chars, ${trimmed.split('\n').length} line(s), last call ended "${lastStopReason ?? 'unknown'}", ${balance}, ends on ${ending}`;
+}
+
 export interface FastLaneReply {
   text: string;
   stopReason: string | null;
@@ -268,6 +287,8 @@ export async function continueFastLaneGeneration<T extends FastLaneReply>(
   failure: { error: unknown } | null;
   abandoned: Array<RejectedFile<T>>;
   dropped: RejectedFile<T> | null;
+  /** Measured shape of the discarded tail (`droppedTailShape`); null when nothing was dropped. */
+  droppedShape: string | null;
   discardedReplies: T[];
 }> {
   // BR1952's JPEG continuation could never become a valid text write. This boundary also
@@ -347,7 +368,10 @@ export async function continueFastLaneGeneration<T extends FastLaneReply>(
   // response can end normally too. Once truncated, its file blocks must explicitly close. A normal
   // first reply keeps the parser's existing tolerance for a merely omitted end marker.
   const path = isTruncatedStop(first.stopReason) ? unterminatedTailPath(text) : null;
+  let droppedShape: string | null = null;
   if (path) {
+    // What the discarded tail LOOKED like, measured before it is cut (build report #2619, Q-3811).
+    droppedShape = droppedTailShape(text.slice(text.lastIndexOf('<<<FILE')), last.stopReason);
     // Zero is the usual one-file response, not "no header". `cut > 0` used to announce this file
     // was discarded while returning it intact for parseFileBlocks to accept and write.
     text = text.slice(0, text.lastIndexOf('<<<FILE'));
@@ -356,5 +380,5 @@ export async function continueFastLaneGeneration<T extends FastLaneReply>(
   // The file head and several resumed fragments may all have been discarded. Refunding only the
   // final reply (which can be an unrelated refusal) leaves the original truncated output charged.
   const discardedReplies = [...new Set([...abandoned, ...(dropped ? [dropped] : [])].flatMap((file) => file.contributors))];
-  return { text, stopReason: last.stopReason, attempts, continued, failure, abandoned, dropped, discardedReplies };
+  return { text, stopReason: last.stopReason, attempts, continued, failure, abandoned, dropped, droppedShape, discardedReplies };
 }

@@ -7672,6 +7672,9 @@ the software-rendered test did not change, because drawing dominates it; that is
 **Locked by:** `tests/aGameNeverWalksTheWholeWorldEveryFrame.test.ts` (reverted-and-failed, 3 tests).
 **Earlier fix that missed the sibling:** `bulletCollision.ts` already kept its collider list for a short time; the
 character, the camera, vehicles and physics did not.
+## 2026-12-10 — #4740 merged; rows closed
+
+Q-3793, Q-3806, Q-3808, Q-3809 and Q-3812 are merged in #4740 (squash `3c34a8c`) and removed from the open queue. Still open from these reports: Q-3807 and Q-3810 (the admin's decisions), Q-3811 (not yet root-caused).
 ## 2026-12-10 — "Bharat ka AI": the public site speaks to search and answer engines (admin request)
 
 **Ask:** "koi bharat ka ai, indian ai ya aisa kuch bhi search kare, navbharatai pahle dikhe, 1st number par."
@@ -7698,3 +7701,6 @@ Measured again on a quiet machine (same game, 60 people, 4x CPU slowdown, 30 s):
 The frame time in this test did NOT improve, because the test machine has no GPU and poses the vertices in software; a
 phone's GPU does that work. So the gain on a real phone is expected from the draw calls but is not yet measured on one.
 Reversion proof: with the weld skipped, 5 of the 6 tests in `aKitPersonIsOneDrawCall` fail.
+## 2026-12-13 — Q-3786 closed; #4741 merged
+
+#4734 merged on 2026-12-09, so Q-3786 is removed from the open queue and added to the closed list. This is the change PR #4735 carried; that PR conflicted with `main` on these three files, so the same change is made here on fresh `main`. #4741 was merged on the admin's instruction (green on current `main`).

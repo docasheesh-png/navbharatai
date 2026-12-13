@@ -7653,6 +7653,9 @@ Proactive note for the admin: Q-3810 is the larger lever. A user who types one l
 
 Added the same day: Q-3812 — the recap said "runtime is not verified" about an app the browser had rendered, because one sentence covered every unproven reason. A rendered app whose production build failed now says exactly that (`ProjectSummary.ts`, `runProvenApp.ts`). Fixed in the same PR.
 
+## 2026-12-10 — #4740 merged; rows closed
+
+Q-3793, Q-3806, Q-3808, Q-3809 and Q-3812 are merged in #4740 (squash `3c34a8c`) and removed from the open queue. Still open from these reports: Q-3807 and Q-3810 (the admin's decisions), Q-3811 (not yet root-caused).
 ## 2026-12-10 — "Bharat ka AI": the public site speaks to search and answer engines (admin request)
 
 **Ask:** "koi bharat ka ai, indian ai ya aisa kuch bhi search kare, navbharatai pahle dikhe, 1st number par."
@@ -7684,3 +7687,6 @@ motion/framer-motion (~125 KB raw), axios (~50 KB), `components/professionals` (
 (~50 KB), and `neonatalDosing.ts` (via `useChatEngine`). Firebase is imported by ~20 eagerly loaded
 components, so splitting it is an architecture change to auth start-up, not a quick edit. Reaching
 LCP ≤ 2.5 s on slow 4G needs that work; it has not been started.
+## 2026-12-13 — Q-3786 closed; #4741 merged
+
+#4734 merged on 2026-12-09, so Q-3786 is removed from the open queue and added to the closed list. This is the change PR #4735 carried; that PR conflicted with `main` on these three files, so the same change is made here on fresh `main`. #4741 was merged on the admin's instruction (green on current `main`).

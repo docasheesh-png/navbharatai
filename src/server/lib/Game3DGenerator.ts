@@ -2577,6 +2577,101 @@ function blob(rx: number, ry: number, rz: number, material: THREE.Material, w = 
   return m;
 }
 
+// 🧍 ONE PERSON, ONE DRAW CALL (Q-3814, 2026-12-13). A kit person was 16 meshes, each with a geometry of its own: 20 people
+// were 320 draw calls, over the budget-phone limit (300) before any world was drawn, and three walked, projected and sorted
+// every one of them every frame. The parts are now welded into ONE skinned mesh whose bones are the joints themselves — the
+// same groups the pose code turns — so nothing about the animation changes. Every vertex follows exactly one joint (a rigid
+// weld, as the separate meshes were). The colours are per vertex; people of one height and build share the vertex data.
+interface BodyShape {
+  position: THREE.BufferAttribute; normal: THREE.BufferAttribute; skinIndex: THREE.BufferAttribute; skinWeight: THREE.BufferAttribute;
+  index: THREE.BufferAttribute; slot: Uint8Array; boxes: Array<{ bone: number; box: THREE.Box3 }>; bounds: THREE.Box3;
+}
+const BODY_SHAPES = new Map<string, BodyShape>();
+const hitRay = new THREE.Ray(), hitInverse = new THREE.Matrix4(), hitPoint = new THREE.Vector3();
+
+function weldBody(root: THREE.Group, bones: THREE.Object3D[], colours: THREE.Color[], materials: THREE.Material[], key: string, H: number): THREE.SkinnedMesh {
+  root.updateWorldMatrix(true, true);
+  const parts: THREE.Mesh[] = [];
+  root.traverse((o) => { if ((o as THREE.Mesh).isMesh) parts.push(o as THREE.Mesh); });
+  let shape = BODY_SHAPES.get(key);
+  if (!shape) {
+    const toRoot = new THREE.Matrix4().copy(root.matrixWorld).invert();
+    const position: number[] = [], normal: number[] = [], skin: number[] = [], weight: number[] = [], index: number[] = [], slot: number[] = [];
+    const boxes: BodyShape['boxes'] = [];
+    const bounds = new THREE.Box3();
+    for (const part of parts) {
+      let owner: THREE.Object3D | null = part.parent;
+      while (owner && bones.indexOf(owner) < 0) owner = owner.parent;
+      const bone = owner ? bones.indexOf(owner) : 0;
+      // The part in its joint's own frame (for the hit boxes), then in the body's frame (for the weld).
+      const inBone = new THREE.Matrix4().copy(bones[bone].matrixWorld).invert().multiply(part.matrixWorld);
+      boxes.push({ bone, box: new THREE.Box3().setFromBufferAttribute(part.geometry.clone().applyMatrix4(inBone).getAttribute('position') as THREE.BufferAttribute) });
+      const g = part.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(toRoot, part.matrixWorld));
+      const p = g.getAttribute('position'), n = g.getAttribute('normal');
+      const base = position.length / 3;
+      const s = Math.max(0, materials.indexOf(part.material as THREE.Material));
+      for (let i = 0; i < p.count; i++) {
+        position.push(p.getX(i), p.getY(i), p.getZ(i));
+        normal.push(n.getX(i), n.getY(i), n.getZ(i));
+        skin.push(bone, 0, 0, 0); weight.push(1, 0, 0, 0); slot.push(s);
+      }
+      const ix = g.getIndex();
+      if (ix) for (let i = 0; i < ix.count; i++) index.push(base + ix.getX(i));
+      else for (let i = 0; i < p.count; i++) index.push(base + i);
+      g.dispose();
+    }
+    shape = {
+      position: new THREE.Float32BufferAttribute(position, 3), normal: new THREE.Float32BufferAttribute(normal, 3),
+      skinIndex: new THREE.Uint16BufferAttribute(skin, 4), skinWeight: new THREE.Float32BufferAttribute(weight, 4),
+      index: position.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(index, 1) : new THREE.Uint16BufferAttribute(index, 1),
+      slot: Uint8Array.from(slot), boxes, bounds: bounds.setFromArray(position),
+    };
+    if (BODY_SHAPES.size >= 24) BODY_SHAPES.clear();          // a game with a hundred different heights keeps the last few
+    BODY_SHAPES.set(key, shape);
+  }
+  for (const part of parts) { part.removeFromParent(); part.geometry.dispose(); }
+  // Floats, not bytes: a colour here is linear, and a dark shoe or hair is a fraction of one byte.
+  const colour = new Float32Array(shape.slot.length * 3);
+  for (let i = 0; i < shape.slot.length; i++) {
+    const c = colours[shape.slot[i]] || colours[0];
+    colour[i * 3] = c.r; colour[i * 3 + 1] = c.g; colour[i * 3 + 2] = c.b;
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', shape.position); geometry.setAttribute('normal', shape.normal);
+  geometry.setAttribute('skinIndex', shape.skinIndex); geometry.setAttribute('skinWeight', shape.skinWeight);
+  geometry.setAttribute('color', new THREE.BufferAttribute(colour, 3));
+  geometry.setIndex(shape.index);
+  // Any pose — a dive, a body lying flat — stays inside this, so the camera never culls a person who is on the screen.
+  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, H / 2, 0), H * 1.3);
+  geometry.boundingBox = shape.bounds.clone();
+  const body = new THREE.SkinnedMesh(geometry, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 }));
+  body.name = 'body';
+  body.castShadow = true; body.receiveShadow = true;
+  body.boundingSphere = geometry.boundingSphere.clone();
+  body.boundingBox = geometry.boundingBox.clone();
+  root.add(body);
+  body.bind(new THREE.Skeleton(bones as unknown as THREE.Bone[]));
+  // A ray (a bullet, the aim, the camera) meets the box of each part where the joint has it NOW: sixteen box tests, where
+  // three's own skinned raycast would pose every triangle of the body on the CPU for every ray that passes near.
+  const boxes = shape.boxes;
+  body.raycast = (raycaster: THREE.Raycaster, hits: THREE.Intersection[]) => {
+    let best = Infinity;
+    for (const b of boxes) {
+      const joint = bones[b.bone];
+      hitRay.copy(raycaster.ray).applyMatrix4(hitInverse.copy(joint.matrixWorld).invert());
+      if (!hitRay.intersectBox(b.box, hitPoint)) continue;
+      const d = hitPoint.applyMatrix4(joint.matrixWorld).distanceTo(raycaster.ray.origin);
+      if (d < best) best = d;
+    }
+    if (best === Infinity || best < raycaster.near || best > raycaster.far) return;
+    const point = raycaster.ray.at(best, new THREE.Vector3());
+    const toBody = new THREE.Matrix3().setFromMatrix4(hitInverse.copy(body.matrixWorld).invert());
+    const facing = raycaster.ray.direction.clone().negate().applyMatrix3(toBody).normalize();
+    hits.push({ distance: best, point, object: body, face: { a: 0, b: 0, c: 0, normal: facing, materialIndex: 0 } });
+  };
+  return body;
+}
+
 // ✋ HOLDING THINGS THE WAY PEOPLE DO (admin 2026-11-27: "character apne hath me gun theek se nahi pakadta … jab bhi koi
 // user apne hath me koi object hold kare, to woh style ek dam natural honi chahiye jaisa duniya me normal log pakadte hai").
 // A held thing used to be hung from the hand by its own origin, at a third of the person's height, in whatever direction
@@ -2999,6 +3094,15 @@ export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
   const RIGHT = PERSON_RIGHT_X;
   const left = arm(-RIGHT), right = arm(RIGHT);
   const leftLeg = leg(-RIGHT), rightLeg = leg(RIGHT);
+
+  // Every part above becomes one skinned mesh on these joints (weldBody): one draw call for the whole person.
+  const partMaterials = [skinM, shirtM, trouserM, shoeM, hairM, eyeM];
+  const body = weldBody(
+    root,
+    [hips, spine, chest, neck, head, left.shoulder, left.elbow, right.shoulder, right.elbow, leftLeg.hip, leftLeg.knee, rightLeg.hip, rightLeg.knee],
+    partMaterials.map((m) => m.color), partMaterials, H + '|' + build, H,
+  );
+  disposables.push(body.geometry, body.material as THREE.Material, body.skeleton);
 
   let phase = 0;
   let aiming = false;

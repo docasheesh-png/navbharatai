@@ -168,7 +168,11 @@ describe('🎨 the look of the kit person', () => {
     expect(starter).not.toMatch(/applyPlayerChoice\(/);
     const red = HU.createHumanoid({ height: 1.75, shirt: 0x2e5a87, ...{ shirt: 0xff0000, height: 2 } });
     const colours: number[] = [];
-    red.root.traverse((o: any) => { if (o.material?.color) colours.push(o.material.color.getHex()); });
+    // The person is one mesh; the look is in the colour of its vertices (Q-3814).
+    red.root.traverse((o: any) => {
+      const c = o.geometry?.getAttribute('color');
+      for (let i = 0; c && i < c.count; i++) { const hex = new THREE.Color(c.getX(i), c.getY(i), c.getZ(i)).getHex(); if (!colours.includes(hex)) colours.push(hex); }
+    });
     expect(colours).toContain(0xff0000);
     expect(colours).not.toContain(0x2e5a87);
   });

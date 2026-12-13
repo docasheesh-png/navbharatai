@@ -7684,3 +7684,17 @@ derived from the page records (GEO/AIO), served as a file and kept out of the SP
 **Locked by:** `tests/theSiteSpeaksToSearchAndAnswerEngines.test.ts`.
 **Owner's off-site steps (not code):** Google Search Console + Bing Webmaster Tools (verify, submit sitemap),
 official social profiles into `OFFICIAL_SOCIAL_PROFILES`, links from Indian tech press / directories, Hindi videos.
+
+## 2026-12-13 — A kit person is one draw call (Q-3814)
+
+The second measured cause of game hangs. `createHumanoid` built 16 meshes per person; `weldBody` now welds them into one
+skinned mesh bound to the same joint groups (three's Skeleton reads only a bone's world matrix, so the joints need not be
+Bone objects). Vertex data is shared per height and build; colours are a per-person float attribute (linear colours do not
+fit a byte). The mesh has its own `raycast` (one box per part, in the joint's frame) because three's skinned raycast poses
+every triangle on the CPU. Culling sphere fixed at 1.3 x height so a body lying down is never culled.
+Test game: 303 -> 125 draw calls, 806 -> 194 geometries. Two older tests read the separate meshes and were moved to the
+vertex colours. Still open from the same report: Q-3815 (startup freeze), Q-3816 (App Mart serving), Q-3817 (CPU lever).
+Measured again on a quiet machine (same game, 60 people, 4x CPU slowdown, 30 s): script time 16.2 s -> 10.4 s (-36%).
+The frame time in this test did NOT improve, because the test machine has no GPU and poses the vertices in software; a
+phone's GPU does that work. So the gain on a real phone is expected from the draw calls but is not yet measured on one.
+Reversion proof: with the weld skipped, 5 of the 6 tests in `aKitPersonIsOneDrawCall` fail.

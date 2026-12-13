@@ -7652,3 +7652,16 @@ The earlier fix for the first row was incomplete: it asked the model not to do i
 Proactive note for the admin: Q-3810 is the larger lever. A user who types one line and has a small balance should get that one line working first; today part of the balance goes to extras the user never saw or agreed to.
 
 Added the same day: Q-3812 — the recap said "runtime is not verified" about an app the browser had rendered, because one sentence covered every unproven reason. A rendered app whose production build failed now says exactly that (`ProjectSummary.ts`, `runProvenApp.ts`). Fixed in the same PR.
+
+## 2026-12-10 — "Bharat ka AI": the public site speaks to search and answer engines (admin request)
+
+**Ask:** "koi bharat ka ai, indian ai ya aisa kuch bhi search kare, navbharatai pahle dikhe, 1st number par."
+**Honest scope:** code can only make the site say the right thing in the places engines read; the #1 position for a
+generic query is decided by authority (links, mentions, age, clicks), which needs the owner's off-site steps.
+**Done (on-site):** homepage `<title>`, og/twitter titles and description say "Bharat ka AI"; the Indian AI page's title,
+description and h1 target "Bharat ka AI" / "Indian AI", with two honest FAQs (no own-model claim); every product page
+with a FAQ now states it as FAQPage structured data built from the same array the HTML renders (AEO); `/llms.txt`
+derived from the page records (GEO/AIO), served as a file and kept out of the SPA catch-all.
+**Locked by:** `tests/theSiteSpeaksToSearchAndAnswerEngines.test.ts`.
+**Owner's off-site steps (not code):** Google Search Console + Bing Webmaster Tools (verify, submit sitemap),
+official social profiles into `OFFICIAL_SOCIAL_PROFILES`, links from Indian tech press / directories, Hindi videos.

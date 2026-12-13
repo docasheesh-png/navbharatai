@@ -20161,7 +20161,7 @@ async function noteBuildOutcome(
           });
           for (const dropped of [...generation.abandoned, ...(generation.dropped ? [generation.dropped] : [])]) {
             const halfWritten = dropped.path;
-            buildDiag.record({ phase: 'build', severity: 'warning', code: 'FASTLANE_TRUNCATED_FILE_DROPPED', message: `${halfWritten} was not closed after a truncated generation (${generation.attempts} continuation attempt(s), ${generation.continued} successful) — it was DISCARDED rather than saved with unverified contents.`, autoResolved: false });
+            buildDiag.record({ phase: 'build', severity: 'warning', code: 'FASTLANE_TRUNCATED_FILE_DROPPED', message: `${halfWritten} was not closed after a truncated generation (${generation.attempts} continuation attempt(s), ${generation.continued} successful) — it was DISCARDED rather than saved with unverified contents.`, autoResolved: false, ...(dropped === generation.dropped && generation.droppedShape ? { detail: `discarded tail: ${generation.droppedShape}` } : {}) });
             events.emit({ type: 'narration', agent: 'architect', text: `⚠️ ${halfWritten} was left unfinished after a cut-off response, so I discarded that file rather than saving unverified contents — I'll rebuild it.`, ts: Date.now() });
           }
           return generation.text;

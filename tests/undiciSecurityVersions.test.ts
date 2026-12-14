@@ -11,10 +11,20 @@ const e2bRequire = createRequire(require.resolve('e2b'));
 // GHSA-xjj6-f33q-929c: both the shared dependency and e2b's separately named optional
 // alias need a fix. Updating npm packages does NOT update Node's bundled global fetch.
 // https://github.com/nodejs/undici/security/advisories/GHSA-xjj6-f33q-929c
+describe('Dependabot keeps undici on the 7.x line on purpose', () => {
+  it('ignores undici major bumps (a 8.x move is a deliberate migration, not a weekly PR)', () => {
+    const cfg = readFileSync(new URL('../.github/dependabot.yml', import.meta.url), 'utf8');
+    expect(cfg).toMatch(/- dependency-name: "undici"\n\s+update-types: \["version-update:semver-major"\]/);
+  });
+});
+
 describe('all installed and locked undici copies include the content-encoding DoS fix', () => {
   it('keeps the direct dependency and shared override on the patched 7.x floor', () => {
     expect(satisfies(minVersion(manifest.dependencies.undici), '>=7.30.1 <8')).toBe(true);
-    expect(manifest.overrides.undici).toBe(manifest.dependencies.undici);
+    // The shared override FOLLOWS the direct dependency ("$undici") instead of repeating its range. A
+    // repeated literal range made every Dependabot bump of the direct dependency (even a patch, ^7.30.2)
+    // fail with npm EOVERRIDE "Override for undici@... conflicts with direct dependency" (NB-11).
+    expect(manifest.overrides.undici).toBe('$undici');
     expect(lock.packages[''].dependencies.undici).toBe(manifest.dependencies.undici);
   });
 

@@ -89,6 +89,41 @@ jobs:
           path: ${{ runner.temp }}/phase2-safety/*.log
           if-no-files-found: error
 
+  # NB-11: ~127 real-browser tests (44 files) gate on Playwright at /opt/node22/lib/node_modules/playwright and browsers
+  # at /opt/pw-browsers, paths that existed only in one dev environment. No CI job had them, so those tests were
+  # skipped on every run, and three of them broke unseen when touchControls.ts gained an import (#4755). This job
+  # puts a real Chromium where the tests look and runs exactly those files, beside build-and-test, so its time is
+  # not added to the main gate. ubuntu-24.04 because Playwright 1.57 cannot install its deps on 26.04.
+  browser-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.23.4'
+          cache: 'npm'
+      - run: npm ci
+      - name: Real Chromium where the browser-gated tests look for it (Playwright 1.57)
+        run: |
+          sudo mkdir -p /opt/node22/lib /opt/pw-browsers
+          sudo chown -R "$(id -u)" /opt/node22 /opt/pw-browsers
+          npm install --prefix /opt/node22/lib --no-save --ignore-scripts --no-audit --no-fund playwright@1.57.0
+          PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers /opt/node22/lib/node_modules/.bin/playwright install --with-deps chromium
+      - name: Run every browser-gated test file
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: /opt/pw-browsers
+        run: |
+          files=$(grep -rlE "/opt/pw-browsers" tests src --include='*.test.ts' | sort)
+          test -n "$files"
+          echo "$files" | wc -l
+          # Two files at a time: each one drives its own Chromium, and the playtests inside have their own wall budgets
+          # (gamePlaytest PLAYTEST_BUDGET_MS = 90 s). With four browsers on a 4-core runner, the "deaf game" playtest ran
+          # out of its budget and said NOT RUN (run 49366193810). The job still ends well inside build-and-test's time.
+          npx vitest run --maxWorkers=2 $files
+
   build-and-test:
     runs-on: ubuntu-latest
     # The full 48k-test coverage run remains mandatory. Main recently needed 44m13s and another

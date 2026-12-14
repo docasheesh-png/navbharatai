@@ -7669,6 +7669,24 @@ derived from the page records (GEO/AIO), served as a file and kept out of the SP
 **Owner's off-site steps (not code):** Google Search Console + Bing Webmaster Tools (verify, submit sitemap),
 official social profiles into `OFFICIAL_SOCIAL_PROFILES`, links from Indian tech press / directories, Hindi videos.
 
+## 2026-12-13 — SXO: homepage hero paints on render; "Bharat ka AI" in the homepage h1
+
+Measured, not guessed: Playwright, Moto G4 profile, 1.6 Mbps / 150 ms network, 4x CPU, `vite preview` of a
+production build.
+- **Before:** new visitor LCP ~4.0 s (the consent banner text), returning visitor LCP ~4.3 s (the hero logo),
+  load ~3.4 s, FCP ~1.4 s (the boot splash).
+- **Root cause of the 0.9 s gap on returning visitors:** the hero container and logo animated in from
+  `opacity: 0`, and the browser does not count an invisible element as painted. The fade is removed (the
+  movement stays). **After:** returning visitor LCP ~3.9 s.
+- The homepage h1 now carries the slogan "Bharat ka AI" (same words as the Organization `slogan`).
+- Locked in `tests/theSiteSpeaksToSearchAndAnswerEngines.test.ts`, proven by reversion.
+
+**OPEN (performance, recorded per rule 6):** LCP is now bound by JavaScript: ~575 KB gzipped on the
+critical path (entry `index` ~277 KB, `firebase-vendor` ~180 KB, `react-vendor` ~67 KB). The entry holds
+motion/framer-motion (~125 KB raw), axios (~50 KB), `components/professionals` (~55 KB), `components/panels`
+(~50 KB), and `neonatalDosing.ts` (via `useChatEngine`). Firebase is imported by ~20 eagerly loaded
+components, so splitting it is an architecture change to auth start-up, not a quick edit. Reaching
+LCP ≤ 2.5 s on slow 4G needs that work; it has not been started.
 ## 2026-12-13 — Q-3786 closed; #4741 merged
 
 #4734 merged on 2026-12-09, so Q-3786 is removed from the open queue and added to the closed list. This is the change PR #4735 carried; that PR conflicted with `main` on these three files, so the same change is made here on fresh `main`. #4741 was merged on the admin's instruction (green on current `main`).

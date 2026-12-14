@@ -9,8 +9,13 @@ import { generateAthreeMap } from '../src/server/lib/athreeMap/AthreeMapGenerato
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const VISIT = 'const d = Math.max(Math.abs(x - p.x) - p.hx, Math.abs(z - p.z) - p.hz);';
+// The generated world and its transpiled JavaScript are made ONCE per variant (NB-11): every test used to regenerate and
+// re-transpile the whole Athree world twice, which was most of a test's time under coverage. Each load still evaluates a
+// fresh copy of every module, so no state is shared between tests.
+const TRANSPILED = new Map<string, string>();
+let GENERATED: Record<string, string> | null = null;
 function load(index: boolean): { api: any; visits: () => number } {
-  const files = { ...generateAthreeMap().files };
+  const files = { ...(GENERATED ??= generateAthreeMap().files) };
   const path = 'src/game/athree/world.ts';
   let source = files[path];
   if (!source.includes(VISIT)) throw new Error('heightAt pad loop changed');
@@ -26,7 +31,9 @@ function load(index: boolean): { api: any; visits: () => number } {
     if (cache.has(name)) return cache.get(name);
     const code = files['src/game/athree/' + name + '.ts'];
     if (!code) throw new Error('Missing ' + name);
-    const js = ts.transpileModule(code, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
+    const key = index + ':' + name;
+    let js = TRANSPILED.get(key);
+    if (js === undefined) { js = ts.transpileModule(code, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText; TRANSPILED.set(key, js); }
     const out = {}; cache.set(name, out);
     new Function('exports', 'require', '__visit', js)(out, (id: string) => {
       if (!id.startsWith('./')) throw new Error('Unexpected import ' + id);

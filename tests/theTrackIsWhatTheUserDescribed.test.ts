@@ -348,7 +348,10 @@ describe('createTrackStream — a plan streamed for ever, or ended where the use
     const car = new THREE.Object3D();
     expect(stream.stats().alive).toBe(4);
     let shifted = false;
-    for (let step = 0; step < 14; step++) {
+    // Six jumps (NB-11; it was 14): each jump builds three 200 m segments, the work this test exists to bound, and on CI's
+    // coverage run 14 of them took 16.8-21.5 s of the 20 s limit. Six still make 22 segments (more than the 14 below), three
+    // rebases and four full turns of the rolling window, checked after every jump.
+    for (let step = 0; step < 6; step++) {
       const target = stream.segments[stream.segments.length - 2];
       car.position.set(target.end.x, target.end.y, target.end.z);
       const status = stream.update(car);

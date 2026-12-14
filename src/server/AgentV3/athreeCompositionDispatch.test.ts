@@ -2,6 +2,21 @@ import {describe,it,expect,afterEach,vi} from 'vitest';
 import {ToolDispatcher,type ActuatorPort} from './ToolDispatcher';
 import {AgentEventStream} from './AgentEventStream';
 import {WorkspaceState} from './WorkspaceState';
+
+// The robot checks and the map-from-above picture each run the generated world in a worker on every dispatch; nothing in
+// this file reads them (they have their own tests: mapRobotChecks, mapPreview, theMapPlannerChoosesTheMap). Measured on
+// CI's coverage run (NB-11), they made a test here take up to 15.0 s of the 20 s limit, so they are stubbed: the robot run as
+// "not run" and the card as "unavailable", the same shapes the real ones return when they cannot run.
+vi.mock('../lib/athreeMap/mapRobotRun', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/athreeMap/mapRobotRun')>()),
+  runRobotChecksInWorker: async (_files: unknown, _profile: unknown, options: { seeds?: readonly number[] } = {}) =>
+    ({ ran: false, seeds: [...(options.seeds ?? [1])], ok: false, results: [], error: 'not run in this test' }),
+}));
+vi.mock('../lib/athreeMap/mapPreviewCard', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../lib/athreeMap/mapPreviewCard')>();
+  return { ...actual, mapPreviewCardFor: async (_files: unknown, data: Parameters<typeof actual.mapCardFor>[1], seed: number, opts: { title: string; changed?: string }) =>
+    actual.mapCardFor({ ok: false, error: 'not drawn in this test' }, data, seed, opts) };
+});
 class Memory implements ActuatorPort {
  files=new Map<string,string>();writes:string[]=[];reads=new Map<string,number>();
  beforeExclusive?: (path:string)=>void;

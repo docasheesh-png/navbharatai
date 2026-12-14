@@ -1,6 +1,6 @@
 // THE MAP KINDS ARE WIRED (admin 2026-11-15, "100+ type ke maps, 1 km se 1000 km"): through the REAL ToolDispatcher, a request's words or the
 // builder's own archetype and size_km choose the map; a bad choice is refused with the real list; the choice lands in the project's config.ts.
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { ToolDispatcher, type ActuatorPort } from '../src/server/AgentV3/ToolDispatcher';
 import { WorkspaceState } from '../src/server/AgentV3/WorkspaceState';
 import { AgentEventStream } from '../src/server/AgentV3/AgentEventStream';
@@ -8,6 +8,21 @@ import { clearPreviewGaveUp } from '../src/server/AgentV3/previewGiveUp';
 import { defaultToolCatalog } from '../src/server/AgentV3/ToolCatalog';
 import { architectSystemPrompt } from '../src/server/AgentV3/systemPrompt';
 import { ARCHETYPE_IDS } from '../src/server/lib/athreeMap/athreeMapKinds';
+
+// The robot checks and the map-from-above picture each run the generated world in a worker on every dispatch; nothing in
+// this file reads them (they have their own tests: mapRobotChecks, mapPreview, theMapPlannerChoosesTheMap). Measured on
+// CI's coverage run (NB-11), they made a test here take up to 18.2 s of the 20 s limit, so they are stubbed: the robot run as
+// "not run" and the card as "unavailable", the same shapes the real ones return when they cannot run.
+vi.mock('../src/server/lib/athreeMap/mapRobotRun', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/server/lib/athreeMap/mapRobotRun')>()),
+  runRobotChecksInWorker: async (_files: unknown, _profile: unknown, options: { seeds?: readonly number[] } = {}) =>
+    ({ ran: false, seeds: [...(options.seeds ?? [1])], ok: false, results: [], error: 'not run in this test' }),
+}));
+vi.mock('../src/server/lib/athreeMap/mapPreviewCard', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/server/lib/athreeMap/mapPreviewCard')>();
+  return { ...actual, mapPreviewCardFor: async (_files: unknown, data: Parameters<typeof actual.mapCardFor>[1], seed: number, opts: { title: string; changed?: string }) =>
+    actual.mapCardFor({ ok: false, error: 'not drawn in this test' }, data, seed, opts) };
+});
 
 class Fake implements ActuatorPort {
   files = new Map<string, string>();

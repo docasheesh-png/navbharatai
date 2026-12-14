@@ -94,6 +94,7 @@ const PUBLIC_PAGE_LINKS: ReadonlyArray<readonly [string, string]> = [
   ['/apps', 'App ideas'],
   ['/indian-ai-assistant', 'Indian AI Assistant'],
   ['/hindi-ai-assistant', 'Hindi AI Assistant'],
+  ['/ai', 'AI Assistants'],
   ['/contact', 'Contact'],
   ['/privacy', 'Privacy'],
   ['/terms', 'Terms'],

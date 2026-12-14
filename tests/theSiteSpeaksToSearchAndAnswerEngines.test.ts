@@ -73,3 +73,19 @@ describe('/llms.txt (GEO / AIO)', () => {
     expect(readFileSync(join(process.cwd(), 'src/server/routes/siteIndex.ts'), 'utf8')).toContain('app.get(LLMS_PATH');
   });
 });
+
+// SXO 2026-12-13: the homepage the app renders (what Google indexes after running the JavaScript) says the
+// slogan in its heading, and its hero is painted the moment it renders. A fade from opacity 0 is not counted
+// as painted, so it pushed the Largest Contentful Paint ~0.9 s past the render on a throttled phone.
+describe('the homepage hero', () => {
+  const home = readFileSync(join(process.cwd(), 'src/components/home/HomeView.tsx'), 'utf8');
+  const hero = home.slice(home.indexOf('{/* ── Hero ── */}'), home.indexOf('</h1>') + 5);
+  it('carries the slogan inside its h1', () => {
+    expect(hero).toMatch(/<h1[\s\S]*Bharat ka AI[\s\S]*<\/h1>$/);
+    expect(organizationJsonLd().slogan).toBe('Bharat ka AI');
+  });
+  it('does not start invisible', () => {
+    expect(hero.length).toBeGreaterThan(200);
+    expect(hero).not.toMatch(/initial=\{\{[^}]*opacity:\s*0/);
+  });
+});

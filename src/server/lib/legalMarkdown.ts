@@ -163,6 +163,8 @@ export const PUBLIC_FOOTER_LINKS: ReadonlyArray<readonly [string, string]> = [
   ['/apps', 'App ideas'],
   ['/indian-ai-assistant', 'Indian AI Assistant'],
   ['/hindi-ai-assistant', 'Hindi AI Assistant'],
+  ['/ai', 'AI Assistants'],
+  ['/bharat-ka-ai', 'Bharat ka AI (Hindi)'],
   ['/contact', 'Contact'],
   ['/privacy', 'Privacy'],
   ['/terms', 'Terms'],

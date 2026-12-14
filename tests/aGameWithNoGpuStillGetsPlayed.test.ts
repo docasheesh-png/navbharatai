@@ -74,6 +74,8 @@ describe.skipIf(!haveBrowser)('in the real headless browser the playtest uses', 
   }, 120_000);
   afterAll(async () => { await new Promise<void>((res) => server?.close(() => res())); rmSync(BDIR, { recursive: true, force: true }); });
   it("is detected as software: 'real' becomes lite, half pixel ratio, no MSAA", async () => {
+    // Where /opt/pw-browsers holds Playwright's own browser layout (no plain 'chromium' binary), launch from there.
+    process.env.PLAYWRIGHT_BROWSERS_PATH ??= '/opt/pw-browsers';
     const { default: pw } = await import(PW);
     const browser = await pw.chromium.launch(existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {});
     try {

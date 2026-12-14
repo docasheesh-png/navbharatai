@@ -89,3 +89,47 @@ describe('the homepage hero', () => {
     expect(hero).not.toMatch(/initial=\{\{[^}]*opacity:\s*0/);
   });
 });
+
+// 2026-12-14: every server-rendered public page states its trail from the homepage, built by ONE function,
+// and the Pricing page answers the questions people ask about money.
+describe('every public page states where it sits in the site', () => {
+  it('each page has a BreadcrumbList that starts at the homepage and ends at the page', async () => {
+    const { renderAboutPage } = await import('../src/server/lib/marketingPages');
+    const { renderUseCasePage, renderUseCaseIndex } = await import('../src/server/lib/useCasePages');
+    const { renderHowItWorksPage } = await import('../src/server/lib/howItWorksPage');
+    const { USE_CASES, useCasePath, USE_CASE_INDEX_PATH } = await import('../src/server/lib/useCaseCatalog');
+    const { HOW_IT_WORKS_PATH } = await import('../src/server/lib/howItWorksPage');
+    const pages: Array<[string, string, number]> = [
+      ...MARKETING_PAGES.map((p): [string, string, number] => [p.path, renderMarketingPage(p, ORIGIN), 2]),
+      ['/about', renderAboutPage(ORIGIN), 2],
+      [HOW_IT_WORKS_PATH, renderHowItWorksPage(ORIGIN), 2],
+      [USE_CASE_INDEX_PATH, renderUseCaseIndex(ORIGIN), 2],
+      ...USE_CASES.map((u): [string, string, number] => [useCasePath(u.slug), renderUseCasePage(u, ORIGIN), 3]),
+    ];
+    for (const [path, html, depth] of pages) {
+      const crumbs = jsonLdOf(html).flatMap((d) => d['@graph'] ?? [d]).filter((n: any) => n['@type'] === 'BreadcrumbList');
+      expect(crumbs.length, path).toBe(1);
+      const items = crumbs[0].itemListElement;
+      expect(items.length, path).toBe(depth);
+      expect(items[0].item, path).toBe('https://navbharatai.com/');
+      expect(items[items.length - 1].item, path).toBe(`${ORIGIN}${path}`);
+      expect(items.map((i: any) => i.position), path).toEqual(items.map((_: unknown, i: number) => i + 1));
+      for (const i of items) expect(String(i.name).length, path).toBeGreaterThan(2);
+    }
+  });
+  it('no page writes its own trail: BreadcrumbList is built in one place', () => {
+    const { readdirSync } = require('node:fs') as typeof import('node:fs');
+    const dir = join(process.cwd(), 'src/server/lib');
+    const owners = readdirSync(dir).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))
+      .filter((f) => readFileSync(join(dir, f), 'utf8').includes("'BreadcrumbList'"));
+    expect(owners).toEqual(['siteSchema.ts']);
+  });
+  it('the Pricing page answers money questions, and only with what the page itself says', () => {
+    const pricing = MARKETING_PAGES.find((p) => p.path === '/pricing')!;
+    expect(pricing.faq!.length).toBeGreaterThanOrEqual(5);
+    const html = renderMarketingPage(pricing, ORIGIN);
+    const faq = jsonLdOf(html).flatMap((d) => d['@graph'] ?? []).find((n: any) => n['@type'] === 'FAQPage');
+    expect(faq.mainEntity.map((q: any) => q.name)).toEqual(pricing.faq!.map((f) => plainText(f.q)));
+    expect(JSON.stringify(pricing.faq)).not.toMatch(/guarantee|unlimited|always free/i);
+  });
+});

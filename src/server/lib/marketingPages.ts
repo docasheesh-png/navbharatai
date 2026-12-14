@@ -127,7 +127,7 @@ export function renderMarketingPage(page: MarketingPage, origin: string): string
   return pageShell({
     origin, path: page.path, title: page.title, description: page.description,
     bodyHtml: body.join('\n'),
-    jsonLd: pageJsonLd({ url: `${origin}${page.path}`, name: page.title, description: page.description, faq: page.faq }),
+    jsonLd: pageJsonLd({ url: `${origin}${page.path}`, name: page.title, description: page.description, faq: page.faq, crumb: PAGE_LABELS[page.path] ?? page.h1 }),
   });
 }
 
@@ -167,7 +167,7 @@ export function renderAboutPage(origin: string, overrides?: AboutOverrides | nul
   return pageShell({
     origin, path: ABOUT_PATH, title: ABOUT_TITLE, description: ABOUT_DESCRIPTION,
     bodyHtml: body.join('\n'),
-    jsonLd: pageJsonLd({ url: `${origin}${ABOUT_PATH}`, name: ABOUT_TITLE, description: ABOUT_DESCRIPTION, type: 'AboutPage' }),
+    jsonLd: pageJsonLd({ url: `${origin}${ABOUT_PATH}`, name: ABOUT_TITLE, description: ABOUT_DESCRIPTION, type: 'AboutPage', crumb: PAGE_LABELS[ABOUT_PATH] }),
   });
 }
 

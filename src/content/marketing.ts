@@ -338,6 +338,16 @@ export const PRICING_PAGE: MarketingPage = {
       ],
     },
   ],
+  // Every answer restates a line of this page's own sections (same constants, same rules) — an FAQ may not
+  // promise anything the page above it does not (2026-12-14).
+  faq: [
+    { q: 'Is there a monthly subscription?', a: 'No compulsory one. You top up a wallet in rupees and pay for the work you actually use. Hosting plans are optional.' },
+    { q: 'How do I pay?', a: `Top up your wallet in rupees by UPI or card. ₹1 buys ${TOKENS_PER_RUPEE} wallet tokens. Any platform fee on a top-up is shown on the payment screen before you pay.` },
+    { q: 'Am I charged if a build fails?', a: FAILED_BUILD_RULE_PLAIN },
+    { q: 'How much do hosting plans cost?', a: `Hosting plans start at ₹${HOSTING_TIERS[0].priceInr} for ${HOSTING_TIERS[0].days} days and are paid from your wallet. A plan renews only while auto-renew is on.` },
+    { q: 'What happens when my hosting plan ends?', a: 'Your first apps stay online free and none of your files are deleted.' },
+    { q: 'Can I get a refund?', a: 'The exact rules are in the [Refund & Cancellation Policy](/refund).' },
+  ],
   cta: { label: 'Open NavBharatAI', href: '/' },
   related: [AI_APP_BUILDER_PATH, ABOUT_PATH, '/refund', '/contact'],
 };

@@ -3,13 +3,15 @@
 // The only script is JSON-LD. White-label: the copy says NavBharatAI, never an AI vendor.
 
 import { escapeHtml, publicFooterHtml } from './legalMarkdown';
-import { jsonLdScript, ORGANIZATION_ID } from './siteSchema';
+import { breadcrumbJsonLd, jsonLdScript, ORGANIZATION_ID } from './siteSchema';
 import {
   USE_CASE_CTA_EN, USE_CASE_CTA_HI, USE_CASE_INDEX_PATH, USE_CASES,
   useCaseBuilderHref, useCasePath, type UseCasePage,
 } from './useCaseCatalog';
 
 const esc = escapeHtml;
+/** The use-case index, as the trail in a search result names it. */
+const USE_CASE_INDEX_CRUMB = 'App ideas';
 
 function pageShell(opts: { origin: string; path: string; title: string; description: string; body: string; jsonLd: unknown }): string {
   const url = `${opts.origin}${opts.path}`;
@@ -139,7 +141,13 @@ export function renderUseCasePage(page: UseCasePage, origin: string): string {
   ].join('\n');
   return pageShell({
     origin, path: useCasePath(page.slug), title: page.title, description: page.description, body,
-    jsonLd: { '@context': 'https://schema.org', '@graph': [softwareLd(page, origin), faqLd(page, origin)] },
+    jsonLd: { '@context': 'https://schema.org', '@graph': [
+      softwareLd(page, origin), faqLd(page, origin),
+      breadcrumbJsonLd(`${origin}${useCasePath(page.slug)}`, [
+        { name: USE_CASE_INDEX_CRUMB, url: `${origin}${USE_CASE_INDEX_PATH}` },
+        { name: page.h1, url: `${origin}${useCasePath(page.slug)}` },
+      ]),
+    ] },
   });
 }
 
@@ -157,11 +165,13 @@ export function renderUseCaseIndex(origin: string): string {
     origin, path: USE_CASE_INDEX_PATH, title, description, body,
     jsonLd: {
       '@context': 'https://schema.org',
-      '@type': 'CollectionPage',
-      name: title,
-      description,
-      url: `${origin}${USE_CASE_INDEX_PATH}`,
-      mainEntity: { '@type': 'ItemList', numberOfItems: USE_CASES.length, itemListElement: USE_CASES.map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: `${origin}${useCasePath(p.slug)}`, name: p.title })) },
+      '@graph': [{
+        '@type': 'CollectionPage',
+        name: title,
+        description,
+        url: `${origin}${USE_CASE_INDEX_PATH}`,
+        mainEntity: { '@type': 'ItemList', numberOfItems: USE_CASES.length, itemListElement: USE_CASES.map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: `${origin}${useCasePath(p.slug)}`, name: p.title })) },
+      }, breadcrumbJsonLd(`${origin}${USE_CASE_INDEX_PATH}`, [{ name: USE_CASE_INDEX_CRUMB, url: `${origin}${USE_CASE_INDEX_PATH}` }])],
     },
   });
 }

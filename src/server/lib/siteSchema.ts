@@ -81,6 +81,11 @@ export function pageJsonLd(input: {
   url: string; name: string; description: string; type?: 'WebPage' | 'AboutPage';
   /** The page's own visible FAQ. Stated as FAQPage so answer engines can quote it (AEO, 2026-12-10). */
   faq?: ReadonlyArray<{ q: string; a: string }>;
+  /**
+   * The short name of this page in the trail a search result shows ("NavBharatAI › Pricing"). REQUIRED, so
+   * a new public page cannot be added without one (2026-12-14).
+   */
+  crumb: string;
 }): Record<string, unknown> {
   const graph: Record<string, unknown>[] = [{
     '@type': input.type ?? 'WebPage',
@@ -91,8 +96,9 @@ export function pageJsonLd(input: {
     inLanguage: 'en-IN',
     isPartOf: { '@id': WEBSITE_ID },
     publisher: { '@id': ORGANIZATION_ID },
+    breadcrumb: { '@id': `${input.url}#breadcrumb` },
     ...(input.type === 'AboutPage' ? { about: { '@id': ORGANIZATION_ID } } : {}),
-  }];
+  }, breadcrumbJsonLd(input.url, [{ name: input.crumb, url: input.url }])];
   // The Organization node itself is stated once per page that is ABOUT it; elsewhere it is referenced.
   if (input.type === 'AboutPage') graph.push(organizationJsonLd(), websiteJsonLd());
   // 🔒 ONLY THE QUESTIONS THE PAGE SHOWS. Structured data that says more than the visible page is the
@@ -111,6 +117,19 @@ export function pageJsonLd(input: {
     });
   }
   return { '@context': 'https://schema.org', '@graph': graph };
+}
+
+/**
+ * The trail from the homepage to a page. `trail` is every step AFTER the homepage, in order; the last one is
+ * the page itself. ONE builder for every server-rendered public page, so the trail cannot be written two ways.
+ */
+export function breadcrumbJsonLd(pageUrl: string, trail: ReadonlyArray<{ name: string; url: string }>): Record<string, unknown> {
+  const steps = [{ name: OFFICIAL_NAME, url: OFFICIAL_SITE_URL }, ...trail];
+  return {
+    '@type': 'BreadcrumbList',
+    '@id': `${pageUrl}#breadcrumb`,
+    itemListElement: steps.map((s, i) => ({ '@type': 'ListItem', position: i + 1, name: s.name, item: s.url })),
+  };
 }
 
 /** The inline Markdown subset the pages use (**bold**, *italic*, `code`, [text](url)) as plain text. */

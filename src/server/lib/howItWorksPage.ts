@@ -84,7 +84,7 @@ export function renderHowItWorksPage(origin: string): string {
 <meta name="twitter:title" content="${title}">
 <meta name="twitter:description" content="${description}">
 <meta name="twitter:image" content="${esc(origin + '/og-image.png')}">
-${jsonLdScript(pageJsonLd({ url, name: HOW_IT_WORKS_TITLE, description: HOW_IT_WORKS_DESCRIPTION }))}
+${jsonLdScript(pageJsonLd({ url, name: HOW_IT_WORKS_TITLE, description: HOW_IT_WORKS_DESCRIPTION, crumb: 'How it works' }))}
 <style>
   body { margin: 0; background: #fff; color: #16161d; font: 17px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari", sans-serif; }
   header.top, main, .site-foot { max-width: 46rem; margin: 0 auto; padding-left: 1.25rem; padding-right: 1.25rem; }

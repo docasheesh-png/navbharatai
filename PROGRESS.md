@@ -7653,6 +7653,25 @@ Proactive note for the admin: Q-3810 is the larger lever. A user who types one l
 
 Added the same day: Q-3812 — the recap said "runtime is not verified" about an app the browser had rendered, because one sentence covered every unproven reason. A rendered app whose production build failed now says exactly that (`ProjectSummary.ts`, `runProvenApp.ts`). Fixed in the same PR.
 
+## 2026-12-13 — Why a built game hangs, measured; the first root cause fixed (admin: "bade se bada game bhi hang na kare")
+
+**Ask:** built games hang, in the builder and in App Mart; find the root cause and fix it for the biggest game.
+**Method:** a generated open-world game (city, town, village, 100 houses, 60 characters) was built with the kit as it
+ships, run in Chromium at 4x CPU slowdown, and profiled (frame times, long tasks, CPU profile). No real phone and no
+real user's game were available; the numbers are script (CPU) time, not GPU time.
+**Found, in order of measured cost:**
+1. three's own per-object work is the bulk (about 65–75% of script time): each kit person is 16 draw calls → Q-3814 OPEN.
+2. Whole-world walks every step: colliders collected per mover (11.8%), house roofs (6.1%), doors, actors → Q-3813, fixed here.
+3. A 2.5–3.3 s freeze at the start (world + city + music in one task) → Q-3815 OPEN. Sound prewarm spaced out here.
+4. App Mart serves the no-build preview page, re-downloaded on every open (read from code) → Q-3816 OPEN.
+5. The governor has no CPU lever → Q-3817 OPEN.
+**Fixed in this PR (Q-3813):** scene-graph version + shared collider list + per-step matrix refresh + `sceneObjects` for
+houses and actors; seated characters kept in a set. After: colliders 3.6%, roofs 1.6% of script time. The frame time in
+the software-rendered test did not change, because drawing dominates it; that is Q-3814.
+**Class:** a per-frame cost that grows with the size of the world, not with what is near the player.
+**Locked by:** `tests/aGameNeverWalksTheWholeWorldEveryFrame.test.ts` (reverted-and-failed, 3 tests).
+**Earlier fix that missed the sibling:** `bulletCollision.ts` already kept its collider list for a short time; the
+character, the camera, vehicles and physics did not.
 ## 2026-12-10 — #4740 merged; rows closed
 
 Q-3793, Q-3806, Q-3808, Q-3809 and Q-3812 are merged in #4740 (squash `3c34a8c`) and removed from the open queue. Still open from these reports: Q-3807 and Q-3810 (the admin's decisions), Q-3811 (not yet root-caused).
@@ -7669,6 +7688,19 @@ derived from the page records (GEO/AIO), served as a file and kept out of the SP
 **Owner's off-site steps (not code):** Google Search Console + Bing Webmaster Tools (verify, submit sitemap),
 official social profiles into `OFFICIAL_SOCIAL_PROFILES`, links from Indian tech press / directories, Hindi videos.
 
+## 2026-12-13 — A kit person is one draw call (Q-3814)
+
+The second measured cause of game hangs. `createHumanoid` built 16 meshes per person; `weldBody` now welds them into one
+skinned mesh bound to the same joint groups (three's Skeleton reads only a bone's world matrix, so the joints need not be
+Bone objects). Vertex data is shared per height and build; colours are a per-person float attribute (linear colours do not
+fit a byte). The mesh has its own `raycast` (one box per part, in the joint's frame) because three's skinned raycast poses
+every triangle on the CPU. Culling sphere fixed at 1.3 x height so a body lying down is never culled.
+Test game: 303 -> 125 draw calls, 806 -> 194 geometries. Two older tests read the separate meshes and were moved to the
+vertex colours. Still open from the same report: Q-3815 (startup freeze), Q-3816 (App Mart serving), Q-3817 (CPU lever).
+Measured again on a quiet machine (same game, 60 people, 4x CPU slowdown, 30 s): script time 16.2 s -> 10.4 s (-36%).
+The frame time in this test did NOT improve, because the test machine has no GPU and poses the vertices in software; a
+phone's GPU does that work. So the gain on a real phone is expected from the draw calls but is not yet measured on one.
+Reversion proof: with the weld skipped, 5 of the 6 tests in `aKitPersonIsOneDrawCall` fail.
 ## 2026-12-13 — SXO: homepage hero paints on render; "Bharat ka AI" in the homepage h1
 
 Measured, not guessed: Playwright, Moto G4 profile, 1.6 Mbps / 150 ms network, 4x CPU, `vite preview` of a

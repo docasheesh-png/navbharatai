@@ -1,6 +1,6 @@
 /** Opt-in explorable buildings. Legacy scenery factories remain unchanged. */
 export const GAME_BUILDINGS = String.raw`import * as THREE from 'three';
-import { markWorldCollider, worldColliders } from './collision';
+import { markWorldCollider, worldColliders, sceneObjects } from './collision';
 import { sharedMaterial } from './materials';
 
 /**
@@ -207,7 +207,11 @@ function furnishHouse(root: THREE.Group, width: number, depth: number, floorY: n
 
 /** Occupants are world-space bodies. Supply NPC/remote bodies as well as the player. */
 export function updateHouseDoors(scene: THREE.Object3D, dt: number, occupants: readonly DoorOccupant[] = []): void {
-  scene.traverse(root => doors.get(root)?.forEach(door => door.update(dt, occupants)));
+  for (const root of housesIn(scene)) doors.get(root)?.forEach(door => door.update(dt, occupants));
+}
+/** The enterable houses standing in the scene, found once and kept until the scene changes — never a walk of the whole world per frame. */
+function housesIn(scene: THREE.Object3D): readonly THREE.Object3D[] {
+  return sceneObjects(scene, 'nb-enterable-houses', (o) => doors.has(o) || !!o.userData.enterableHouse);
 }
 export function interactHouseDoor(scene: THREE.Object3D, actor: DoorOccupant, range = 2.2): boolean {
   if (!Number.isFinite(range) || range <= 0) return false;
@@ -215,7 +219,7 @@ export function interactHouseDoor(scene: THREE.Object3D, actor: DoorOccupant, ra
   const eye = actor.feet.clone().add(new THREE.Vector3(0, actor.height * 0.6, 0));
   const candidates: { door: HouseDoor; distance: number }[] = [];
   const blockers = worldColliders(scene);
-  scene.traverse(root => {
+  housesIn(scene).forEach(root => {
     for (const door of doors.get(root) ?? []) {
       const target = door.leaf.getWorldPosition(new THREE.Vector3());
       const direction = target.clone().sub(eye), distance = direction.length();
@@ -250,7 +254,7 @@ export function enterableShellFor(model: THREE.Object3D, options: EnterableHouse
 
 /** While the player is indoors, the roof fades so the camera can see them. The pull-in still runs in the camera rig. */
 export function updateIndoorCamera(scene: THREE.Object3D, camera: THREE.Camera, focus: THREE.Vector3): void {
-  scene.traverse(root => {
+  housesIn(scene).forEach(root => {
     const info = root.userData.enterableHouse as { width: number; depth: number; storeys: number } | undefined;
     const roof = root.userData.indoorRoof as THREE.Mesh | undefined;
     if (!info || !roof) return;

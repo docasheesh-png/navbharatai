@@ -190,27 +190,53 @@ describe('a turn', () => {
   });
 });
 
+/** The first rule a computer turn broke, said with its seed and turn, or null. PURE. */
+function gameRuleBroken(g: any, before: number, seed: number, turn: number): string | null {
+  const at = 'seed ' + seed + ' turn ' + turn + ': ';
+  if (g.turn === before && g.phase !== 'over') return at + 'stalled';
+  for (const p of g.players) if (!(p.cash >= 0)) return at + p.name + ' has negative cash ' + p.cash;
+  for (let i = 0; i < g.houses.length; i++) {
+    if (g.houses[i] === 0) continue;
+    if (B.BUSINESS_BOARD[i].kind !== 'city') return at + 'a house on square ' + i + ', which is not a city';
+    if (!B.ownsGroup(g, g.owner[i], B.BUSINESS_BOARD[i].group)) return at + 'a house on square ' + i + ' without the full set';
+  }
+  for (let i = 0; i < g.owner.length; i++) { const o = g.owner[i]; if (o !== null && g.players[o].bankrupt) return at + 'square ' + i + ' owned by a bankrupt player'; }
+  return null;
+}
+
 describe('computer players', () => {
   it('40 seeded four-computer games: no negative cash, houses only on full sets, nothing owned by the bankrupt, and every game moves', () => {
     let finished = 0;
     for (let seed = 1; seed <= 40; seed++) {
       const rng = D.createRng(seed);
       let g = B.createBusiness({ players: [1, 2, 3, 4].map((n) => ({ name: 'C' + n, computer: true })), seed });
+      let broken: string | null = null;
       for (let turn = 0; turn < 1500 && g.phase !== 'over'; turn++) {
         const before = g.turn;
         g = B.computerTurn(g, rng).state;
-        expect(g.turn !== before || g.phase === 'over', `seed ${seed} stalled`).toBe(true);
-        for (const p of g.players) expect(p.cash, `seed ${seed}`).toBeGreaterThanOrEqual(0);
-        g.houses.forEach((h: number, i: number) => {
-          if (h === 0) return;
-          expect(B.BUSINESS_BOARD[i].kind).toBe('city');
-          expect(B.ownsGroup(g, g.owner[i], B.BUSINESS_BOARD[i].group)).toBe(true);
-        });
-        g.owner.forEach((o: number | null) => { if (o !== null) expect(g.players[o].bankrupt).toBe(false); });
+        // Checked with plain comparisons and asserted once per game (NB-11): one expect() per player, house and owner on every
+        // turn of 40 games was most of this test's time. The same rules, and the first broken one is still named.
+        if (!broken) broken = gameRuleBroken(g, before, seed, turn);
       }
+      expect(broken).toBeNull();
       if (g.phase === 'over') { finished++; expect(g.players.filter((p: any) => !p.bankrupt)).toHaveLength(1); }
     }
     expect(finished).toBeGreaterThan(20); // games end: a winner, not an endless loop of passing Start
+  });
+  it('the per-turn rule check names each broken rule (so the 40 games above can fail)', () => {
+    const g = B.createBusiness({ players: [1, 2, 3, 4].map((n) => ({ name: 'C' + n, computer: true })), seed: 1 });
+    expect(gameRuleBroken(g, g.turn - 1, 1, 0)).toBeNull();
+    expect(gameRuleBroken(g, g.turn, 1, 0)).toMatch(/stalled/);
+    const poor = structuredClone(g); poor.players[0].cash = -1;
+    expect(gameRuleBroken(poor, g.turn - 1, 1, 0)).toMatch(/negative cash/);
+    const city = B.BUSINESS_BOARD.findIndex((sq: any) => sq.kind === 'city');
+    const built = structuredClone(g); built.houses[city] = 1; built.owner[city] = 0;
+    expect(gameRuleBroken(built, g.turn - 1, 1, 0)).toMatch(/without the full set/);
+    const notCity = B.BUSINESS_BOARD.findIndex((sq: any) => sq.kind !== 'city');
+    const odd = structuredClone(g); odd.houses[notCity] = 1;
+    expect(gameRuleBroken(odd, g.turn - 1, 1, 0)).toMatch(/not a city/);
+    const gone = structuredClone(g); gone.players[1].bankrupt = true; gone.owner[city] = 1;
+    expect(gameRuleBroken(gone, g.turn - 1, 1, 0)).toMatch(/bankrupt/);
   });
 });
 

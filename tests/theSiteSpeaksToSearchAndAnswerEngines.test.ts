@@ -117,6 +117,18 @@ describe('every public page states where it sits in the site', () => {
       for (const i of items) expect(String(i.name).length, path).toBeGreaterThan(2);
     }
   });
+  it('the legal pages state their trail too, and still run no script (Codex review on #4756)', async () => {
+    const { renderLegalPageHtml } = await import('../src/server/lib/legalMarkdown');
+    const routes = readFileSync(join(process.cwd(), 'src/server/routes/legal.ts'), 'utf8');
+    // Every legal route hands the renderer its canonical URL, which is what switches the page data on.
+    expect(routes.match(/renderLegalPageHtml\(\{/g)!.length).toBe(routes.match(/url: `\$\{siteOrigin\(\)\}\$\{[A-Za-z_]+\}`/g)!.length);
+    const html = renderLegalPageHtml({ title: 'Privacy Policy', updated: '1 January 2026', body: '# Privacy Policy\n\nHello.', url: `${ORIGIN}/privacy` });
+    const crumbs = jsonLdOf(html).flatMap((d) => d['@graph'] ?? []).filter((n: any) => n['@type'] === 'BreadcrumbList');
+    expect(crumbs.length).toBe(1);
+    expect(crumbs[0].itemListElement.map((i: any) => i.item)).toEqual(['https://navbharatai.com/', `${ORIGIN}/privacy`]);
+    expect(crumbs[0].itemListElement[1].name).toBe('Privacy Policy');
+    expect(html.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g, '')).not.toContain('<script');
+  });
   it('no page writes its own trail: BreadcrumbList is built in one place', () => {
     const { readdirSync } = require('node:fs') as typeof import('node:fs');
     const dir = join(process.cwd(), 'src/server/lib');

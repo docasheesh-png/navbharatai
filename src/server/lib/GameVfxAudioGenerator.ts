@@ -654,8 +654,14 @@ export class AudioManager {
    */
   prewarm(names: readonly string[] = SYNTH_NAMES): void {
     const queue = names.filter((n) => !this.buffers.has(n) && !this.synthesized.has(n));
-    const next = () => { const n = queue.shift(); if (!n) return; this.voice(n); setTimeout(next, 0); };
-    setTimeout(next, 0);
+    // One voice, then the game gets its frames back: back-to-back renders were a run of long tasks in the first seconds of
+    // play (measured: 32 in 5 s at phone CPU speed). The browser's idle time when it offers it, else a gap of a few frames.
+    const later = (fn: () => void) => {
+      const idle = (globalThis as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+      if (typeof idle === 'function') idle(fn, { timeout: 600 }); else setTimeout(fn, 80);
+    };
+    const next = () => { const n = queue.shift(); if (!n) return; this.voice(n); later(next); };
+    later(next);
   }
 
   /** True when a name will make a sound: a loaded file or a built-in voice. */

@@ -119,7 +119,10 @@ jobs:
           files=$(grep -rlE "/opt/pw-browsers" tests src --include='*.test.ts' | sort)
           test -n "$files"
           echo "$files" | wc -l
-          npx vitest run $files
+          # Two files at a time: each one drives its own Chromium, and the playtests inside have their own wall budgets
+          # (gamePlaytest PLAYTEST_BUDGET_MS = 90 s). With four browsers on a 4-core runner, the "deaf game" playtest ran
+          # out of its budget and said NOT RUN (run 49366193810). The job still ends well inside build-and-test's time.
+          npx vitest run --maxWorkers=2 $files
 
   build-and-test:
     runs-on: ubuntu-latest

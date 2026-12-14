@@ -147,7 +147,8 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "e5fcde822ce5dc4ac06956eb6b2427b98155f1ed3a78a6d14127d172a4ccde4f",
     "75f42443ebdbeb625989fe9bd948ca300176d095a885be8cfcc325133e9a505f",
     "4ca9cf4efbea030da52b99af3f5efcc39128b32acd70252ef68ada3ca8783a44",
-    "4cc1bf6fa1f8db4ee6bbed2b9a7297ced542c8ecbab15d0a8148dcc33fd5364c"
+    "4cc1bf6fa1f8db4ee6bbed2b9a7297ced542c8ecbab15d0a8148dcc33fd5364c",
+    "c3886a0d74b45096a775c71203d102c0606e3c3d93eda7ce3f05a95e147cf6a4"
   ],
   "src/game/GameCanvas.tsx": [
     "d707c9c039ba390af4e059e718d92d331a91b63b77ac6c05b051184892c9c0bb",
@@ -618,7 +619,8 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "7fd1dc2470cf216b39346c5034710fd1688b27d636bcfa42157d54afc118ced3",
     "5b48c768bc33760443e96326cf4b886dd583f15eec84464fd39d687d9188f28c",
     "c48b5ea716493cea8024e5192c841982a298308ee64c62d7378673b8f3f6f836",
-    "925796528a8a6b00d74dc196c13df620144ef2bbb9f8b51b58250ca938ecaf6a"
+    "925796528a8a6b00d74dc196c13df620144ef2bbb9f8b51b58250ca938ecaf6a",
+    "199413ef86a29f60158f0cac42534455ac78fab8624109050beeda7fd49c2a6d"
   ],
   "src/game/fx/effectFiles.ts": [
     "071a1a411d511ff9dfb906ca6e1ad161975979bb702f9712cbd848e8f2639fce"
@@ -660,7 +662,8 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
   ],
   "src/game/play/actions.ts": [
     "6d2cc3446adc5c8fcc69b5545002a31494f65d7dc7cde6604d1b001acca790e3",
-    "91e33f58029996a590cc262212f9df9e0f18d6fee04f5dee4e485407cf0faf8a"
+    "91e33f58029996a590cc262212f9df9e0f18d6fee04f5dee4e485407cf0faf8a",
+    "0b0ec84252b19cfee6b59593db070228be2a7e1f44d14aa271ccb08991ae5a1d"
   ],
   "src/game/play/aim.ts": [
     "f9803ff82045872507a1e60657b343fc203c4fa00528561f00636f8875913ebf",
@@ -927,7 +930,8 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "582e614dcc6573fb8588f404c28d2fb2bb2bb4e45174ad0fd8eb5239e7d0627b",
     "0df2b92657a3b10aaeaf5c1f77bdf09825120712334a73ab4705a247130a51a4",
     "43ebede7a0836c4974faba69a88288efd659482859d48d325f97de0a501c5951",
-    "1557eb256548a67f098d26a558167884b11c63bd695e760abdf204ceee43f944"
+    "1557eb256548a67f098d26a558167884b11c63bd695e760abdf204ceee43f944",
+    "23d3483603428b125476c4295634b624113d2072acc823781bb4a385abe113bc"
   ],
   "src/game/three/camera.ts": [
     "2563e14758586a40217ed8efca551ed71133223b9f4775a025360afd060715b0",
@@ -970,7 +974,8 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "17d7db8f5f5aee65d637043365d0b94e67e4f7bdcd9f92da616b77928fdd3866",
     "9b1aad461db630b41e9e676fb5515f6626e9b10b282dc06e946eb46a735ee90a",
     "80c4524a9eb7e440b19ed589a51a5ee09a67cf37886638132cfb57a7241e5a84",
-    "8bc76dbe488549a1c0eee47b70a606a60fc2e2ac153b849d58cdc99f68f8822f"
+    "8bc76dbe488549a1c0eee47b70a606a60fc2e2ac153b849d58cdc99f68f8822f",
+    "203a8e8e1c7fb8ab33aedf9237d863e51cf969c4d0c9aa44ffcd85c1cb186014"
   ],
   "src/game/three/dents.ts": [
     "d26d43ce3cb9bd85f982585a0b25bcc8e590bd18c782d5a907661de8c841425f"
@@ -1004,7 +1009,8 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "fa5e80345154deea298259fdf2faece88acfd3d00cd27837b18e326fa5c32fc1",
     "6e8f39fbee158b078c1d7a534e2f8beccbd88a10afff79fd6cad913c09250b95",
     "a274b8462733d04bbe83ae67eaeb6348b648b4e807b9c27a2b92ab69ec6157c2",
-    "60026eab57c3771a59d9352ae0d2f3fd56a6a7855656280135b86ab915f394ff"
+    "60026eab57c3771a59d9352ae0d2f3fd56a6a7855656280135b86ab915f394ff",
+    "937c2935714161398953db4d52dd1735782a4e89bac72eb4379474194f3e1e60"
   ],
   "src/game/three/lighting.ts": [
     "7b1f89bdc9398b48a10fcc2fd1fb77a9577a2925dee1e14120857e5ac3e8be96"

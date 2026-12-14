@@ -22,8 +22,9 @@ describe('concrete existing original human module adapter',()=>{
   const scene=new THREE.Scene(), adapter=load().createHumanModuleAdapter(scene);
   const h=adapter.create('human');
   expect(scene.children).toHaveLength(1);
-  const root=scene.children[0];let meshes=0;root.traverse(n=>{if((n as THREE.Mesh).isMesh)meshes++;});
-  expect(meshes).toBeGreaterThan(10);
+  // A kit person is one skinned mesh on its joints (Q-3814): articulated means many bones, not many meshes.
+  const root=scene.children[0];let meshes=0,bones=0;root.traverse(n=>{const m=n as THREE.SkinnedMesh;if(m.isMesh)meshes++;if(m.isSkinnedMesh)bones=m.skeleton.bones.length;});
+  expect(meshes).toBe(1);expect(bones).toBeGreaterThan(10);
   h.place(25000,23,-20000,{x:24960,z:-20096});expect(root.position.toArray()).toEqual([40,23,96]);
   h.update(.016);expect(root.position.toArray()).toEqual([40,23,96]);
   h.dispose();expect(scene.children).toHaveLength(0);h.dispose();

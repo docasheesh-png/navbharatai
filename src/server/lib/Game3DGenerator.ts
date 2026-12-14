@@ -2577,6 +2577,101 @@ function blob(rx: number, ry: number, rz: number, material: THREE.Material, w = 
   return m;
 }
 
+// 🧍 ONE PERSON, ONE DRAW CALL (Q-3814, 2026-12-13). A kit person was 16 meshes, each with a geometry of its own: 20 people
+// were 320 draw calls, over the budget-phone limit (300) before any world was drawn, and three walked, projected and sorted
+// every one of them every frame. The parts are now welded into ONE skinned mesh whose bones are the joints themselves — the
+// same groups the pose code turns — so nothing about the animation changes. Every vertex follows exactly one joint (a rigid
+// weld, as the separate meshes were). The colours are per vertex; people of one height and build share the vertex data.
+interface BodyShape {
+  position: THREE.BufferAttribute; normal: THREE.BufferAttribute; skinIndex: THREE.BufferAttribute; skinWeight: THREE.BufferAttribute;
+  index: THREE.BufferAttribute; slot: Uint8Array; boxes: Array<{ bone: number; box: THREE.Box3 }>; bounds: THREE.Box3;
+}
+const BODY_SHAPES = new Map<string, BodyShape>();
+const hitRay = new THREE.Ray(), hitInverse = new THREE.Matrix4(), hitPoint = new THREE.Vector3();
+
+function weldBody(root: THREE.Group, bones: THREE.Object3D[], colours: THREE.Color[], materials: THREE.Material[], key: string, H: number): THREE.SkinnedMesh {
+  root.updateWorldMatrix(true, true);
+  const parts: THREE.Mesh[] = [];
+  root.traverse((o) => { if ((o as THREE.Mesh).isMesh) parts.push(o as THREE.Mesh); });
+  let shape = BODY_SHAPES.get(key);
+  if (!shape) {
+    const toRoot = new THREE.Matrix4().copy(root.matrixWorld).invert();
+    const position: number[] = [], normal: number[] = [], skin: number[] = [], weight: number[] = [], index: number[] = [], slot: number[] = [];
+    const boxes: BodyShape['boxes'] = [];
+    const bounds = new THREE.Box3();
+    for (const part of parts) {
+      let owner: THREE.Object3D | null = part.parent;
+      while (owner && bones.indexOf(owner) < 0) owner = owner.parent;
+      const bone = owner ? bones.indexOf(owner) : 0;
+      // The part in its joint's own frame (for the hit boxes), then in the body's frame (for the weld).
+      const inBone = new THREE.Matrix4().copy(bones[bone].matrixWorld).invert().multiply(part.matrixWorld);
+      boxes.push({ bone, box: new THREE.Box3().setFromBufferAttribute(part.geometry.clone().applyMatrix4(inBone).getAttribute('position') as THREE.BufferAttribute) });
+      const g = part.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(toRoot, part.matrixWorld));
+      const p = g.getAttribute('position'), n = g.getAttribute('normal');
+      const base = position.length / 3;
+      const s = Math.max(0, materials.indexOf(part.material as THREE.Material));
+      for (let i = 0; i < p.count; i++) {
+        position.push(p.getX(i), p.getY(i), p.getZ(i));
+        normal.push(n.getX(i), n.getY(i), n.getZ(i));
+        skin.push(bone, 0, 0, 0); weight.push(1, 0, 0, 0); slot.push(s);
+      }
+      const ix = g.getIndex();
+      if (ix) for (let i = 0; i < ix.count; i++) index.push(base + ix.getX(i));
+      else for (let i = 0; i < p.count; i++) index.push(base + i);
+      g.dispose();
+    }
+    shape = {
+      position: new THREE.Float32BufferAttribute(position, 3), normal: new THREE.Float32BufferAttribute(normal, 3),
+      skinIndex: new THREE.Uint16BufferAttribute(skin, 4), skinWeight: new THREE.Float32BufferAttribute(weight, 4),
+      index: position.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(index, 1) : new THREE.Uint16BufferAttribute(index, 1),
+      slot: Uint8Array.from(slot), boxes, bounds: bounds.setFromArray(position),
+    };
+    if (BODY_SHAPES.size >= 24) BODY_SHAPES.clear();          // a game with a hundred different heights keeps the last few
+    BODY_SHAPES.set(key, shape);
+  }
+  for (const part of parts) { part.removeFromParent(); part.geometry.dispose(); }
+  // Floats, not bytes: a colour here is linear, and a dark shoe or hair is a fraction of one byte.
+  const colour = new Float32Array(shape.slot.length * 3);
+  for (let i = 0; i < shape.slot.length; i++) {
+    const c = colours[shape.slot[i]] || colours[0];
+    colour[i * 3] = c.r; colour[i * 3 + 1] = c.g; colour[i * 3 + 2] = c.b;
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', shape.position); geometry.setAttribute('normal', shape.normal);
+  geometry.setAttribute('skinIndex', shape.skinIndex); geometry.setAttribute('skinWeight', shape.skinWeight);
+  geometry.setAttribute('color', new THREE.BufferAttribute(colour, 3));
+  geometry.setIndex(shape.index);
+  // Any pose — a dive, a body lying flat — stays inside this, so the camera never culls a person who is on the screen.
+  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, H / 2, 0), H * 1.3);
+  geometry.boundingBox = shape.bounds.clone();
+  const body = new THREE.SkinnedMesh(geometry, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 }));
+  body.name = 'body';
+  body.castShadow = true; body.receiveShadow = true;
+  body.boundingSphere = geometry.boundingSphere.clone();
+  body.boundingBox = geometry.boundingBox.clone();
+  root.add(body);
+  body.bind(new THREE.Skeleton(bones as unknown as THREE.Bone[]));
+  // A ray (a bullet, the aim, the camera) meets the box of each part where the joint has it NOW: sixteen box tests, where
+  // three's own skinned raycast would pose every triangle of the body on the CPU for every ray that passes near.
+  const boxes = shape.boxes;
+  body.raycast = (raycaster: THREE.Raycaster, hits: THREE.Intersection[]) => {
+    let best = Infinity;
+    for (const b of boxes) {
+      const joint = bones[b.bone];
+      hitRay.copy(raycaster.ray).applyMatrix4(hitInverse.copy(joint.matrixWorld).invert());
+      if (!hitRay.intersectBox(b.box, hitPoint)) continue;
+      const d = hitPoint.applyMatrix4(joint.matrixWorld).distanceTo(raycaster.ray.origin);
+      if (d < best) best = d;
+    }
+    if (best === Infinity || best < raycaster.near || best > raycaster.far) return;
+    const point = raycaster.ray.at(best, new THREE.Vector3());
+    const toBody = new THREE.Matrix3().setFromMatrix4(hitInverse.copy(body.matrixWorld).invert());
+    const facing = raycaster.ray.direction.clone().negate().applyMatrix3(toBody).normalize();
+    hits.push({ distance: best, point, object: body, face: { a: 0, b: 0, c: 0, normal: facing, materialIndex: 0 } });
+  };
+  return body;
+}
+
 // ✋ HOLDING THINGS THE WAY PEOPLE DO (admin 2026-11-27: "character apne hath me gun theek se nahi pakadta … jab bhi koi
 // user apne hath me koi object hold kare, to woh style ek dam natural honi chahiye jaisa duniya me normal log pakadte hai").
 // A held thing used to be hung from the hand by its own origin, at a third of the person's height, in whatever direction
@@ -3000,6 +3095,15 @@ export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
   const left = arm(-RIGHT), right = arm(RIGHT);
   const leftLeg = leg(-RIGHT), rightLeg = leg(RIGHT);
 
+  // Every part above becomes one skinned mesh on these joints (weldBody): one draw call for the whole person.
+  const partMaterials = [skinM, shirtM, trouserM, shoeM, hairM, eyeM];
+  const body = weldBody(
+    root,
+    [hips, spine, chest, neck, head, left.shoulder, left.elbow, right.shoulder, right.elbow, leftLeg.hip, leftLeg.knee, rightLeg.hip, rightLeg.knee],
+    partMaterials.map((m) => m.color), partMaterials, H + '|' + build, H,
+  );
+  disposables.push(body.geometry, body.material as THREE.Material, body.skeleton);
+
   let phase = 0;
   let aiming = false;
   // The last speed and footing update() was given: aim() re-poses with them, never with a made-up "standing on the ground"
@@ -3306,7 +3410,7 @@ const COLLIDER = ${JSON.stringify(GAME_WORLD_COLLIDER_KEY)};
 
 /** A mesh or group that belongs to the physical world. The mark survives Object3D.clone(). */
 export function markWorldCollider<T extends THREE.Object3D>(object: T, kind: WorldColliderKind = 'solid'): T {
-  object.userData[COLLIDER] = kind;
+  if (object.userData[COLLIDER] !== kind) { object.userData[COLLIDER] = kind; touchSceneGraph(); }
   return object;
 }
 
@@ -3317,6 +3421,7 @@ const manual = new WeakMap<THREE.Object3D, SceneRegistration>();
 export function setSceneColliders(scene: THREE.Object3D, objects: readonly THREE.Object3D[]): void {
   const attached = new WeakSet(objects.filter((object) => collisionRoot(object) === scene));
   manual.set(scene, { objects, attached });
+  touchSceneGraph();
 }
 
 export function collisionRoot(object: THREE.Object3D): THREE.Object3D | null {
@@ -3325,13 +3430,61 @@ export function collisionRoot(object: THREE.Object3D): THREE.Object3D | null {
   return root;
 }
 
-/** Collect current scene geometry, including nested, streamed and asynchronously loaded objects. */
-export function worldColliders(
-  root: THREE.Object3D | null,
-  explicit: readonly THREE.Object3D[] = [],
-  exclude?: THREE.Object3D,
-  includeGround = true,
-): THREE.Mesh[] {
+// ─── THE WORLD IS READ ONCE, NOT ONCE PER MOVER PER FRAME (admin 2026-12-13: "game hang hota hai … bade se bada game bhi
+// hang na kare"). Measured on a generated open-world game at phone CPU speed: every character, the camera, every vehicle and
+// the physics each walked the WHOLE scene graph on every step to collect the colliders, and the doors, the roofs and the
+// actions each walked it again — so the cost of a frame grew with the size of the world times the number of things moving
+// in it. Now the scene graph carries a version (bumped by every add / remove / clear and by every collider mark), the
+// collected lists are kept until it changes, and the world matrices of the colliders are refreshed once per step.
+let graph = 1;
+/** The scene-graph version: changes whenever any object is added to or removed from any parent, or a collider is marked. */
+export function sceneGraphVersion(): number { return graph; }
+/** Say the scene changed in a way add / remove cannot see (a flag set on an object that is already in the scene). */
+export function touchSceneGraph(): void { graph++; }
+const PATCHED = '__nbGraphVersion';
+{
+  const proto = THREE.Object3D.prototype as unknown as Record<string, unknown>;
+  if (!proto[PATCHED]) {
+    proto[PATCHED] = true;
+    for (const name of ['add', 'remove', 'clear']) {
+      const original = proto[name] as (this: THREE.Object3D, ...args: unknown[]) => unknown;
+      proto[name] = function (this: THREE.Object3D, ...args: unknown[]) { graph++; return original.apply(this, args); };
+    }
+  }
+}
+/** A list kept this long at most even when nothing was seen to change (a flag set by hand on a placed object). */
+const LIST_KEEP_MS = 250;
+const nowMs = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+
+type FoundList = { version: number; at: number; list: THREE.Object3D[] };
+const found = new WeakMap<THREE.Object3D, Map<string, FoundList>>();
+/**
+ * Every object under root that passes test, kept until the scene graph changes — for the things a game looks up every
+ * frame (doors, enterable houses, characters). key names the question; one test per key. Do not change the returned list.
+ */
+export function sceneObjects(root: THREE.Object3D, key: string, test: (object: THREE.Object3D) => boolean): readonly THREE.Object3D[] {
+  let byKey = found.get(root);
+  if (!byKey) { byKey = new Map(); found.set(root, byKey); }
+  const kept = byKey.get(key);
+  const at = nowMs();
+  if (kept && kept.version === graph && at - kept.at < LIST_KEEP_MS) return kept.list;
+  const list: THREE.Object3D[] = [];
+  root.traverse((object) => { if (test(object)) list.push(object); });
+  byKey.set(key, { version: graph, at, list });
+  return list;
+}
+
+let step = 1;
+/** The shell calls this once per logic step: collider world matrices are refreshed on the first read after it. */
+export function collisionStep(): void { step++; }
+type ColliderList = { version: number; at: number; meshes: THREE.Mesh[]; set: Set<THREE.Mesh>; freshStep: number; freshAt: number };
+type ColliderVariant = { exclude: THREE.Object3D | undefined; explicit: readonly THREE.Object3D[]; explicitCount: number; includeGround: boolean; list: ColliderList };
+const baseLists = new WeakMap<THREE.Object3D, [ColliderList | null, ColliderList | null]>();
+const variants = new WeakMap<THREE.Object3D, ColliderVariant[]>();
+const NO_ROOT = new THREE.Object3D();
+const MAX_VARIANTS = 96;
+
+function collect(root: THREE.Object3D | null, explicit: readonly THREE.Object3D[], exclude: THREE.Object3D | undefined, includeGround: boolean): Set<THREE.Mesh> {
   const meshes = new Set<THREE.Mesh>();
   const visit = (object: THREE.Object3D, inherited?: WorldColliderKind): void => {
     if (object === exclude) return;
@@ -3351,8 +3504,55 @@ export function worldColliders(
     }
   }
   for (const object of explicit) visit(object, 'solid');
-  for (const mesh of meshes) mesh.updateWorldMatrix(true, false);
-  return Array.from(meshes);
+  return meshes;
+}
+const listOf = (set: Set<THREE.Mesh>, at: number): ColliderList => ({ version: graph, at, meshes: Array.from(set), set, freshStep: 0, freshAt: -1e9 });
+const stale = (list: ColliderList | null | undefined, at: number): boolean => !list || list.version !== graph || at - list.at >= LIST_KEEP_MS;
+/** World matrices once per logic step (or every 8 ms for a game that runs its own loop), not once per reader. */
+function refresh(list: ColliderList, at: number): THREE.Mesh[] {
+  if (list.freshStep !== step || at - list.freshAt >= 8) {
+    for (const mesh of list.meshes) mesh.updateWorldMatrix(true, false);
+    list.freshStep = step; list.freshAt = at;
+  }
+  return list.meshes;
+}
+
+/**
+ * Collect current scene geometry, including nested, streamed and asynchronously loaded objects. The list is kept until the
+ * scene graph changes (see sceneGraphVersion) — do not change the returned array.
+ */
+export function worldColliders(
+  root: THREE.Object3D | null,
+  explicit: readonly THREE.Object3D[] = [],
+  exclude?: THREE.Object3D,
+  includeGround = true,
+): THREE.Mesh[] {
+  const at = nowMs();
+  const owner = root ?? NO_ROOT;
+  // The whole world, read once for everyone.
+  let pair = baseLists.get(owner);
+  if (!pair) { pair = [null, null]; baseLists.set(owner, pair); }
+  const slot = includeGround ? 1 : 0;
+  let base = pair[slot];
+  if (stale(base, at)) { base = listOf(collect(root, [], undefined, includeGround), at); pair[slot] = base; }
+  if (!exclude && explicit.length === 0) return refresh(base!, at);
+  // One reader's view of it: without its own body, with the colliders it was handed.
+  let mine = variants.get(owner);
+  if (!mine) { mine = []; variants.set(owner, mine); }
+  let own = mine.find((v) => v.exclude === exclude && v.explicit === explicit && v.includeGround === includeGround);
+  if (!own || own.explicitCount !== explicit.length || stale(own.list, at) || own.list.at < base!.at) {
+    let set: Set<THREE.Mesh>;
+    if (explicit.length === 0 && exclude) {
+      // Only the reader's own body can differ from the shared list: walk that, not the world.
+      let hidden: Set<THREE.Mesh> | null = null;
+      if (base!.set.size) exclude.traverse((object) => { if (base!.set.has(object as THREE.Mesh)) (hidden ??= new Set()).add(object as THREE.Mesh); });
+      set = hidden ? new Set(base!.meshes.filter((mesh) => !hidden!.has(mesh))) : base!.set;
+    } else set = collect(root, explicit, exclude, includeGround);
+    const list = set === base!.set ? base! : listOf(set, at);
+    if (own) { own.list = list; own.explicitCount = explicit.length; }
+    else { own = { exclude, explicit, explicitCount: explicit.length, includeGround, list }; mine.push(own); if (mine.length > MAX_VARIANTS) mine.shift(); }
+  }
+  return refresh(own.list, at);
 }
 
 export function hasWorldGround(colliders: readonly THREE.Mesh[], root: THREE.Object3D | null): boolean {

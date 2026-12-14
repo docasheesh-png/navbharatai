@@ -134,11 +134,18 @@ describe('the human is a body, not stacked blocks', () => {
       expect(box.max.y / H, 'the crown lands at the height asked for').toBeGreaterThan(0.97);
       expect(box.max.y / H).toBeLessThan(1.03);
       expect(Math.abs(box.min.y), 'the soles are on the ground').toBeLessThan(0.03 * H);
+      // One person is ONE skinned mesh (Q-3814): its parts are told apart by the colour of their vertices.
+      expect(parts, 'one draw call for the whole person').toHaveLength(1);
+      expect((parts[0] as THREE.SkinnedMesh).isSkinnedMesh).toBe(true);
       // The eyes are on the FRONT of the head (+Z), like every model in the library.
-      const eyes = meshesOf(h.joints.head).find((m) => (m.material as THREE.MeshStandardMaterial).color.getHex() === 0x1a1410)!;
-      expect(eyes, 'the head has eyes').toBeTruthy();
-      const skullCentre = boxOf(h.joints.head).getCenter(new THREE.Vector3());
-      expect(boxOf(eyes).getCenter(new THREE.Vector3()).z).toBeGreaterThan(skullCentre.z);
+      const pos = parts[0].geometry.getAttribute('position'), col = parts[0].geometry.getAttribute('color');
+      const eye = new THREE.Color(0x1a1410), at = new THREE.Vector3(), eyes = new THREE.Box3();
+      for (let i = 0; i < pos.count; i++) {
+        if (Math.abs(col.getX(i) - eye.r) > 1e-4 || Math.abs(col.getY(i) - eye.g) > 1e-4 || Math.abs(col.getZ(i) - eye.b) > 1e-4) continue;   // the hair is one shade off
+        if (pos.getY(i) > H * 0.8) eyes.expandByPoint(at.fromBufferAttribute(pos, i));   // the shoes are dark too; the eyes are in the head
+      }
+      expect(eyes.isEmpty(), 'the head has eyes').toBe(false);
+      expect(eyes.getCenter(new THREE.Vector3()).z, 'the eyes are in front of the middle of the head').toBeGreaterThan(H * 0.02);
     }
   });
 

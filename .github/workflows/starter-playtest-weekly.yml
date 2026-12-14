@@ -25,7 +25,10 @@ permissions:
 
 jobs:
   starter-playtest:
-    runs-on: ubuntu-latest
+    # Pinned, not ubuntu-latest: `playwright install --with-deps` only knows the Ubuntu releases its version was
+    # built for. When ubuntu-latest moved to 26.04, Playwright 1.57 refused to install Chromium and the weekly run
+    # failed before playing anything (run 49087762855). tests/aPlaywrightWorkflowPinsItsRunner.test.ts keeps it so.
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7

@@ -610,7 +610,14 @@ ${persistentBrowserPageJs()}
     else if(a.action==='wait'){await page.waitForTimeout(2500);result='Waited';}
     else{result='Unknown browser action: '+a.action;}
     await page.waitForTimeout(600);
-  }catch(e){result='ERROR: '+String(e&&e.message||e);}
+  }catch(e){
+    result='ERROR: '+String(e&&e.message||e);
+    // failedbr #2623 (Q-3805): a click on '.ig-back' waited out its 8 s timeout, and the builder sent the SAME click again
+    // and waited another 8 s, because the timeout error did not say the selector matched NOTHING. Say so, once, on failure.
+    if(a.selector&&['click','type','hover','double_click','select_option'].indexOf(a.action)>=0){
+      try{const n=(await page.$$(a.selector)).length;if(n===0)result+=' | No element on this page matches '+JSON.stringify(a.selector)+' (0 matches), so the same selector will only wait again. Look at the page first (screenshot or page text) and use a selector that exists.';}catch(_e){}
+    }
+  }
   if(reopened)result=result.startsWith('ERROR: ')?'ERROR: '+reopened+result.slice(7):reopened+result;
   const url=page.url();
   const buf=await page.screenshot({type:'png'});

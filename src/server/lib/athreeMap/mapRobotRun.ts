@@ -130,8 +130,14 @@ catch (error) { result = { ran: false, seeds: workerData.seeds, ok: false, resul
 parentPort.postMessage(result);
 `;
 
+/** A worker may wait at most this many times its CPU budget in wall time (starved of a core, or stuck without using one). */
+export const ATHREE_WORKER_WALL_CEILING_FACTOR = 3;
+
+const seconds = (ms: number): number => Math.round(ms / 100) / 10;
+
 /**
- * Run a script on the emitted Athree files in a worker thread, within a time budget, so the server's main thread is never blocked.
+ * Run a script on the emitted Athree files in a worker thread, within a CPU-time budget (and a wall ceiling of
+ * ATHREE_WORKER_WALL_CEILING_FACTOR × that budget), so the server's main thread is never blocked.
  * The script sees `workerData.files` already compiled to JavaScript (load them with `loadEmitted(function (js) { return js; }, …)`)
  * and posts ONE message. Never rejects: a worker that fails to start, crashes, posts something unusable or runs past its budget
  * resolves to `failed(reason)`. The ONE worker runner the robot checks and the map preview share.
@@ -156,11 +162,31 @@ export function runAthreeScriptInWorker<T>(
     const finish = (value: T): void => {
       if (settled) return;
       settled = true;
-      clearTimeout(timer);
+      clearInterval(poll);
       void worker.terminate().catch(() => undefined);
       resolve(value);
     };
-    const timer = setTimeout(() => finish(failed(`it did not finish within ${Math.round(budget / 100) / 10} s and was stopped`)), budget);
+    // The budget is the WORKER'S OWN CPU TIME, not wall time (NB-11, Q-3794). A wall-clock budget also counted the time the
+    // thread spent waiting for a core, so on a busy server (or a busy CI runner) a check that needs ~3 s of CPU on the 8 km
+    // island was stopped at 8 s of wall time and the build said "Nothing was verified" — the verdict depended on the
+    // neighbours, not on the map. A runaway script still burns CPU and is stopped at the same budget; a thread that is
+    // starved or stuck without burning CPU is stopped by the wall ceiling, so the build never waits for ever.
+    const started = Date.now();
+    // A runtime without Worker#cpuUsage (older Node) keeps the old wall-clock budget rather than guessing.
+    const canMeasureCpu = typeof (worker as Partial<Pick<Worker, 'cpuUsage'>>).cpuUsage === 'function';
+    const wallCeiling = canMeasureCpu ? budget * ATHREE_WORKER_WALL_CEILING_FACTOR : budget;
+    const poll = setInterval(() => {
+      if (Date.now() - started >= wallCeiling) {
+        finish(failed(canMeasureCpu
+          ? `it did not finish within ${seconds(wallCeiling)} s of waiting and was stopped`
+          : `it did not finish within ${seconds(budget)} s and was stopped`));
+        return;
+      }
+      if (canMeasureCpu) worker.cpuUsage().then(
+        (used) => { if ((used.user + used.system) / 1000 >= budget) finish(failed(`it did not finish within ${seconds(budget)} s and was stopped`)); },
+        () => undefined, // the worker already exited; its 'message' / 'exit' handler settles the run
+      );
+    }, Math.min(250, Math.max(20, Math.round(budget / 10))));
     worker.once('message', (value: unknown) => finish(usable(value) ? value : failed('the worker returned nothing usable')));
     worker.once('error', (error) => finish(failed('the worker crashed: ' + (error instanceof Error ? error.message : String(error)))));
     worker.once('exit', (code) => finish(failed(`the worker exited (code ${code}) without a result`)));

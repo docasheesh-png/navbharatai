@@ -7690,3 +7690,25 @@ LCP ≤ 2.5 s on slow 4G needs that work; it has not been started.
 ## 2026-12-13 — Q-3786 closed; #4741 merged
 
 #4734 merged on 2026-12-09, so Q-3786 is removed from the open queue and added to the closed list. This is the change PR #4735 carried; that PR conflicted with `main` on these three files, so the same change is made here on fresh `main`. #4741 was merged on the admin's instruction (green on current `main`).
+
+## 2026-12-14 — SEO/AEO: breadcrumb trail on every public page; Pricing FAQ
+
+- `breadcrumbJsonLd` in `siteSchema.ts` is the one builder. `pageJsonLd` now REQUIRES a `crumb`, so the
+  marketing pages, About and How it works state their trail by construction; the use-case index and each
+  use-case page (Home › App ideas › page) call the same builder.
+- `/pricing` gained six FAQs that restate the page's own rules (same constants), stated as FAQPage.
+- Locked in `tests/theSiteSpeaksToSearchAndAnswerEngines.test.ts` (one trail per page, one builder in the
+  repo, FAQ equals the page); proven by reversion.
+
+**Decided NOT to do, with the reason:**
+- Sitemap `lastmod`: no page carries a real last-changed date, and a build-time date would be a false
+  signal. Left out until a real date exists.
+- About FAQ: the About copy is admin-editable (`AboutOverrides`), so a fixed FAQ could contradict what the
+  admin saved. The Organization data already states who makes NavBharatAI.
+
+**OPEN, waiting on the owner:** a public page in Hindi script (for searches typed in Devanagari). The
+use-case pages under `src/server/` already carry Hindi; the product pages do not, per the UI language rule.
+
+**OPEN (performance):** unchanged from the 2026-12-13 entry. Note for priority: Core Web Vitals reach
+ranking only through field data from real Chrome users, and the site has too little traffic to have any,
+so start-up splitting is a user-experience item today, not a ranking one.

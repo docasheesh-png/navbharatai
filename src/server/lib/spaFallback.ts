@@ -27,6 +27,8 @@ import { ROBOTS_PATH, SITEMAP_PATH, LLMS_PATH } from './siteIndex';
 import { MARKETING_PATHS } from '../../content/marketing';
 import { USE_CASE_INDEX_PATH, useCasePaths } from './useCaseCatalog';
 import { HOW_IT_WORKS_PATH } from './howItWorksPage';
+import { ASSISTANT_INDEX_PATH } from './assistantCatalog';
+import { BHARAT_KA_AI_HI_PATH } from './assistantPages';
 
 /**
  * Path prefixes owned by real server route handlers registered AFTER the SPA catch-all. A request
@@ -38,6 +40,7 @@ export const SERVER_ROUTE_PREFIXES: readonly string[] = [
   '/preview/',      // live preview shell (routes/preview.ts)
   '/pwa/',          // DEPLOYED USER APPS — the app HTML, its manifest.json and its sw.js (routes/pwa.ts)
   '/app/',          // curated app-idea pages (routes/useCases.ts); unknown slugs 404 there
+  `${ASSISTANT_INDEX_PATH}/`, // specialist-assistant pages (routes/assistants.ts); unknown slugs 404 there
 ];
 
 /** Exact server-owned paths (with and without a trailing slash) that are NOT prefixes. */
@@ -67,6 +70,8 @@ export const SERVER_ROUTE_EXACT: readonly string[] = [
   USE_CASE_INDEX_PATH,
   ...useCasePaths(),
   HOW_IT_WORKS_PATH,
+  ASSISTANT_INDEX_PATH,   // the assistant index and the Hindi page about NavBharatAI (routes/assistants.ts)
+  BHARAT_KA_AI_HI_PATH,
 ];
 
 /**

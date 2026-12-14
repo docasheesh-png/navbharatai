@@ -37,6 +37,7 @@ import { registerLegalRoutes } from './src/server/routes/legal';
 import { registerSiteIndexRoutes } from './src/server/routes/siteIndex';
 import { registerMarketingRoutes } from './src/server/routes/marketing';
 import { registerUseCaseRoutes } from './src/server/routes/useCases';
+import { registerAssistantPageRoutes } from './src/server/routes/assistants';
 import { registerHowItWorksRoute } from './src/server/routes/howItWorks';
 import { spaHeadFor, readSpaShell } from './src/server/lib/spaHead';
 import { siteOrigin } from './src/server/lib/siteIndex';
@@ -817,6 +818,7 @@ const pwaStore: PwaStore = new BoundedCache<string, PwaEntry>({ maxEntries: 200,
   registerMarketingRoutes(app);
   // Curated app ideas (/apps, /app/<slug>) — server HTML, not users' published apps.
   registerUseCaseRoutes(app);
+  registerAssistantPageRoutes(app);
   registerHowItWorksRoute(app);
   // robots.txt + sitemap.xml, derived from the same legal-page list (declared in spaFallback.ts too).
   registerSiteIndexRoutes(app);

@@ -751,7 +751,9 @@ describe.skipIf(!haveBrowser)('in a real browser, with a real mouse', () => {
       '/input.js': esm(INPUT),
       '/events.js': esm(EVENTS),
       '/strings.js': esm(STRINGS).replace("'./events'", "'./events.js'"),
-      '/touch.js': esm(TOUCH).replace("'../core/input'", "'./input.js'").replace("'../core/strings'", "'./strings.js'"),
+      '/touch.js': esm(TOUCH).replace("'../core/input'", "'./input.js'").replace("'../core/strings'", "'./strings.js'").replace("'./touchLayoutChoice'", "'./touchLayoutChoice.js'"),
+      // touchControls.ts reads the game's touch layout choice (P6 E10); serve it, or the page never loads.
+      '/touchLayoutChoice.js': esm(shell.files['src/game/ui/touchLayoutChoice.ts']),
       '/': '<!doctype html><html><head><meta name="viewport" content="width=device-width"></head><body style="margin:0">'
         + '<div id="host" style="position:fixed;inset:0;background:#123"></div><script type="module">'
         + "import { Input } from './input.js'; import { TouchControls } from './touch.js';"

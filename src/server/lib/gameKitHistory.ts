@@ -975,7 +975,8 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "9b1aad461db630b41e9e676fb5515f6626e9b10b282dc06e946eb46a735ee90a",
     "80c4524a9eb7e440b19ed589a51a5ee09a67cf37886638132cfb57a7241e5a84",
     "8bc76dbe488549a1c0eee47b70a606a60fc2e2ac153b849d58cdc99f68f8822f",
-    "203a8e8e1c7fb8ab33aedf9237d863e51cf969c4d0c9aa44ffcd85c1cb186014"
+    "203a8e8e1c7fb8ab33aedf9237d863e51cf969c4d0c9aa44ffcd85c1cb186014",
+    "d40d25911f5bbe4945dee71974164fab2bc74ea75c8d54989704e137efe0452d"
   ],
   "src/game/three/dents.ts": [
     "d26d43ce3cb9bd85f982585a0b25bcc8e590bd18c782d5a907661de8c841425f"

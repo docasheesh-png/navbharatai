@@ -7777,6 +7777,12 @@ Owner: "indian user jo jo search kar sakte hai, woh sab banao."
 
 **Honest limit:** pages make these searches POSSIBLE to rank for. Position depends on links and time.
 
+## 2026-12-15 — TypeScript stays on 6.0, not 7
+
+- **Why not 7.0.2.** `tsc` 7.0.2 (the Go compiler) reports 2330 `TS2786` errors: React 19 components return `ReactNode`, and TypeScript 7 does not accept that as a JSX element. `Suspense` fails the same way. Five more errors are the new `ArrayBuffer` generic. The queue drill then failed in `deepinfraComparison.check.mjs` because a comparison result did not pass. That bump stays open.
+- **What this is.** The compiler the app and the server actually run is `typescript` `~6.0.3`, still a production dependency (the server imports it). The five `ArrayBuffer` mismatches from 6.0 are fixed at the call: a fresh typed array, an exact buffer copy for the signing sandbox, and an explicit Web Locks call where TypeScript 6 merges `LockOptions` with the callback type.
+- **Left on purpose.** Built apps still install `typescript@5`. That is their scaffold, not this app's compiler.
+- **What 6.0 changed in the checks.** An unset `noImplicitAny` is now an error, so the Vite scaffold states `noImplicitAny: false` (it was never strict). The history harness declares `priorHistoryEntries`, which the production read assigns; TypeScript 6 emits that snippet in strict mode, so the missing binding used to throw and get swallowed. The athree compile check includes the DOM lib, which is where `console` and `performance` live.
 ## 2026-12-15 — App Mart: the owner gets "Edit with AI", which opens their real project
 
 Admin request: when a creator opens their OWN app in App Mart, "Make it yours" (which copies the published snapshot into a new, empty project) is replaced by "Edit with AI", which opens the project the app was built in.

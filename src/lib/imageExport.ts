@@ -14,7 +14,7 @@ export function dataUrlToBlob(dataUrl: string): Blob {
   const mime = match[1] || 'application/octet-stream';
   const isBase64 = !!match[2];
   const raw = match[3];
-  let bytes: Uint8Array;
+  let bytes: Uint8Array<ArrayBuffer>;
   if (isBase64) {
     const binary = atob(raw);
     bytes = new Uint8Array(binary.length);

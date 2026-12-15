@@ -650,7 +650,15 @@ export function submitAdminTokenAdjustment(input: AdminTokenAdjustmentIntent, op
       const execute = () => controller.signal.aborted
         ? Promise.resolve(interruptionResult(intent, storage, session, operation))
         : dispatch(intent, storage, { ...options, headers, signal: controller.signal }, operation);
-      return locks ? await locks.request(ADMIN_TOKEN_ADJUSTMENT_STORAGE_KEY, { signal: controller.signal }, execute) : await execute();
+      if (!locks) return await execute();
+      // TS 6 treats LockGrantedCallback as a callable object and merges it with LockOptions, so the
+      // real three-argument request() no longer matches. The call itself is the Web Locks API.
+      const request = locks.request.bind(locks) as (
+        name: string,
+        options: { signal: AbortSignal },
+        callback: () => Promise<AdminTokenAdjustmentResult>,
+      ) => Promise<AdminTokenAdjustmentResult>;
+      return await request(ADMIN_TOKEN_ADJUSTMENT_STORAGE_KEY, { signal: controller.signal }, execute);
     }).then(finish, () => {
       finish(controller.signal.aborted ? interruptionResult(intent, storage, session, operation)
         : unknown('The adjustment could not complete safely. Retain its identity and reconcile it before starting another grant.'));

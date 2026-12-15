@@ -45,7 +45,7 @@ describe('the emitted checks compile as a game compiles them', () => {
     host.directoryExists = (d) => [...memory.keys()].some((k) => k.startsWith(d)) || (realDir ? realDir(d) : false);
     const program = ts.createProgram([...memory.keys()], {
       strict: true, noUnusedLocals: true, noUnusedParameters: true, target: ts.ScriptTarget.ES2020,
-      module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, noEmit: true, skipLibCheck: true, lib: ['lib.es2020.d.ts'],
+      module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, noEmit: true, skipLibCheck: true, lib: ['lib.es2020.d.ts', 'lib.dom.d.ts'],
     }, host);
     const diags = ts.getPreEmitDiagnostics(program).filter((d) => d.file && memory.has(d.file.fileName));
     expect(diags.map((d) => `${d.file!.fileName}: ${ts.flattenDiagnosticMessageText(d.messageText, '\n')}`)).toEqual([]);

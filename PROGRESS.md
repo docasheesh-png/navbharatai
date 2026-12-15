@@ -7776,3 +7776,10 @@ Owner: "indian user jo jo search kar sakte hai, woh sab banao."
 - **Devanagari stays on the server.** Client code is still English-only; `uiLanguageEnglishOnly` passes.
 
 **Honest limit:** pages make these searches POSSIBLE to rank for. Position depends on links and time.
+
+## 2026-12-15 — App Mart: the owner gets "Edit with AI", which opens their real project
+
+Admin request: when a creator opens their OWN app in App Mart, "Make it yours" (which copies the published snapshot into a new, empty project) is replaced by "Edit with AI", which opens the project the app was built in.
+- Server: `GET /api/nav-store/web/app/:id/edit-target` (`lib/storeEditTarget.ts`). Ownership comes from the verified token only; the session is read from the listing's `workspaceId` only when it carries the owner's own prefix. A deleted project (`workspaceHoldsProject` → false) is said plainly; a read failure (null) still opens the project.
+- Client: `components/ide/storeEditWithAi.ts` — one hook for both places. The player's top bar shows "Edit with AI" instead of "Make it yours" for the owner; the detail sheet adds a full-width "Edit with AI" under Open the app / Send on WhatsApp. Opening reuses the store baton with `edit: true`, so the builder adopts the existing session and shows no "is yours now" banner.
+- Locked by `tests/storeOwnerEditWithAi.test.ts` (reverted the player condition: 1 failed). AppKnowledgeBase updated.

@@ -3,15 +3,22 @@
 // The only script is JSON-LD. White-label: the copy says NavBharatAI, never an AI vendor.
 
 import { escapeHtml, publicFooterHtml } from './legalMarkdown';
-import { jsonLdScript, ORGANIZATION_ID } from './siteSchema';
+import { breadcrumbJsonLd, jsonLdScript, ORGANIZATION_ID } from './siteSchema';
+import { ASSISTANT_INDEX_PATH } from './assistantCatalog';
 import {
   USE_CASE_CTA_EN, USE_CASE_CTA_HI, USE_CASE_INDEX_PATH, USE_CASES,
   useCaseBuilderHref, useCasePath, type UseCasePage,
 } from './useCaseCatalog';
 
 const esc = escapeHtml;
+/** The use-case index, as the trail in a search result names it. */
+const USE_CASE_INDEX_CRUMB = 'App ideas';
 
-function pageShell(opts: { origin: string; path: string; title: string; description: string; body: string; jsonLd: unknown }): string {
+/**
+ * The shell of a Hindi-first public page. Shared with the assistant pages (assistantPages.ts), so the two
+ * families of Hindi pages cannot drift apart in head tags, styles or navigation.
+ */
+export function publicHindiPageShell(opts: { origin: string; path: string; title: string; description: string; body: string; jsonLd: unknown }): string {
   const url = `${opts.origin}${opts.path}`;
   const t = esc(opts.title);
   const d = esc(opts.description);
@@ -48,6 +55,7 @@ ${jsonLdScript(opts.jsonLd)}
   header.top, main, footer.site-foot { max-width: 46rem; margin: 0 auto; padding-left: 1.25rem; padding-right: 1.25rem; }
   header.top { padding-top: 1rem; display: flex; gap: 1rem; justify-content: space-between; flex-wrap: wrap; align-items: center; }
   header.top a.brand { font-weight: 800; color: inherit; text-decoration: none; }
+  header.top nav { display: flex; gap: .9rem; flex-wrap: wrap; }
   main { padding-top: 1.25rem; padding-bottom: 2.5rem; }
   h1 { font-size: 1.8rem; line-height: 1.25; margin: .4rem 0 1rem; }
   h2 { font-size: 1.25rem; margin: 1.8rem 0 .4rem; }
@@ -72,7 +80,7 @@ ${jsonLdScript(opts.jsonLd)}
 </style>
 </head>
 <body>
-<header class="top"><a class="brand" href="/">NavBharatAI</a><nav aria-label="Main"><a href="${USE_CASE_INDEX_PATH}">App ideas</a><a href="/ai-app-builder">App builder</a><a href="/pricing">Pricing</a></nav></header>
+<header class="top"><a class="brand" href="/">NavBharatAI</a><nav aria-label="Main"><a href="${ASSISTANT_INDEX_PATH}">AI assistants</a><a href="${USE_CASE_INDEX_PATH}">App ideas</a><a href="/ai-app-builder">App builder</a><a href="/pricing">Pricing</a></nav></header>
 <main>
 ${opts.body}
 </main>
@@ -137,9 +145,15 @@ export function renderUseCasePage(page: UseCasePage, origin: string): string {
     `<h2>और ऐप</h2>`,
     `<ul>${siblings.map((s) => `<li><a href="${esc(useCasePath(s.slug))}">${esc(s.h1)}</a></li>`).join('')}<li><a href="${USE_CASE_INDEX_PATH}">सारी सूची</a></li></ul>`,
   ].join('\n');
-  return pageShell({
+  return publicHindiPageShell({
     origin, path: useCasePath(page.slug), title: page.title, description: page.description, body,
-    jsonLd: { '@context': 'https://schema.org', '@graph': [softwareLd(page, origin), faqLd(page, origin)] },
+    jsonLd: { '@context': 'https://schema.org', '@graph': [
+      softwareLd(page, origin), faqLd(page, origin),
+      breadcrumbJsonLd(`${origin}${useCasePath(page.slug)}`, [
+        { name: USE_CASE_INDEX_CRUMB, url: `${origin}${USE_CASE_INDEX_PATH}` },
+        { name: page.h1, url: `${origin}${useCasePath(page.slug)}` },
+      ]),
+    ] },
   });
 }
 
@@ -153,22 +167,24 @@ export function renderUseCaseIndex(origin: string): string {
     `<p>These pages are written by NavBharatAI. They are not a public directory of apps people have published. Each one describes a single shop's job, shows made-up figures, and opens the builder with that description filled in. The NavBharatAI engine builds from what you send.</p>`,
     `<ul class="cards">${cards}</ul>`,
   ].join('\n');
-  return pageShell({
+  return publicHindiPageShell({
     origin, path: USE_CASE_INDEX_PATH, title, description, body,
     jsonLd: {
       '@context': 'https://schema.org',
-      '@type': 'CollectionPage',
-      name: title,
-      description,
-      url: `${origin}${USE_CASE_INDEX_PATH}`,
-      mainEntity: { '@type': 'ItemList', numberOfItems: USE_CASES.length, itemListElement: USE_CASES.map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: `${origin}${useCasePath(p.slug)}`, name: p.title })) },
+      '@graph': [{
+        '@type': 'CollectionPage',
+        name: title,
+        description,
+        url: `${origin}${USE_CASE_INDEX_PATH}`,
+        mainEntity: { '@type': 'ItemList', numberOfItems: USE_CASES.length, itemListElement: USE_CASES.map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: `${origin}${useCasePath(p.slug)}`, name: p.title })) },
+      }, breadcrumbJsonLd(`${origin}${USE_CASE_INDEX_PATH}`, [{ name: USE_CASE_INDEX_CRUMB, url: `${origin}${USE_CASE_INDEX_PATH}` }])],
     },
   });
 }
 
 export function renderUseCaseMissing(origin: string): string {
   const body = `<h1>That app idea is not on this list</h1><p>The public ideas are the ones NavBharatAI wrote. A person's own app is not published here.</p><p><a href="${USE_CASE_INDEX_PATH}">See the list</a></p>`;
-  const html = pageShell({
+  const html = publicHindiPageShell({
     origin, path: '/app/not-found', title: 'App idea not found — NavBharatAI',
     description: 'This address is not one of NavBharatAI\'s curated app ideas.',
     body, jsonLd: { '@context': 'https://schema.org', '@type': 'WebPage', name: 'Not found' },

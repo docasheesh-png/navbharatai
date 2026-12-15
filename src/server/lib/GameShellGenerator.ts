@@ -70,7 +70,7 @@ import { applyLighting, followShadow, type LightingPresetName, type AppliedLight
 import { disposeMaterials } from './three/materials';
 import { groundScene, softwareRenderer } from './three/surfaces';
 import { interactHouseDoor, updateHouseDoors, updateIndoorCamera, type DoorOccupant } from './three/buildings';
-import { setSceneColliders } from './three/collision';
+import { setSceneColliders, collisionStep } from './three/collision';
 import { CameraRig, type CameraKind, type ShoulderOptions } from './three/camera';
 import { watchVehicles, isVehicle, setDriftInput, notePlayerAxis, onVehicleDrift, onVehicleCrash, createVehicleState, driveVehicle, type VehicleState } from './three/objects';
 import { CharacterController } from './play/character';
@@ -942,6 +942,7 @@ export class Game {
 
   /** FIXED 60Hz. Everything that affects the simulation lives here and nowhere else. */
   private fixedUpdate(delta: number): void {
+    collisionStep();   // the world's colliders are read once per step, not once per mover (three/collision.ts)
     // A gamepad is polled, not heard: read it before anything reads input this step.
     this.input.pollGamepads();
     this.input2?.pollGamepads();

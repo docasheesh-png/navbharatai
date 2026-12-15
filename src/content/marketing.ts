@@ -194,7 +194,7 @@ export const INDIAN_AI_ASSISTANT_PAGE: MarketingPage = {
       heading: 'What the assistant helps with',
       bullets: [
         '**Everyday questions and learning** — explanations, ideas, summaries, translations and creative writing in **NavBharatAI Chat**.',
-        '**Specialist assistants** for common Indian needs, for example Teacher AI, CA / Tax & Accounts, Govt Schemes Helper, Kisan / Agri Advisor, Resume & Job-Application AI and Spoken English tutor.',
+        '**[Specialist assistants](/ai)** for common Indian needs, for example Teacher AI, CA / Tax & Accounts, Govt Schemes Helper, Kisan / Agri Advisor, Resume & Job-Application AI and Spoken English tutor.',
         '**Turning an idea into software** — when the answer is "I need an app for this", the same account can build it.',
       ],
     },
@@ -234,7 +234,7 @@ export const INDIAN_AI_ASSISTANT_PAGE: MarketingPage = {
     { q: 'Is there an app?', a: 'Yes — NavBharatAI is on Google Play, and it also works in any modern browser.' },
   ],
   cta: { label: 'Open NavBharatAI', href: '/' },
-  related: [HINDI_AI_ASSISTANT_PATH, AI_APP_BUILDER_PATH, PRICING_PATH, ABOUT_PATH],
+  related: [HINDI_AI_ASSISTANT_PATH, '/ai', AI_APP_BUILDER_PATH, PRICING_PATH, ABOUT_PATH],
 };
 
 export const HINDI_AI_ASSISTANT_PAGE: MarketingPage = {
@@ -290,7 +290,7 @@ export const HINDI_AI_ASSISTANT_PAGE: MarketingPage = {
     { q: 'Is it free?', a: 'AI chat has a daily usage allowance. Eligible use beyond that allowance is paid from your wallet at the displayed rate; guests must sign in to continue. Check the in-app counter and Wallet & Billing for the limits and price that apply to you. See Pricing.' },
   ],
   cta: { label: 'Start a chat', href: '/' },
-  related: [INDIAN_AI_ASSISTANT_PATH, AI_APP_BUILDER_PATH, PRICING_PATH, ABOUT_PATH],
+  related: [INDIAN_AI_ASSISTANT_PATH, '/ai', AI_APP_BUILDER_PATH, PRICING_PATH, ABOUT_PATH],
 };
 
 export const PRICING_PAGE: MarketingPage = {
@@ -338,6 +338,16 @@ export const PRICING_PAGE: MarketingPage = {
       ],
     },
   ],
+  // Every answer restates a line of this page's own sections (same constants, same rules) — an FAQ may not
+  // promise anything the page above it does not (2026-12-14).
+  faq: [
+    { q: 'Is there a monthly subscription?', a: 'No compulsory one. You top up a wallet in rupees and pay for the work you actually use. Hosting plans are optional.' },
+    { q: 'How do I pay?', a: `Top up your wallet in rupees by UPI or card. ₹1 buys ${TOKENS_PER_RUPEE} wallet tokens. Any platform fee on a top-up is shown on the payment screen before you pay.` },
+    { q: 'Am I charged if a build fails?', a: FAILED_BUILD_RULE_PLAIN },
+    { q: 'How much do hosting plans cost?', a: `Hosting plans start at ₹${HOSTING_TIERS[0].priceInr} for ${HOSTING_TIERS[0].days} days and are paid from your wallet. A plan renews only while auto-renew is on.` },
+    { q: 'What happens when my hosting plan ends?', a: 'Your first apps stay online free and none of your files are deleted.' },
+    { q: 'Can I get a refund?', a: 'The exact rules are in the [Refund & Cancellation Policy](/refund).' },
+  ],
   cta: { label: 'Open NavBharatAI', href: '/' },
   related: [AI_APP_BUILDER_PATH, ABOUT_PATH, '/refund', '/contact'],
 };
@@ -360,5 +370,6 @@ export const PAGE_LABELS: Readonly<Record<string, string>> = {
   '/refund': 'Refund & Cancellation Policy',
   '/contact': 'Contact',
   '/store': 'App Mart',
+  '/ai': 'AI Assistants',
 };
 

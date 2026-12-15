@@ -94,6 +94,7 @@ const PUBLIC_PAGE_LINKS: ReadonlyArray<readonly [string, string]> = [
   ['/apps', 'App ideas'],
   ['/indian-ai-assistant', 'Indian AI Assistant'],
   ['/hindi-ai-assistant', 'Hindi AI Assistant'],
+  ['/ai', 'AI Assistants'],
   ['/contact', 'Contact'],
   ['/privacy', 'Privacy'],
   ['/terms', 'Terms'],
@@ -271,15 +272,20 @@ export const HomeView = ({
       <div className="relative z-10 w-full max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 flex flex-col items-center gap-8 sm:gap-10">
 
         {/* ── Hero ── */}
+        {/* NO OPACITY FADE ON THE HERO (SXO, 2026-12-13). The browser does not count an element at
+            opacity 0 as painted, so a fade-in from 0 pushed the page's main content (the logo, the
+            Largest Contentful Paint) about 0.9 s past the moment the app had rendered: 4.3 s on a
+            throttled mobile run against a 3.4 s load. The movement stays; only the fade is gone.
+            tests/theSiteSpeaksToSearchAndAnswerEngines.test.ts keeps it gone. */}
         <motion.div
-          initial={{ opacity: 0, y: -16 }}
-          animate={{ opacity: 1, y: 0 }}
+          initial={{ y: -16 }}
+          animate={{ y: 0 }}
           transition={{ duration: 0.5 }}
           className="flex flex-col items-center text-center gap-4 max-w-2xl"
         >
           <motion.img
-            initial={{ scale: 0.85, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
+            initial={{ scale: 0.85 }}
+            animate={{ scale: 1 }}
             transition={{ type: 'spring', stiffness: 120, delay: 0.1 }}
             // 160 px copy (20 KB) of the 518 px logo.png (129 KB): the hero shows it at 64–80 CSS px,
             // so 160 covers a 2x screen. Lighthouse mobile measured 122 KB wasted here (SEO audit 2026-10-18).
@@ -301,6 +307,11 @@ export const HomeView = ({
             <span>NAVBHARAT&nbsp;</span>
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-purple-400 to-orange-400">
               AI
+            </span>
+            {/* The brand slogan, the same words as the Organization `slogan` in siteSchema.ts and the
+                page title: the homepage heading is where a search engine weighs them most. */}
+            <span className="block mt-2 text-base sm:text-lg font-bold tracking-normal text-muted">
+              Bharat ka AI
             </span>
           </h1>
 

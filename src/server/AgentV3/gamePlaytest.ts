@@ -1223,7 +1223,13 @@ try {
       const t0 = Date.now();
       const h0 = await shot(page, box);
       let most = 0;
-      for (let k = 0; k < cfg.lateLooks && most < cfg.stillBelow; k++) {
+      // 🔴 SECONDS, NOT LOOKS (NB-11). This loop used to run cfg.lateLooks TIMES, and each look is a second's wait PLUS a
+      // screenshot and a compare. On a slow page (19–21 fps under SwiftShader on a busy machine) one look took ~4 s, so the
+      // "8 s" look took ~35 s and a game that ignores every control ran out of the playtest budget in this very stage:
+      // reported "not run" instead of "did not respond". Every look compares against h0, so a shorter run of looks over
+      // the same window still sees any movement; the window is the cfg.lateLooks seconds the comment above promises, and
+      // it always reaches LATE_MIN_MS, so a "never moves" verdict is unchanged.
+      for (let k = 0; k < cfg.lateLooks && most < cfg.stillBelow && Date.now() - t0 < cfg.lateLooks * 1000; k++) {
         await page.waitForTimeout(1000);
         most = Math.max(most, (await compare(page, h0, await shot(page, box))).change);
       }

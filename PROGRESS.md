@@ -7776,3 +7776,10 @@ Owner: "indian user jo jo search kar sakte hai, woh sab banao."
 - **Devanagari stays on the server.** Client code is still English-only; `uiLanguageEnglishOnly` passes.
 
 **Honest limit:** pages make these searches POSSIBLE to rank for. Position depends on links and time.
+
+## 2026-12-15 — three 0.187 collisions stay on the posed mesh
+
+- **The class.** three r185's `updateWorldMatrix` ignores a matrix written by hand unless `matrixWorldNeedsUpdate` is set. The collider octree builds a stand-in mesh with `matrixAutoUpdate` off and only copied `matrix`, so every shape was tested at the origin: the player stood at 0.79 instead of 4.5, cars drove through cars and houses, and an airborne body never raised the gun hand.
+- **The fix.** The stand-in sets `matrixWorldNeedsUpdate` after the copy. One place (`shapeTree` in `Game3DGenerator.ts`).
+- **LOD.** r186's `SimplifyModifier.modify` returns a Promise. The 80ms pass cannot wait, and calling `dispose` on that Promise threw. A synchronous edge collapse removes the same share of vertices, keeps the bounding box, and `dispose` runs only when the value is a geometry.
+- **Not merged in this note.** It ships on the three 0.187 pull request after `build-and-test`, `queue-retry-drills` and `browser-tests` are green on that head.

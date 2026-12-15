@@ -143,6 +143,8 @@ export async function runApprovedQubaxChat(options: QubaxChatOptions, env: Env =
     const market = marketTries[attempt] ?? null;
     const attemptStarted = Date.now();
     let lastHttp: { status: number; body: string; requestId?: string } | undefined;
+    // The supplier refused this try outright (a non-2xx answer): nothing was generated, so nothing is owed.
+    let refusedBySupplier = false;
     if (market && (!ceiling || ceiling <= 0)) return { kind: 'skipped', reason: 'qubax-price-or-quality-unverified' };
     const selection = market ? marketSelection(market, ceiling!, Date.now()) : await bounded(getQubaxSelection(options.db, workload));
     if (!selection) return { kind: 'skipped', reason: 'qubax-price-or-quality-unverified' };
@@ -227,6 +229,7 @@ export async function runApprovedQubaxChat(options: QubaxChatOptions, env: Env =
       } else if (response.body) {
         cancelBody(() => response.body!.cancel());
       }
+      refusedBySupplier = true;
       throw new QubaxError('QUBAX_HTTP_ERROR', response.status);
     }
     let finished = false; let usage: { inputTokens: number; outputTokens: number } | undefined;
@@ -315,11 +318,18 @@ export async function runApprovedQubaxChat(options: QubaxChatOptions, env: Env =
         } catch { /* Diagnostics must not replace the error. */ }
       }
       if (!market) throw error;
-      // No text was shown. Release this try, then the next model. A caller cancel still throws after the release.
+      // No text was shown, so the next model may answer. But a try that REACHED the supplier and was not
+      // refused there (a reply cut at its length limit, a reply in the wrong language, a stream that broke,
+      // a lost response) may have been billed: its hold stays fully booked, exactly as every other
+      // dispatched call in the chain does (FreeChain/runtime.ts). Releasing it to zero let up to three
+      // billed tries per turn vanish from the daily and monthly paid caps. Only a try that never left, or
+      // that the supplier refused with a non-2xx answer, is released.
+      const dispatched = entered;
       entered = false;
       let freed = released;
       if (hold) {
         if (released) freed = true;
+        else if (dispatched && !refusedBySupplier) freed = true; // kept booked: not released, not lost
         else { try { await hold.releaseUndispatched(); freed = true; } catch { freed = false; } }
       } else freed = true;
       if (!freed) throw error;

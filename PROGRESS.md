@@ -7795,3 +7795,8 @@ Admin request: when a creator opens their OWN app in App Mart, "Make it yours" (
 - **The fix.** The stand-in sets `matrixWorldNeedsUpdate` after the copy. One place (`shapeTree` in `Game3DGenerator.ts`).
 - **LOD.** r186's `SimplifyModifier.modify` returns a Promise. The 80ms pass cannot wait, and calling `dispose` on that Promise threw. A synchronous edge collapse removes the same share of vertices, keeps the bounding box, and `dispose` runs only when the value is a geometry.
 - **Not merged in this note.** It ships on the three 0.187 pull request after `build-and-test`, `queue-retry-drills` and `browser-tests` are green on that head.
+
+## 2026-12-15 — Qubax: a try that reached the supplier stays booked against the paid caps (Q-3818); Q-3440/Q-3441 closed
+
+- Found while fixing the chat length limit (#4679): Qubax's three-model retry released every failed try's paid hold to zero, even when the reply had come back (cut at its length limit, wrong language, broken stream, lost response). Such replies can be billed, so they disappeared from the daily and monthly paid caps. Now a dispatched try stays fully booked unless the supplier refused it with a non-2xx answer — the rule the rest of the chain already followed. Mitrify and Qubax's single-model path were checked and already correct. Locked in `tests/qubaxTransport.test.ts` (reverted → 3 failed).
+- Q-3440 and Q-3441 (full screen only from the button; full screen fills the whole screen) were fixed by #4555, which merged; their rows are closed.

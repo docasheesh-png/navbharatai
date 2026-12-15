@@ -107,6 +107,9 @@ export const tsconfig = JSON.stringify({
     "isolatedModules": true,
     "noEmit": true,
     "jsx": "react-jsx",
+    // TypeScript 6 reports an implicit any when this is unset. The scaffold is not strict: a callback
+    // over an untyped object (three, before its types load) must still compile, as it did on 5.x.
+    "noImplicitAny": false,
     // ROOT-CAUSE FIX (Kanban build autopsy 2026-07-13): generated code overwhelmingly uses the
     // baseUrl-"src" import convention (e.g. \`from 'stores/useBoardStore'\`, \`from 'types'\`,
     // \`from 'components/ui/Button'\`) — the single most common style LLMs emit. Without a baseUrl the

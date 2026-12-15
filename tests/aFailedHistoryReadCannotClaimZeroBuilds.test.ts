@@ -33,6 +33,7 @@ if (reads.length !== 1 || summaries.length !== 1) throw new Error('Expected one 
 const body = ts.transpileModule(`
   return async () => {
     let sessionHistoryForSummary = null;
+    let priorHistoryEntries;
     // Await only in the harness, so it can inspect the non-blocking production continuation.
     await ${reads[0].getText(route)};
     ${summaries[0].getText(route)}

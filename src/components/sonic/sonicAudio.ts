@@ -40,7 +40,7 @@ export function float32ToBase64PCM16(input: Float32Array): string {
 }
 
 /** Decode a base64 16-bit PCM string to a Float32 buffer in [-1,1]. */
-export function base64PCM16ToFloat32(b64: string): Float32Array {
+export function base64PCM16ToFloat32(b64: string): Float32Array<ArrayBuffer> {
   const bytes = base64ToBytes(b64);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const out = new Float32Array(Math.floor(bytes.byteLength / 2));

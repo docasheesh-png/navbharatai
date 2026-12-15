@@ -7776,3 +7776,9 @@ Owner: "indian user jo jo search kar sakte hai, woh sab banao."
 - **Devanagari stays on the server.** Client code is still English-only; `uiLanguageEnglishOnly` passes.
 
 **Honest limit:** pages make these searches POSSIBLE to rank for. Position depends on links and time.
+
+## 2026-12-15 — TypeScript stays on 6.0, not 7
+
+- **Why not 7.0.2.** `tsc` 7.0.2 (the Go compiler) reports 2330 `TS2786` errors: React 19 components return `ReactNode`, and TypeScript 7 does not accept that as a JSX element. `Suspense` fails the same way. Five more errors are the new `ArrayBuffer` generic. The queue drill then failed in `deepinfraComparison.check.mjs` because a comparison result did not pass. That bump stays open.
+- **What this is.** The compiler the app and the server actually run is `typescript` `~6.0.3`, still a production dependency (the server imports it). The five `ArrayBuffer` mismatches from 6.0 are fixed at the call: a fresh typed array, an exact buffer copy for the signing sandbox, and an explicit Web Locks call where TypeScript 6 merges `LockOptions` with the callback type.
+- **Left on purpose.** Built apps still install `typescript@5`. That is their scaffold, not this app's compiler.

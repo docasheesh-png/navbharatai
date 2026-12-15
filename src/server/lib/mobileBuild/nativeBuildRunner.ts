@@ -33,6 +33,13 @@ import { normalizeRepairTier } from '../mobileBuildAiRepair';
 import { SHIP_WORKFLOWS, workflowPath } from '../../../lib/shipWorkflows';
 import { PEM_PRIVATE_KEY_MARKER, pemPrivateKeyBlocks } from '../pemKeyMaterial';
 
+/** A copy whose buffer is a plain ArrayBuffer. Node's Buffer may view a shared pool. */
+function ownedArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  return copy.buffer;
+}
+
 export const APP_DIR = '/home/user/app';
 export const RUN_DIR = '/home/user/nbai-run';
 /** Where each JDK lives in the worker image (infra/e2b/e2b-android-native.Dockerfile). */
@@ -414,11 +421,11 @@ async function finishBuild(id: string, built: Buffer, deps: RunnerDeps): Promise
     await updateJob(id, { signSandboxId: signer.id });
     const files: Array<{ path: string; data: string | ArrayBuffer }> = [
       { path: `${SIGN_DIR}/sign.sh`, data: SIGN_SCRIPT },
-      { path: `${SIGN_DIR}/in.bin`, data: built.buffer.slice(built.byteOffset, built.byteOffset + built.byteLength) },
+      { path: `${SIGN_DIR}/in.bin`, data: ownedArrayBuffer(built) },
     ];
     if (key) {
       files.push(
-        { path: `${SIGN_DIR}/ks`, data: key.keystore.buffer.slice(key.keystore.byteOffset, key.keystore.byteOffset + key.keystore.byteLength) },
+        { path: `${SIGN_DIR}/ks`, data: ownedArrayBuffer(key.keystore) },
         { path: `${SIGN_DIR}/storepass`, data: key.storePassword },
         { path: `${SIGN_DIR}/keypass`, data: key.keyPassword },
       );
@@ -530,7 +537,7 @@ export async function verifyKeystoreInSandbox(
   try {
     await sb.writeFiles([
       { path: `${SIGN_DIR}/sign.sh`, data: SIGN_SCRIPT },
-      { path: `${SIGN_DIR}/ks`, data: keystore.buffer.slice(keystore.byteOffset, keystore.byteOffset + keystore.byteLength) },
+      { path: `${SIGN_DIR}/ks`, data: ownedArrayBuffer(keystore) },
       { path: `${SIGN_DIR}/storepass`, data: storePassword },
       { path: `${SIGN_DIR}/keypass`, data: keyPassword },
     ]);

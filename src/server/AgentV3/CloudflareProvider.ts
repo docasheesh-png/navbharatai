@@ -94,7 +94,7 @@ async function deployToCloudflare(workspaceId: string, files: Map<string, Buffer
   form.append('manifest', new Blob([JSON.stringify(manifest)], { type: 'application/json' }), 'manifest.json');
   for (const [sha, buf] of bySha) {
     // new Blob([buf]) uploads the RAW bytes — binary-safe (images/fonts survive intact).
-    form.append(sha, new Blob([buf]), sha);
+    form.append(sha, new Blob([Uint8Array.from(buf)]), sha);
   }
 
   const resp = await fetch(`${CF_API}/accounts/${accountId}/pages/projects/${projectName}/deployments`, {

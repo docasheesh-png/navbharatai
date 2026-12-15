@@ -39,7 +39,7 @@ export interface NonceStorage {
 const NONCE_RE = /^[a-f0-9]{64}$/;
 
 /** 32 random bytes as lowercase hex — the exact shape the server accepts. */
-export function newOauthNonce(random: (bytes: Uint8Array) => Uint8Array = (b) => crypto.getRandomValues(b)): string {
+export function newOauthNonce(random: (bytes: Uint8Array<ArrayBuffer>) => Uint8Array<ArrayBuffer> = (b) => crypto.getRandomValues(b)): string {
   return Array.from(random(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 

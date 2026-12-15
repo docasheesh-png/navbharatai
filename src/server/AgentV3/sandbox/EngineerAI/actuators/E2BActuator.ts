@@ -2305,9 +2305,9 @@ export class E2BActuator implements IEngineerActuator {
     // GREEN FREEZE — a binary asset (a logo/icon/font the working app depends on) is source too, so a
     // post-green overwrite of one is refused by the same rule as a code file (adversarial review 2026-08-12).
     assertWriteAllowed(workspaceId, rel);
-    const bytes = new Uint8Array(Buffer.from(base64, 'base64'));
+    const bytes = Uint8Array.from(Buffer.from(base64, 'base64'));
     this._snapshotCurrent.delete(workspaceId); // a binary asset changed — the saved copy is stale too
-    await this.fileOp(workspaceId, 'files.write', (sb) => sb.files.write(`${WORKSPACE_ROOT}/${rel}`, bytes));
+    await this.fileOp(workspaceId, 'files.write', (sb) => sb.files.write(`${WORKSPACE_ROOT}/${rel}`, bytes.buffer));
   }
 
   async readFile(workspaceId: string, filePath: string): Promise<string> {

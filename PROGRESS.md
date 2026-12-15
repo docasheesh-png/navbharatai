@@ -7723,6 +7723,12 @@ LCP ≤ 2.5 s on slow 4G needs that work; it has not been started.
 
 #4734 merged on 2026-12-09, so Q-3786 is removed from the open queue and added to the closed list. This is the change PR #4735 carried; that PR conflicted with `main` on these three files, so the same change is made here on fresh `main`. #4741 was merged on the admin's instruction (green on current `main`).
 
+## 2026-12-14 — Q-3813 and Q-3814 closed (#4743 merged)
+
+#4743 merged on the admin's instruction (CI green on the merged state). The world is read once per step, and a kit person
+is one draw call. Both rows are removed from the open queue and added to the closed list. Still open from the same report:
+Q-3815 (startup freeze), Q-3816 (App Mart serves the no-build page), Q-3817 (the governor has no CPU lever). Not yet
+measured on a real phone; existing games get the fix when their kit files are next refreshed.
 ## 2026-12-14 — SEO/AEO: breadcrumb trail on every public page; Pricing FAQ
 
 - `breadcrumbJsonLd` in `siteSchema.ts` is the one builder. `pageJsonLd` now REQUIRES a `crumb`, so the

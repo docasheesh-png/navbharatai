@@ -3655,6 +3655,9 @@ function shapeTree(shape: ColliderShape): Octree {
     const proxy = new THREE.Mesh(shape.mesh.geometry, shape.mesh.material);
     proxy.matrixAutoUpdate = false;
     proxy.matrix.copy(shape.pose);
+    // r185: updateWorldMatrix skips a manual matrix unless this flag is set, so the
+    // octree would be built at the origin and cars, houses and the player miss it.
+    proxy.matrixWorldNeedsUpdate = true;
     const tree = new Octree();
     // Fractional maxima can round below a top triangle when Octree subdivides.
     // Pad broadphase only; exact narrowphase geometry remains unchanged.

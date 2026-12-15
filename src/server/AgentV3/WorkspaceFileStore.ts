@@ -612,6 +612,26 @@ export async function loadWorkspaceFilesByPath(
  * treated as an EDIT of the existing project, not a fresh rebuild. Returns 0 when absent / no
  * Firestore. Never throws.
  */
+/**
+ * Does this workspace still hold a project? THREE answers, because the caller must never mistake "I
+ * could not read it" for "it is gone": `true` (files are indexed), `false` (no record, or an empty
+ * index), `null` (no store, or the read failed). `countWorkspaceFiles` folds the third into 0, which
+ * is right for intent classification and wrong for telling an owner their work no longer exists.
+ */
+export async function workspaceHoldsProject(workspaceId: string): Promise<boolean | null> {
+  const db = getDb();
+  if (!db) return null;
+  try {
+    const meta = await db.collection(COLLECTION).doc(workspaceId).get();
+    if (!meta.exists) return false;
+    const data = meta.data();
+    if (Array.isArray(data?.paths)) return liveIndexPaths(data!.paths).length > 0;
+    return typeof data?.count === 'number' && data.count > 0;
+  } catch {
+    return null;
+  }
+}
+
 export async function countWorkspaceFiles(workspaceId: string): Promise<number> {
   const db = getDb();
   if (!db) return 0;

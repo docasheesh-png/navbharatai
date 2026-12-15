@@ -1199,7 +1199,8 @@ export function AgentV3Panel({ userId, email, resume, freshOpenNonce, openPrevie
   const remixAnnouncedRef = useRef(false);
   useEffect(() => {
     const h = remixHandoffRef.current;
-    if (!h || remixAnnouncedRef.current) return;
+    // An owner opening their OWN project ("Edit with AI") copied nothing — nothing to announce.
+    if (!h || h.edit || remixAnnouncedRef.current) return;
     remixAnnouncedRef.current = true;
     setRemixArrived({ appName: h.appName, owned: h.owned === true });
   }, []);

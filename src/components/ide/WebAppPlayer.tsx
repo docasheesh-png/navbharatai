@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Flag, Lock, Sparkles, Gamepad2, Type } from 'lucide-react';
+import { X, Flag, Lock, Sparkles, Gamepad2, Type, Pencil } from 'lucide-react';
 import { authedHeaders } from '../../lib/authHeaders';
 import { withStoreAdminSession } from '../../lib/storeAdminHeaders';
 import { ashokChakraSvg } from '../../lib/ashokChakra';
 import { auth } from '../../lib/firebase';
 import { clientWorkspaceId, v3SessionStorageKey, writeRemixHandoff } from '../agentv3/v3SessionContinuity';
 import { V3_ACTIVE_FLAG, V3_TAB_FLAG } from '../agentv3/v3TabPersistence';
+import { useEditWithAi } from './storeEditWithAi';
 
 // WEB APP PLAYER — a store app running FULL SCREEN in the viewer's own browser (Kadam 1).
 //
@@ -218,6 +219,10 @@ export const WebAppPlayer: React.FC<WebAppPlayerProps> = ({ appId, onClose }) =>
    */
   const [needsPlan, setNeedsPlan] = useState<{ message: string; priceInr: number; signIn: boolean } | null>(null);
   const price = meta?.priceInr ?? 0;
+  // The OWNER gets "Edit with AI" in place of "Make it yours" (admin 2026-12-15): their real project
+  // opens, nothing is copied. If that project was deleted, "Make it yours" stays — it is free for the
+  // owner and is the only way back to editing the published snapshot.
+  const ownerEdit = useEditWithAi(appId, meta?.name || '');
   const remix = useCallback(async () => {
     if (remixing) return;
     setRemixing(true);
@@ -337,7 +342,16 @@ export const WebAppPlayer: React.FC<WebAppPlayerProps> = ({ appId, onClose }) =>
         }}
       >
         <span className="text-sm font-semibold text-ink truncate flex-1">{meta?.name || 'Loading…'}</span>
-        {html && (
+        {html && ownerEdit.canEdit && (
+          <button
+            onClick={ownerEdit.edit}
+            title="Open the project you built this app in, and change it with AI"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-on-accent text-[11px] font-bold transition-colors"
+          >
+            <Pencil size={12} /> Edit with AI
+          </button>
+        )}
+        {html && !ownerEdit.canEdit && (
           <button
             onClick={() => (price > 0 ? setConfirmingBuy(true) : void remix())}
             disabled={remixing}

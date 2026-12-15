@@ -5,7 +5,7 @@ import PullToRefresh from '../PullToRefresh';
 import {
   Store, Loader2, ShieldCheck, ShieldAlert, AlertTriangle, Download,
   CheckCircle2, X, Clock, ExternalLink, Info, Globe, Play, Link2, Trash2, Lock, Package, Flag,
-  Rocket, ImagePlus, Clipboard, Copy, User, ChevronLeft, ChevronRight, Pin,
+  Rocket, ImagePlus, Clipboard, Copy, User, ChevronLeft, ChevronRight, Pin, Pencil,
 } from 'lucide-react';
 import { StoreReviewAccess } from './StoreReviewAccess';
 import { WebAppPlayer } from './WebAppPlayer';
@@ -40,6 +40,7 @@ import { WhatsAppShareLink } from '../share/WhatsAppShareLink';
 import { writeFailure } from '../../lib/serverAnswer';
 import { readAdminReason } from '../../lib/adminActionReason';
 import { REVIEW_REASON_CONTRACT } from '../../lib/storeReviewReason';
+import { useEditWithAi } from './storeEditWithAi';
 
 // Nav App Store — publish your Android app, and install other people's.
 //
@@ -269,6 +270,7 @@ export const NavAppStore: React.FC<NavAppStoreProps> = ({ initialWebAppId, initi
   const [detailApp, setDetailApp] = useState<WebApp | null>(null);
   const [detailShots, setDetailShots] = useState<string[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
+  const ownerEdit = useEditWithAi(detailApp?.id, detailApp?.name || '');
 
   const openWebDetail = async (a: WebApp) => {
     setDetailApp(a);
@@ -2004,6 +2006,18 @@ export const NavAppStore: React.FC<NavAppStoreProps> = ({ initialWebAppId, initi
                   appName={detailApp.name}
                 />
               </div>
+            )}
+            {/* Shown to the app's OWNER only (admin 2026-12-15) — the server decides who that is. */}
+            {ownerEdit.isOwner && (
+              <>
+                <button
+                  onClick={ownerEdit.edit}
+                  className="w-full mt-2 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-on-accent text-sm font-bold flex items-center justify-center gap-2"
+                >
+                  <Pencil size={14} /> Edit with AI
+                </button>
+                {ownerEdit.message && <p className="text-[11px] text-warn mt-1.5">{ownerEdit.message}</p>}
+              </>
             )}
             <div id="app-mart-comments">
               <CommentsSection

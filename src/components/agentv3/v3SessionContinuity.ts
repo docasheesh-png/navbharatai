@@ -84,6 +84,11 @@ export interface RemixHandoff {
   appName: string;
   /** True when the app was one the user had already bought — used only for the wording. */
   owned?: boolean;
+  /**
+   * True when the OWNER is going back to their own project ("Edit with AI" in App Mart), not a copy.
+   * Nothing was copied, so the "is yours now" announcement must not appear.
+   */
+  edit?: boolean;
 }
 
 export function writeRemixHandoff(h: RemixHandoff): void {
@@ -98,7 +103,7 @@ export function takeRemixHandoff(): RemixHandoff | null {
     sessionStorage.removeItem(REMIX_HANDOFF_KEY);
     const h = JSON.parse(raw) as RemixHandoff;
     if (!h || typeof h.sessionId !== 'string' || !h.sessionId || typeof h.workspaceId !== 'string' || !h.workspaceId) return null;
-    return { sessionId: h.sessionId, workspaceId: h.workspaceId, appName: typeof h.appName === 'string' ? h.appName : 'Your app', owned: h.owned === true };
+    return { sessionId: h.sessionId, workspaceId: h.workspaceId, appName: typeof h.appName === 'string' ? h.appName : 'Your app', owned: h.owned === true, ...(h.edit === true ? { edit: true } : {}) };
   } catch {
     return null;
   }

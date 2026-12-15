@@ -67,7 +67,8 @@ import {
   type WebStoreApp,
 } from '../lib/navStoreWeb';
 import { generateEnvExample } from '../AgentV3/EnvExampleGenerator';
-import { loadWorkspaceFiles, saveWorkspaceFiles } from '../AgentV3/WorkspaceFileStore';
+import { loadWorkspaceFiles, saveWorkspaceFiles, workspaceHoldsProject } from '../AgentV3/WorkspaceFileStore';
+import { storeEditTarget, EDIT_TARGET_GONE } from '../lib/storeEditTarget';
 import { validateRemixPrice, hasPurchased, canAffordRemix, settleRemixPurchase, resalePriceCheck, resalePriceFloor, MAX_REMIX_PRICE_INR, PAID_REMIX_ENABLED, listPurchases } from '../lib/navStoreRemixPurchase';
 import { addDataRow, listDataRows, isValidDataCollection } from '../lib/navStoreWebData';
 import { rateLimiter } from '../lib/authMiddleware';
@@ -1032,6 +1033,32 @@ export function registerNavStoreRoutes(app: Express): void {
     } catch (e) {
       logStoreError('web/app meta', e);
       res.status(502).json({ error: 'Could not load that app.' });
+    }
+  });
+
+  /**
+   * EDIT WITH AI (admin 2026-12-15) — which project the listing's OWNER should be taken back to.
+   *
+   * Identity comes from the verified token only. A caller who is not the owner gets `{ owner: false }`
+   * and nothing about the workspace. For the owner, the project must still hold files: opening an
+   * empty session would look exactly like "my app is gone", so a deleted project is said plainly
+   * instead (the client shows the sentence, never a button that opens nothing).
+   */
+  app.get('/api/nav-store/web/app/:id/edit-target', async (req: Request, res: Response) => {
+    try {
+      const found = await getWebApp(String(routeParam(req.params.id) || ''));
+      if (!found) return res.status(404).json({ error: 'This app is not on the store.' });
+      const target = storeEditTarget(await verifyFirebaseToken(req), found);
+      if (target.owner && target.sessionId) {
+        // Only a definite "no project" (false) closes the door. `null` = the read failed: fail OPEN to
+        // the project, because telling an owner their work is gone on a transient error is a lie.
+        const holds = await workspaceHoldsProject(target.workspaceId).catch(() => null);
+        if (holds === false) return res.json({ owner: true, sessionId: null, reason: EDIT_TARGET_GONE });
+      }
+      res.json(target);
+    } catch (e) {
+      logStoreError('web/edit-target', e);
+      res.status(502).json({ error: 'Could not check this app right now.' });
     }
   });
 

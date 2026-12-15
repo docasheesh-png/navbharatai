@@ -13,6 +13,10 @@ import { PUBLIC_LEGAL_ROUTES, DELETE_ACCOUNT_PATH, CONTACT_PATH } from './legalP
 import { MARKETING_PATHS, MARKETING_PAGES } from '../../content/marketing';
 import { USE_CASE_INDEX_PATH, USE_CASES, useCasePath, useCasePaths } from './useCaseCatalog';
 import { HOW_IT_WORKS_PATH } from './howItWorksPage';
+import { ASSISTANT_GROUPS, ASSISTANT_INDEX_PATH, assistantPath, assistantPaths, assistantTitle } from './assistantCatalog';
+import {
+  ASSISTANT_INDEX_DESCRIPTION, ASSISTANT_INDEX_TITLE, BHARAT_KA_AI_HI_DESCRIPTION, BHARAT_KA_AI_HI_PATH, BHARAT_KA_AI_HI_TITLE,
+} from './assistantPages';
 
 export const ROBOTS_PATH = '/robots.txt';
 export const SITEMAP_PATH = '/sitemap.xml';
@@ -21,7 +25,7 @@ export const LLMS_PATH = '/llms.txt';
 /** The public pages a visitor or a crawler can open without signing in, canonical spellings only. */
 export function publicSitePaths(): string[] {
   // Product pages come right after the homepage: they are the pages that exist to be found.
-  return ['/', ...MARKETING_PATHS, USE_CASE_INDEX_PATH, ...useCasePaths(), HOW_IT_WORKS_PATH, '/store', '/status', ...Object.keys(PUBLIC_LEGAL_ROUTES), CONTACT_PATH, DELETE_ACCOUNT_PATH];
+  return ['/', ...MARKETING_PATHS, BHARAT_KA_AI_HI_PATH, ASSISTANT_INDEX_PATH, ...assistantPaths(), USE_CASE_INDEX_PATH, ...useCasePaths(), HOW_IT_WORKS_PATH, '/store', '/status', ...Object.keys(PUBLIC_LEGAL_ROUTES), CONTACT_PATH, DELETE_ACCOUNT_PATH];
 }
 
 /** The site's public origin: PUBLIC_BASE_URL when it is a real https origin, else the production one. */
@@ -69,6 +73,11 @@ export function llmsTxt(origin: string): string {
     '## Product',
     ...MARKETING_PAGES.map((p) => line(p.path, p.title, p.description)),
     line(HOW_IT_WORKS_PATH, 'How NavBharatAI builds an app', 'The steps from a description to a published app.'),
+    line(BHARAT_KA_AI_HI_PATH, BHARAT_KA_AI_HI_TITLE, BHARAT_KA_AI_HI_DESCRIPTION),
+    '',
+    '## Specialist assistants',
+    line(ASSISTANT_INDEX_PATH, ASSISTANT_INDEX_TITLE, ASSISTANT_INDEX_DESCRIPTION),
+    ...ASSISTANT_GROUPS.flatMap((g) => g.pages.map((p) => line(assistantPath(p.slug), assistantTitle(p), p.description))),
     '',
     '## Apps people build with it',
     line(USE_CASE_INDEX_PATH, 'App ideas', 'Ready-to-build app ideas for Indian shops, schools, clinics and families.'),

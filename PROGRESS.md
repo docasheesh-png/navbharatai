@@ -7729,3 +7729,50 @@ LCP ≤ 2.5 s on slow 4G needs that work; it has not been started.
 is one draw call. Both rows are removed from the open queue and added to the closed list. Still open from the same report:
 Q-3815 (startup freeze), Q-3816 (App Mart serves the no-build page), Q-3817 (the governor has no CPU lever). Not yet
 measured on a real phone; existing games get the fix when their kit files are next refreshed.
+## 2026-12-14 — SEO/AEO: breadcrumb trail on every public page; Pricing FAQ
+
+- `breadcrumbJsonLd` in `siteSchema.ts` is the one builder. `pageJsonLd` now REQUIRES a `crumb`, so the
+  marketing pages, About and How it works state their trail by construction; the use-case index and each
+  use-case page (Home › App ideas › page) call the same builder.
+- `/pricing` gained six FAQs that restate the page's own rules (same constants), stated as FAQPage.
+- Locked in `tests/theSiteSpeaksToSearchAndAnswerEngines.test.ts` (one trail per page, one builder in the
+  repo, FAQ equals the page); proven by reversion.
+
+**Decided NOT to do, with the reason:**
+- Sitemap `lastmod`: no page carries a real last-changed date, and a build-time date would be a false
+  signal. Left out until a real date exists.
+- About FAQ: the About copy is admin-editable (`AboutOverrides`), so a fixed FAQ could contradict what the
+  admin saved. The Organization data already states who makes NavBharatAI.
+
+**OPEN, waiting on the owner:** a public page in Hindi script (for searches typed in Devanagari). The
+use-case pages under `src/server/` already carry Hindi; the product pages do not, per the UI language rule.
+
+**OPEN (performance):** unchanged from the 2026-12-13 entry. Note for priority: Core Web Vitals reach
+ranking only through field data from real Chrome users, and the site has too little traffic to have any,
+so start-up splitting is a user-experience item today, not a ranking one.
+
+## 2026-12-14 — A public page for every specialist assistant (70), an index, and a Hindi page about NavBharatAI
+
+Owner: "indian user jo jo search kar sakte hai, woh sab banao."
+
+- **The gap.** The Professionals screen has 76 active assistants and not one page a search engine could
+  read, so a search for "kisan ai" or a Hindi phrase for a government-scheme helper could not land on the
+  assistant that answers it.
+- **What was built.** `src/server/lib/assistantCatalog.ts` (70 assistants in 8 groups; Hindi name, Hindi
+  description and three example questions each; `label` and `about` are the card's own text),
+  `assistantPages.ts` (page, index `/ai`, 404, and `/bharat-ka-ai` in Hindi script), `routes/assistants.ts`.
+  Each page carries FAQPage and a 3-step breadcrumb. All are in the sitemap, `llms.txt`, the public footer,
+  the Home links and the no-JavaScript fallback.
+- **The button is real.** `/?assistant=<id>&source=seo` is read by `src/lib/assistantEntry.ts` and opened by
+  `useAssistantEntry` through `toggleTab`. Checked in a production build: the Kisan page's link opened
+  Kisan AI and the address was cleaned.
+- **Not doorway pages.** One page per assistant that exists. `tests/everyAssistantHasAPublicPage.test.ts`
+  is a census against `ProfessionalsView.tsx`: an active card with no page and no reason fails, a page for
+  a card that is gone fails, and drifted card text fails. Proven by reversion (a page removed → fails).
+- **Excluded, with reasons in `ASSISTANT_PAGE_EXCLUDED`:** Doctor AI, Pharmacist, First-Aid and Pregnancy
+  (the medical set), the app builder (has its own pages) and Repo Analyst.
+- **Also fixed:** the Hindi public pages' header links ran together with no space; the shared shell
+  (`publicHindiPageShell`, now used by both page families) spaces them.
+- **Devanagari stays on the server.** Client code is still English-only; `uiLanguageEnglishOnly` passes.
+
+**Honest limit:** pages make these searches POSSIBLE to rank for. Position depends on links and time.

@@ -7783,3 +7783,9 @@ Admin request: when a creator opens their OWN app in App Mart, "Make it yours" (
 - Server: `GET /api/nav-store/web/app/:id/edit-target` (`lib/storeEditTarget.ts`). Ownership comes from the verified token only; the session is read from the listing's `workspaceId` only when it carries the owner's own prefix. A deleted project (`workspaceHoldsProject` → false) is said plainly; a read failure (null) still opens the project.
 - Client: `components/ide/storeEditWithAi.ts` — one hook for both places. The player's top bar shows "Edit with AI" instead of "Make it yours" for the owner; the detail sheet adds a full-width "Edit with AI" under Open the app / Send on WhatsApp. Opening reuses the store baton with `edit: true`, so the builder adopts the existing session and shows no "is yours now" banner.
 - Locked by `tests/storeOwnerEditWithAi.test.ts` (reverted the player condition: 1 failed). AppKnowledgeBase updated.
+## 2026-12-15 — three 0.187 collisions stay on the posed mesh
+
+- **The class.** three r185's `updateWorldMatrix` ignores a matrix written by hand unless `matrixWorldNeedsUpdate` is set. The collider octree builds a stand-in mesh with `matrixAutoUpdate` off and only copied `matrix`, so every shape was tested at the origin: the player stood at 0.79 instead of 4.5, cars drove through cars and houses, and an airborne body never raised the gun hand.
+- **The fix.** The stand-in sets `matrixWorldNeedsUpdate` after the copy. One place (`shapeTree` in `Game3DGenerator.ts`).
+- **LOD.** r186's `SimplifyModifier.modify` returns a Promise. The 80ms pass cannot wait, and calling `dispose` on that Promise threw. A synchronous edge collapse removes the same share of vertices, keeps the bounding box, and `dispose` runs only when the value is a geometry.
+- **Not merged in this note.** It ships on the three 0.187 pull request after `build-and-test`, `queue-retry-drills` and `browser-tests` are green on that head.

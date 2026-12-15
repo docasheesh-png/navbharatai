@@ -19,6 +19,7 @@ import { routeForPath, deepLinkTarget, type DeepLinkView } from './lib/deepLinkR
 import { readTapFeedbackPrefs, shouldOpenMenuOnSwipe } from './lib/tapFeedbackPrefs';
 import { useUndoRedo } from './hooks/useUndoRedo';
 import { useUseCaseEntry } from './hooks/useUseCaseEntry';
+import { useAssistantEntry } from './hooks/useAssistantEntry';
 import { useToast, ToastContainer } from './components/Toast';
 import { resolveGithubConnectionForUser } from './lib/githubConnection';
 import { sanitizeFileMap } from './lib/fileMapSanitize';
@@ -1733,6 +1734,7 @@ export default function App() {
   }, [user, toggleTab]);
 
   useUseCaseEntry({ user, loadingUser, toggleTab, setShowAuth });
+  useAssistantEntry({ loadingUser, toggleTab });
 
   // P3.1 — preview build / client-side bundler slice extracted into usePreviewBundler (behavior-
   // preserving). Placed here so all its deps (files, setGeneratedCode, activeFile, activeAgent,

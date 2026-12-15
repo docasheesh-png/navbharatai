@@ -7,7 +7,7 @@ import ts from 'typescript';
 import { join } from 'node:path';
 import { generateAthreeMap } from './AthreeMapGenerator';
 import { MAP_CHECKS } from './athreeMapCheckSource';
-import { loadEmittedAthree, runRobotChecksOnFiles, runRobotChecksInWorker, describeRobotRun } from './mapRobotRun';
+import { loadEmittedAthree, runRobotChecksOnFiles, runRobotChecksInWorker, describeRobotRun, runAthreeScriptInWorker, ATHREE_WORKER_WALL_CEILING_FACTOR } from './mapRobotRun';
 import { applyMapPlanToFiles, measuredMapNote, planAthreeMap, MAP_CHECKS_PATH } from './mapPlanWiring';
 
 vi.setConfig({ testTimeout: 120000 });
@@ -200,3 +200,24 @@ describe('with the natural edges on main (#4624): the planned edge is applied an
   });
 });
 
+// NB-11 / Q-3794: the budget is the worker's CPU time. Waiting for a core is not working, so a busy machine can no longer
+// turn a map that passes into "could not run (it did not finish within 8 s)". Sleeping stands in for being descheduled.
+describe('the worker budget counts CPU time, not time spent waiting for a core', () => {
+  const failed = (error: string) => ({ error });
+  const usable = (v: unknown): v is { error?: string; done: number } => typeof v === 'object' && v !== null && 'done' in v;
+  const post = "require('node:worker_threads').parentPort.postMessage({ done: 1 });";
+  it('a run that waits longer than its budget without burning CPU still finishes', async () => {
+    const sleep900 = "Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 900);" + post;
+    expect(await runAthreeScriptInWorker(sleep900, {}, {}, 400, failed, usable)).toEqual({ done: 1 });
+  });
+  it('a run that burns CPU past its budget is stopped at the budget', async () => {
+    const t0 = Date.now();
+    const r = await runAthreeScriptInWorker('for (;;) {}', {}, {}, 200, failed, usable);
+    expect(r).toEqual({ error: 'it did not finish within 0.2 s and was stopped' });
+    expect(Date.now() - t0).toBeLessThan(200 * ATHREE_WORKER_WALL_CEILING_FACTOR + 1000);
+  });
+  it('a run stuck without using CPU is stopped by the wall ceiling, so nothing waits for ever', async () => {
+    const r = await runAthreeScriptInWorker('Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);', {}, {}, 200, failed, usable);
+    expect(r).toEqual({ error: `it did not finish within ${(200 * ATHREE_WORKER_WALL_CEILING_FACTOR) / 1000} s of waiting and was stopped` });
+  });
+});

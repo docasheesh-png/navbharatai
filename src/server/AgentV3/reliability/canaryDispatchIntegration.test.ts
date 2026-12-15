@@ -74,7 +74,12 @@ describe('canary physical transport census', () => {
       return entry.isDirectory() ? walk(path) : path.endsWith('.ts') && !path.endsWith('.test.ts') ? [path] : [];
     });
     const census: string[] = [];
+    // Only a file that imports one of the SDKs or writes "new <SDK name>" can hold a construction, so only those are parsed
+    // (NB-11): parsing every builder file, ToolDispatcher.ts included, took up to 16.7 s of the 20 s limit on CI's coverage run.
+    // A superset of what the census can find, so the census is the same.
+    const MAY_CONSTRUCT = /['"](?:openai|@anthropic-ai\/sdk|@google\/genai)['"]|\bnew\s+(?:OpenAI|Anthropic|GoogleGenAI|Cls)\b/;
     for (const path of [...walk('src/server/AgentV3'), 'src/server/routes/agentv3.ts']) {
+      if (!MAY_CONSTRUCT.test(source(path))) continue;
       const file = ts.createSourceFile(path, source(path), ts.ScriptTarget.Latest, true);
       const sdkNames = new Set(['OpenAI', 'Anthropic', 'GoogleGenAI', 'Cls']);
       for (const node of file.statements) {

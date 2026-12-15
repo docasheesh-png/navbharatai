@@ -7653,6 +7653,25 @@ Proactive note for the admin: Q-3810 is the larger lever. A user who types one l
 
 Added the same day: Q-3812 — the recap said "runtime is not verified" about an app the browser had rendered, because one sentence covered every unproven reason. A rendered app whose production build failed now says exactly that (`ProjectSummary.ts`, `runProvenApp.ts`). Fixed in the same PR.
 
+## 2026-12-13 — Why a built game hangs, measured; the first root cause fixed (admin: "bade se bada game bhi hang na kare")
+
+**Ask:** built games hang, in the builder and in App Mart; find the root cause and fix it for the biggest game.
+**Method:** a generated open-world game (city, town, village, 100 houses, 60 characters) was built with the kit as it
+ships, run in Chromium at 4x CPU slowdown, and profiled (frame times, long tasks, CPU profile). No real phone and no
+real user's game were available; the numbers are script (CPU) time, not GPU time.
+**Found, in order of measured cost:**
+1. three's own per-object work is the bulk (about 65–75% of script time): each kit person is 16 draw calls → Q-3814 OPEN.
+2. Whole-world walks every step: colliders collected per mover (11.8%), house roofs (6.1%), doors, actors → Q-3813, fixed here.
+3. A 2.5–3.3 s freeze at the start (world + city + music in one task) → Q-3815 OPEN. Sound prewarm spaced out here.
+4. App Mart serves the no-build preview page, re-downloaded on every open (read from code) → Q-3816 OPEN.
+5. The governor has no CPU lever → Q-3817 OPEN.
+**Fixed in this PR (Q-3813):** scene-graph version + shared collider list + per-step matrix refresh + `sceneObjects` for
+houses and actors; seated characters kept in a set. After: colliders 3.6%, roofs 1.6% of script time. The frame time in
+the software-rendered test did not change, because drawing dominates it; that is Q-3814.
+**Class:** a per-frame cost that grows with the size of the world, not with what is near the player.
+**Locked by:** `tests/aGameNeverWalksTheWholeWorldEveryFrame.test.ts` (reverted-and-failed, 3 tests).
+**Earlier fix that missed the sibling:** `bulletCollision.ts` already kept its collider list for a short time; the
+character, the camera, vehicles and physics did not.
 ## 2026-12-10 — #4740 merged; rows closed
 
 Q-3793, Q-3806, Q-3808, Q-3809 and Q-3812 are merged in #4740 (squash `3c34a8c`) and removed from the open queue. Still open from these reports: Q-3807 and Q-3810 (the admin's decisions), Q-3811 (not yet root-caused).
@@ -7669,6 +7688,85 @@ derived from the page records (GEO/AIO), served as a file and kept out of the SP
 **Owner's off-site steps (not code):** Google Search Console + Bing Webmaster Tools (verify, submit sitemap),
 official social profiles into `OFFICIAL_SOCIAL_PROFILES`, links from Indian tech press / directories, Hindi videos.
 
+## 2026-12-13 — A kit person is one draw call (Q-3814)
+
+The second measured cause of game hangs. `createHumanoid` built 16 meshes per person; `weldBody` now welds them into one
+skinned mesh bound to the same joint groups (three's Skeleton reads only a bone's world matrix, so the joints need not be
+Bone objects). Vertex data is shared per height and build; colours are a per-person float attribute (linear colours do not
+fit a byte). The mesh has its own `raycast` (one box per part, in the joint's frame) because three's skinned raycast poses
+every triangle on the CPU. Culling sphere fixed at 1.3 x height so a body lying down is never culled.
+Test game: 303 -> 125 draw calls, 806 -> 194 geometries. Two older tests read the separate meshes and were moved to the
+vertex colours. Still open from the same report: Q-3815 (startup freeze), Q-3816 (App Mart serving), Q-3817 (CPU lever).
+Measured again on a quiet machine (same game, 60 people, 4x CPU slowdown, 30 s): script time 16.2 s -> 10.4 s (-36%).
+The frame time in this test did NOT improve, because the test machine has no GPU and poses the vertices in software; a
+phone's GPU does that work. So the gain on a real phone is expected from the draw calls but is not yet measured on one.
+Reversion proof: with the weld skipped, 5 of the 6 tests in `aKitPersonIsOneDrawCall` fail.
+## 2026-12-13 — SXO: homepage hero paints on render; "Bharat ka AI" in the homepage h1
+
+Measured, not guessed: Playwright, Moto G4 profile, 1.6 Mbps / 150 ms network, 4x CPU, `vite preview` of a
+production build.
+- **Before:** new visitor LCP ~4.0 s (the consent banner text), returning visitor LCP ~4.3 s (the hero logo),
+  load ~3.4 s, FCP ~1.4 s (the boot splash).
+- **Root cause of the 0.9 s gap on returning visitors:** the hero container and logo animated in from
+  `opacity: 0`, and the browser does not count an invisible element as painted. The fade is removed (the
+  movement stays). **After:** returning visitor LCP ~3.9 s.
+- The homepage h1 now carries the slogan "Bharat ka AI" (same words as the Organization `slogan`).
+- Locked in `tests/theSiteSpeaksToSearchAndAnswerEngines.test.ts`, proven by reversion.
+
+**OPEN (performance, recorded per rule 6):** LCP is now bound by JavaScript: ~575 KB gzipped on the
+critical path (entry `index` ~277 KB, `firebase-vendor` ~180 KB, `react-vendor` ~67 KB). The entry holds
+motion/framer-motion (~125 KB raw), axios (~50 KB), `components/professionals` (~55 KB), `components/panels`
+(~50 KB), and `neonatalDosing.ts` (via `useChatEngine`). Firebase is imported by ~20 eagerly loaded
+components, so splitting it is an architecture change to auth start-up, not a quick edit. Reaching
+LCP ≤ 2.5 s on slow 4G needs that work; it has not been started.
 ## 2026-12-13 — Q-3786 closed; #4741 merged
 
 #4734 merged on 2026-12-09, so Q-3786 is removed from the open queue and added to the closed list. This is the change PR #4735 carried; that PR conflicted with `main` on these three files, so the same change is made here on fresh `main`. #4741 was merged on the admin's instruction (green on current `main`).
+
+## 2026-12-14 — SEO/AEO: breadcrumb trail on every public page; Pricing FAQ
+
+- `breadcrumbJsonLd` in `siteSchema.ts` is the one builder. `pageJsonLd` now REQUIRES a `crumb`, so the
+  marketing pages, About and How it works state their trail by construction; the use-case index and each
+  use-case page (Home › App ideas › page) call the same builder.
+- `/pricing` gained six FAQs that restate the page's own rules (same constants), stated as FAQPage.
+- Locked in `tests/theSiteSpeaksToSearchAndAnswerEngines.test.ts` (one trail per page, one builder in the
+  repo, FAQ equals the page); proven by reversion.
+
+**Decided NOT to do, with the reason:**
+- Sitemap `lastmod`: no page carries a real last-changed date, and a build-time date would be a false
+  signal. Left out until a real date exists.
+- About FAQ: the About copy is admin-editable (`AboutOverrides`), so a fixed FAQ could contradict what the
+  admin saved. The Organization data already states who makes NavBharatAI.
+
+**OPEN, waiting on the owner:** a public page in Hindi script (for searches typed in Devanagari). The
+use-case pages under `src/server/` already carry Hindi; the product pages do not, per the UI language rule.
+
+**OPEN (performance):** unchanged from the 2026-12-13 entry. Note for priority: Core Web Vitals reach
+ranking only through field data from real Chrome users, and the site has too little traffic to have any,
+so start-up splitting is a user-experience item today, not a ranking one.
+
+## 2026-12-14 — A public page for every specialist assistant (70), an index, and a Hindi page about NavBharatAI
+
+Owner: "indian user jo jo search kar sakte hai, woh sab banao."
+
+- **The gap.** The Professionals screen has 76 active assistants and not one page a search engine could
+  read, so a search for "kisan ai" or a Hindi phrase for a government-scheme helper could not land on the
+  assistant that answers it.
+- **What was built.** `src/server/lib/assistantCatalog.ts` (70 assistants in 8 groups; Hindi name, Hindi
+  description and three example questions each; `label` and `about` are the card's own text),
+  `assistantPages.ts` (page, index `/ai`, 404, and `/bharat-ka-ai` in Hindi script), `routes/assistants.ts`.
+  Each page carries FAQPage and a 3-step breadcrumb. All are in the sitemap, `llms.txt`, the public footer,
+  the Home links and the no-JavaScript fallback.
+- **The button is real.** `/?assistant=<id>&source=seo` is read by `src/lib/assistantEntry.ts` and opened by
+  `useAssistantEntry` through `toggleTab`. Checked in a production build: the Kisan page's link opened
+  Kisan AI and the address was cleaned.
+- **Not doorway pages.** One page per assistant that exists. `tests/everyAssistantHasAPublicPage.test.ts`
+  is a census against `ProfessionalsView.tsx`: an active card with no page and no reason fails, a page for
+  a card that is gone fails, and drifted card text fails. Proven by reversion (a page removed → fails).
+- **Excluded, with reasons in `ASSISTANT_PAGE_EXCLUDED`:** Doctor AI, Pharmacist, First-Aid and Pregnancy
+  (the medical set), the app builder (has its own pages) and Repo Analyst.
+- **Also fixed:** the Hindi public pages' header links ran together with no space; the shared shell
+  (`publicHindiPageShell`, now used by both page families) spaces them.
+- **Devanagari stays on the server.** Client code is still English-only; `uiLanguageEnglishOnly` passes.
+
+**Honest limit:** pages make these searches POSSIBLE to rank for. Position depends on links and time.

@@ -242,6 +242,7 @@ import { events } from '../core/events';
 import { aimBone, boneKey, playerModelRoot, holdItem, holdInHand, playMove } from './playerBody';
 import { interactHouseDoor } from '../three/buildings';
 import { isWaterAt } from '../three/surfaces';
+import { sceneObjects } from '../three/collision';
 
 export type ActionRole = 'rightUpperArm' | 'rightForeArm' | 'leftUpperArm' | 'leftForeArm' | 'rightUpLeg' | 'rightLeg' | 'leftUpLeg' | 'leftLeg' | 'spine' | 'head';
 export interface ActionBody { rise?: number; pitch?: number; roll?: number; yaw?: number; forward?: number; side?: number; turn?: number }
@@ -339,11 +340,12 @@ function actorAt(ctx: GameContext, o: THREE.Object3D): Actor | null {
 /** Every character in the scene other than the player. */
 function sceneActors(ctx: GameContext): Actor[] {
   const out: Actor[] = [];
-  ctx.scene.traverse((o) => {
-    if (ctx.player && o === ctx.player.object) return;
+  // The characters are found once and kept until the scene changes (three/collision.ts), not by walking the world each call.
+  for (const o of sceneObjects(ctx.scene, 'nb-actors', (x) => typeof (x.userData && x.userData.actor) === 'function')) {
+    if (ctx.player && o === ctx.player.object) continue;
     const info = infoOf(o);
     if (info && o.visible !== false) out.push({ object: o, isPlayer: false, info });
-  });
+  }
   return out;
 }
 const PLAYER_WORDS = new Set(['', 'player', 'hero', 'me', 'main', 'mera', 'main-character']);
@@ -412,6 +414,8 @@ const held = new WeakMap<THREE.Object3D, THREE.Object3D>();
 /** Bones this module turned last step, with the value it set and the value before — undone next step if untouched. */
 const turned = new WeakMap<object, Map<THREE.Object3D, { before: THREE.Quaternion; set: THREE.Quaternion }>>();
 const seatedNpc = new WeakMap<THREE.Object3D, THREE.Object3D>();
+/** Who is seated now, so the ride-along step visits them and not every object in the world. */
+const seatedNow = new Set<THREE.Object3D>();
 interface Flying { item: THREE.Object3D; v: THREE.Vector3; floor: number; age: number }
 const flying = new WeakMap<object, Flying[]>();
 
@@ -694,14 +698,14 @@ function runStep(ctx: GameContext, r: Running, step: ActionStep): void {
     }
     const car = nearestObject(ctx, a, isVehicle, 4);
     if (!car) return;
-    seatedNpc.set(a.object, car);
+    seatedNpc.set(a.object, car); seatedNow.add(a.object);
     a.object.visible = false;
     events.emit('VEHICLE_ENTERED', { who: who(a), vehicle: car.name || 'vehicle' });
   } else if (step.do === 'exitVehicle') {
     if (a.isPlayer) { if (ctx.vehicles?.seated && ctx.vehicles.exit()) events.emit('VEHICLE_EXITED', { who: 'player' }); return; }
     const car = seatedNpc.get(a.object);
     if (!car) return;
-    seatedNpc.delete(a.object);
+    seatedNpc.delete(a.object); seatedNow.delete(a.object);
     const side = new THREE.Vector3(1.6, 0, 0).applyQuaternion(car.getWorldQuaternion(new THREE.Quaternion()));
     a.object.position.copy(car.getWorldPosition(new THREE.Vector3()).add(side));
     a.object.visible = true;
@@ -774,7 +778,11 @@ export function updateActions(ctx: GameContext, dt: number): void {
   mineTurned.clear();
   const step = Number.isFinite(dt) && dt > 0 ? dt : 0;
   // A character sitting in a vehicle rides along with it.
-  ctx.scene.traverse((o) => { const car = seatedNpc.get(o); if (car) o.position.copy(car.getWorldPosition(new THREE.Vector3())); });
+  for (const o of seatedNow) {
+    const car = seatedNpc.get(o);
+    if (!car) { seatedNow.delete(o); continue; }
+    if (isPartOf(o, ctx.scene)) o.position.copy(car.getWorldPosition(new THREE.Vector3()));
+  }
   // Thrown items fly, fall and land.
   const air = flying.get(ctx);
   if (air && air.length) {

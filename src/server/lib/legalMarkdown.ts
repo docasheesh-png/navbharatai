@@ -16,6 +16,8 @@
 // supports exactly that subset — and every input is HTML-escaped FIRST, so no document, however
 // edited, can inject markup into the page.
 
+import { jsonLdScript, pageJsonLd } from './siteSchema';
+
 /** Escape every HTML-significant character. Runs BEFORE any formatting, so markup cannot be injected. */
 export function escapeHtml(text: string): string {
   return text
@@ -163,6 +165,8 @@ export const PUBLIC_FOOTER_LINKS: ReadonlyArray<readonly [string, string]> = [
   ['/apps', 'App ideas'],
   ['/indian-ai-assistant', 'Indian AI Assistant'],
   ['/hindi-ai-assistant', 'Hindi AI Assistant'],
+  ['/ai', 'AI Assistants'],
+  ['/bharat-ka-ai', 'Bharat ka AI (Hindi)'],
   ['/contact', 'Contact'],
   ['/privacy', 'Privacy'],
   ['/terms', 'Terms'],
@@ -211,6 +215,22 @@ function shareMetaHtml(i: { title: string; description: string; url?: string }):
   ].join('\n') + '\n';
 }
 
+/**
+ * The page's WebPage and breadcrumb trail, from the ONE builder every public page uses (siteSchema.ts).
+ * Emitted only when the caller knows the canonical URL, like the share tags above: no address is
+ * invented. JSON-LD is data, not a script that runs, so the "loads no linked resource" contract holds.
+ */
+function pageDataHtml(doc: { title: string; description?: string; url?: string }, fullTitle: string): string {
+  if (!doc.url) return '';
+  const description = (doc.description || `${doc.title} for NavBharatAI.`).trim();
+  return `${jsonLdScript(pageJsonLd({ url: doc.url, name: unescapeTitle(fullTitle), description, crumb: doc.title }))}\n`;
+}
+
+/** `fullTitle` is already HTML-escaped for the <title>; structured data wants the plain text. */
+function unescapeTitle(s: string): string {
+  return s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+}
+
 export function renderLegalPageHtml(doc: { title: string; updated: string; body: string; description?: string; url?: string }): string {
   const title = escapeHtml(doc.title);
   const description = escapeHtml((doc.description || `${doc.title} for NavBharatAI.`).trim());
@@ -222,7 +242,7 @@ export function renderLegalPageHtml(doc: { title: string; updated: string; body:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${fullTitle}</title>
 <meta name="description" content="${description}">
-${shareMetaHtml({ title: fullTitle, description, url: doc.url })}<style>
+${shareMetaHtml({ title: fullTitle, description, url: doc.url })}${pageDataHtml(doc, fullTitle)}<style>
   :root { color-scheme: light dark; }
   body { margin: 0; background: #ffffff; color: #16161d;
     font: 16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }

@@ -7800,3 +7800,12 @@ Admin request: when a creator opens their OWN app in App Mart, "Make it yours" (
 
 - Found while fixing the chat length limit (#4679): Qubax's three-model retry released every failed try's paid hold to zero, even when the reply had come back (cut at its length limit, wrong language, broken stream, lost response). Such replies can be billed, so they disappeared from the daily and monthly paid caps. Now a dispatched try stays fully booked unless the supplier refused it with a non-2xx answer — the rule the rest of the chain already followed. Mitrify and Qubax's single-model path were checked and already correct. Locked in `tests/qubaxTransport.test.ts` (reverted → 3 failed).
 - Q-3440 and Q-3441 (full screen only from the button; full screen fills the whole screen) were fixed by #4555, which merged; their rows are closed.
+
+### 2026-12-17 — Queue: Q-3771 closed by admin decision, Q-3818 closed by merged fix
+
+- **Q-3771 ✅ RESOLVED (admin decision, not a code change).** Asked whether to raise the Free Chat reply cap
+  (`FREE_CHAIN_REPLY_MAX_TOKENS`, default 250) to 1024, the admin answered on 2026-12-17: *"nahi token limit
+  rahne do"* — keep the current cap. The cut-off reply itself is still handled by #4679 (a length-limited
+  reply moves to the next model instead of being shown as an interruption).
+- **Q-3818 ✅ RESOLVED** by #4763 (merged as f1714a3a): a Qubax market try that reached the supplier stays
+  booked against the paid caps; locked by `tests/qubaxTransport.test.ts` (reverted-and-failed, 3 tests).

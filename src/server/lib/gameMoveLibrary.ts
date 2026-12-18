@@ -32,6 +32,7 @@ const BACK_DOWN: V = [0, -0.6, -0.8];
 
 const MIRROR: Record<ActionRole, ActionRole> = {
   rightUpperArm: 'leftUpperArm', leftUpperArm: 'rightUpperArm', rightForeArm: 'leftForeArm', leftForeArm: 'rightForeArm',
+  hips: 'hips', rightHand: 'leftHand', leftHand: 'rightHand', rightFoot: 'leftFoot', leftFoot: 'rightFoot',
   rightUpLeg: 'leftUpLeg', leftUpLeg: 'rightUpLeg', rightLeg: 'leftLeg', leftLeg: 'rightLeg', spine: 'spine', head: 'head',
 };
 /** The same pose done with the other side of the body. PURE. */

@@ -155,6 +155,12 @@ export function precompileModulesWithImports(modules: Record<string, string>): P
         // output, where `new Function` would reject it as a syntax error and kill the whole preview.
         plugins: [importCollectorPlugin(found), srcStampPlugin(path), importMetaPlugin, 'transform-modules-commonjs'],
         sourceType: 'module',
+        // The page ships what RUNS, not what is read: no comments, no layout. Measured on the game kit (2026-12-18):
+        // 2.44 MB → 1.46 MB of compiled code (gzip 705 KB → 425 KB), the same statements. A phone downloads and parses
+        // every byte before the first frame, and nothing reads this text back: the Visual Editor maps a click through
+        // the data-nbai-src attribute, and the imports come from the tree above.
+        comments: false,
+        compact: true,
       });
       if (typeof res?.code !== 'string') return null;
       // Bind the identifier the plugin substituted. Declared per module (not once globally) so each

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { captureRoutes, mockReq, mockRes } from './helpers/routeTestUtils';
 import { previewRuntimeSignature } from '../src/server/runtime/previewRuntimeSignature';
 
@@ -96,6 +96,11 @@ beforeEach(() => {
   state.bakeThrows = false;
 });
 
+/** Let the deferred bake run: it is scheduled with setImmediate, deliberately after the response. */
+const afterResponse = (): Promise<void> => new Promise((r) => setImmediate(() => setImmediate(() => r())));
+// Every open that compiles schedules a bake after its answer: none may land in the next test's count.
+afterEach(afterResponse);
+
 describe('open — the baked fast path', () => {
   it('serves the bake for this app, and never reads the files', async () => {
     state.baked = '<!doctype html><html><body><h1>baked</h1></body></html>';
@@ -145,14 +150,36 @@ describe('open — the baked fast path', () => {
     expect(state.filesCalls).toBe(1);
     expect(res.body?.html).toContain('compiled live');
     expect(res.body?.html).toContain(`__NBAI_STORE_APP_ID="${state.app!.id}"`);
+    await afterResponse();
+  });
+
+  // Admin 2026-12-18 ("games open karne par hang hote hai"): a bake was written only at publish, so an app with no usable
+  // bake (published before bakes covered its size, or baked by an older runtime) compiled on the first open of every
+  // server instance until its creator published again.
+  it('🔴 an open that had to compile keeps the page, after the answer, for the next open', async () => {
+    const res = mockRes();
+    await open(mockReq({ params: { id: String(state.app!.id) }, body: {} }), res);
+    expect(res.body?.html).toContain('compiled live');
+    expect(state.bakeSaves.length).toBe(0);   // the viewer is not waiting for it
+    await afterResponse();
+    expect(state.bakeSaves).toEqual([{ id: String(state.app!.id), version: 3 }]);
+  });
+
+  it('an open served from a bake writes nothing, and a failed save never fails an open', async () => {
+    state.baked = '<!doctype html><html><body><h1>baked</h1></body></html>';
+    await open(mockReq({ params: { id: String(state.app!.id) }, body: {} }), mockRes());
+    await afterResponse();
+    expect(state.bakeSaves.length).toBe(0);
+    seq++; state.app = { ...state.app!, id: `app${seq}x` }; state.baked = null; state.bakeThrows = true;
+    const res = mockRes();
+    await open(mockReq({ params: { id: String(state.app!.id) }, body: {} }), res);
+    await afterResponse();
+    expect(res.body?.html).toContain('compiled live');
   });
 });
 
 describe('publish — bakes without ever risking the publish', () => {
   const FORM = { workspaceId: 'w1', name: 'Racer', description: 'a game' };
-
-  /** Let the deferred bake run: it is scheduled with setImmediate, deliberately after the response. */
-  const afterResponse = (): Promise<void> => new Promise((r) => setImmediate(() => setImmediate(() => r())));
 
   it('THE PUBLISH ANSWERS FIRST — the bake has not run when the user gets their reply', async () => {
     // Admin 2026-08-27: "app mart me publish kar rahe hai, to infinity loading hoti ja rahi hai".

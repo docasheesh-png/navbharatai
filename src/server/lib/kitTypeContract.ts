@@ -242,8 +242,9 @@ const CONTRACT: readonly ContractEntry[] = [
  * → 13_800 (2026-11-27, the camera kit merged with main after #4608's grip surface on the humanoid — 13_706 together):
  * a whole section dropped from every game turn costs more than the characters.
  * → 13_900 (2026-12-09, Humanoid.armed / Humanoid.backwards: an armed hero faces the aim and steps back — main was at 13_793).
+ * → 14_500 (2026-12-18, NB-12 PR 1: realistic sculpted human look options & setRealisticHuman kill switch — at 14_063).
  */
-export const KIT_CONTRACT_BUDGET = 13_900;
+export const KIT_CONTRACT_BUDGET = 14_500;
 
 /** Every name the contract covers, for the census that keeps this honest. */
 export const KIT_CONTRACT_NAMES: readonly string[] = CONTRACT.flatMap((e) => e.names);

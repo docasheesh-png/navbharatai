@@ -23,7 +23,7 @@ import { join } from 'path';
 import { VirtualFileSystem } from '../project/ProjectModel';
 import { normalizePath } from '../project/ProjectModel';
 import { ashokChakraSvg } from '../../lib/ashokChakra';
-import { precompileModules } from './PreviewPrecompile';
+import { precompileModulesWithImports } from './PreviewPrecompile';
 import { bundleCssModules, cssModuleExportsJs } from '../../lib/cssModules';
 import { detectTailwindFlavour, tailwindHeadTags, tailwindStyleBody, TAILWIND_DIRECTIVE_RE_SOURCE, SHADCN_TW_CONFIG, SHADCN_CSS_VARS } from '../../lib/previewTailwind';
 import { startDepWarmup, getWarmDepUrls, WARMUP_MAX_MODULES } from './PreviewDepWarmup';
@@ -343,7 +343,8 @@ export function buildReactPreview(vfs: VirtualFileSystem, origin?: string, works
   // the device just executes. When precompilation declines (kill switch, or any module failing to
   // compile), `compiled` is null and the page below is byte-for-byte today's browser-Babel page,
   // where the same compiler reports the same error honestly.
-  const compiled = precompileModules(modules);
+  const pre = precompileModulesWithImports(modules);
+  const compiled = pre ? pre.code : null;
   const precompiled = compiled != null;
 
   // Load the self-hosted compiler via an ABSOLUTE same-origin URL when the caller's origin is known
@@ -387,7 +388,7 @@ export function buildReactPreview(vfs: VirtualFileSystem, origin?: string, works
   }
   const backendEntry = backend.runnable ? backend.entry : null;
 
-  const payload = JSON.stringify({ entry, modules: shipped, backendEntry, cssModules: cssBundle.exports }).replace(/<\//g, '<\\/');
+  const payload = JSON.stringify({ entry, modules: shipped, backendEntry, cssModules: cssBundle.exports, ...(pre ? { imports: pre.imports } : {}) }).replace(/<\//g, '<\\/');
   // Serve dependencies from OUR origin when we know it (the /api/esm mirror): the browser then holds
   // every version-pinned module as an immutable cache entry, so reopening an old app loads its deps
   // from disk with zero network — and a CDN outage stops being a preview outage. Without an origin
@@ -936,16 +937,26 @@ ${previewBridgeSource('in-browser')}
   }
 
   var NON_RUNTIME = new RegExp(${JSON.stringify(NON_RUNTIME_FILE_SOURCE)}, 'i');
+  // WHAT EACH MODULE REALLY IMPORTS — read from its syntax tree by the server (PreviewPrecompile.ts
+  // importCollectorPlugin), for every module the server compiled. The scan of the source TEXT below read
+  // English as code: a message saying "could not load X from " + url, or a comment saying from 'a' to 'b',
+  // became a package to download, and the app waited for it on three CDN rungs before it could start
+  // (admin report 2026-12-18, games that hang on opening). A module the server did not compile (the
+  // browser-compiler fallback page, and the platform's own shims added after the compile) is still scanned
+  // as text: nothing else knows its imports.
+  var IMPORTS = bundle.imports || null;
   function collectBare() {
     var found = {}, re = /(?:from|import|require\\(|import\\()\\s*['"]([^'"]+)['"]/g;
+    // Skip node: builtins (browser can't load them; vite.config imports land here too) and
+    // root-local Vite specs ('src/…' — they resolve from THIS project's files, never the CDN).
+    function take(raw) { var s = applyAlias(raw); if (s && s.charAt(0) !== '.' && s.charAt(0) !== '/' && s.indexOf('node:') !== 0 && !isLocalRootSpec(s)) found[s] = true; }
     Object.keys(SOURCES).forEach(function (p) {
       // Test, spec and tool-config files never run in the app — their imports are never pre-loaded
       // (see src/lib/previewNonRuntimeFiles.ts).
       if (NON_RUNTIME.test(p)) return;
+      if (IMPORTS && Object.prototype.hasOwnProperty.call(IMPORTS, p)) { IMPORTS[p].forEach(take); return; }
       var src = SOURCES[p] || '', m; re.lastIndex = 0;
-      // Skip node: builtins (browser can't load them; vite.config imports land here too) and
-      // root-local Vite specs ('src/…' — they resolve from THIS project's files, never the CDN).
-      while ((m = re.exec(src))) { var s = applyAlias(m[1]); if (s && s.charAt(0) !== '.' && s.charAt(0) !== '/' && s.indexOf('node:') !== 0 && !isLocalRootSpec(s)) found[s] = true; }
+      while ((m = re.exec(src))) take(m[1]);
     });
     return Object.keys(found);
   }

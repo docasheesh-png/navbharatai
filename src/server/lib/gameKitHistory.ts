@@ -1000,7 +1000,8 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "c3d9593527e73b054c999cd1a01aa0dcf00e1a2b2dc553193acc5069a3a382fe"
   ],
   "src/game/three/humanMesh.ts": [
-    "18020a7aa1b3d5b622436207ceb4d4733a354d7fe9363ff863b18d60e13d0b85"
+    "18020a7aa1b3d5b622436207ceb4d4733a354d7fe9363ff863b18d60e13d0b85",
+    "91a0cfda2a4c631e2d84a0c41a5137dbeef25f6dff1c591fefdc575eea7b5613"
   ],
   "src/game/three/humanoid.ts": [
     "3de226c2c8636dae3e27f2f9f05236ea4c5f990e372ae792a49d9587a9e5d8d0",

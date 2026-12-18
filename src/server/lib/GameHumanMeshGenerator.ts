@@ -634,7 +634,7 @@ export function getHumanBodyShape(m: HumanBodyMetrics): HumanBodyShape {
     const sSeg = m.light ? 8 : 12;
     const shoeRings: RingPoint[][] = [];
     for (const [sy, wx, zBack, zFront, sv] of [
-      [0.0,            footW * 0.96, footLen * 0.30, footLen * 0.68, 0.02],
+      [-0.004,         footW * 0.96, footLen * 0.30, footLen * 0.68, 0.02],
       [shoeH * 0.22,   footW * 1.02, footLen * 0.31, footLen * 0.71, 0.18],
       [shoeH * 0.52,   footW * 0.98, footLen * 0.29, footLen * 0.64, 0.45],
       [shoeH * 0.80,   footW * 0.82, footLen * 0.26, footLen * 0.38, 0.72],

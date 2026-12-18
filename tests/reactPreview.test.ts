@@ -177,7 +177,11 @@ describe('buildReactPreview', () => {
   it('does not invent a stylesheet for a package import, and names a boot crash instead of Script error', () => {
     const files = { ...VITE_REACT_FIXTURE, 'src/main.jsx': VITE_REACT_FIXTURE['src/main.jsx'] + "import 'simplebar/dist/simplebar.css';\n" };
     const html = buildReactPreview(VirtualFileSystem.fromRecord(files));
-    expect(html).not.toContain('"simplebar/dist/simplebar.css"');
+    // No stylesheet MODULE is invented for it. (The page does name the import in its real-imports list — that is what
+    // lets the loader fetch it as a <link> — so the check reads the module map, not the whole page.)
+    const bundle = JSON.parse(/id="__bundle__">([\s\S]*?)<\/script>/.exec(html)![1]) as { modules: Record<string, string> };
+    expect(Object.keys(bundle.modules)).not.toContain('simplebar/dist/simplebar.css');
+    expect(Object.keys(bundle.modules).some((k) => /simplebar/.test(k))).toBe(false);
     expect(html).toContain('bootErrorMessage');
     expect(html).toContain('The browser hid the real reason.');
     expect(html).not.toContain("showError((e && e.message) || 'Script error')");

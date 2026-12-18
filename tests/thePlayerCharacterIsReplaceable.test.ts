@@ -167,14 +167,26 @@ describe('🎨 the look of the kit person', () => {
     expect(starter).toMatch(/\.\.\.\(player \? \{ player \} : \{\}\)/);
     expect(starter).not.toMatch(/applyPlayerChoice\(/);
     const red = HU.createHumanoid({ height: 1.75, shirt: 0x2e5a87, ...{ shirt: 0xff0000, height: 2 } });
-    const colours: number[] = [];
-    // The person is one mesh; the look is in the colour of its vertices (Q-3814).
+    // The person is one SkinnedMesh; the shirt colour lives in its procedural PBR atlas texture (torso band).
+    let torsoRedCount = 0;
+    let torsoBlueCount = 0;
     red.root.traverse((o: any) => {
-      const c = o.geometry?.getAttribute('color');
-      for (let i = 0; c && i < c.count; i++) { const hex = new THREE.Color(c.getX(i), c.getY(i), c.getZ(i)).getHex(); if (!colours.includes(hex)) colours.push(hex); }
+      const tex = o.material?.map;
+      if (!tex?.image?.data) return;
+      const { data, width, height } = tex.image as { data: Uint8Array; width: number; height: number };
+      const y0 = Math.floor(height * 0.12), y1 = Math.floor(height * 0.36);
+      const x0 = Math.floor(width * 0.56), x1 = Math.floor(width * 0.90);
+      for (let y = y0; y < y1; y += 2) {
+        for (let x = x0; x < x1; x += 2) {
+          const i = (y * width + x) * 4;
+          const r = data[i], g = data[i + 1], b = data[i + 2];
+          if (r > 150 && g < 80 && b < 80) torsoRedCount++;
+          if (b > 110 && r < 70) torsoBlueCount++;
+        }
+      }
     });
-    expect(colours).toContain(0xff0000);
-    expect(colours).not.toContain(0x2e5a87);
+    expect(torsoRedCount).toBeGreaterThan(50);
+    expect(torsoBlueCount).toBe(0);
   });
 });
 

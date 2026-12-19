@@ -7809,3 +7809,31 @@ Admin request: when a creator opens their OWN app in App Mart, "Make it yours" (
   reply moves to the next model instead of being shown as an interruption).
 - **Q-3818 ✅ RESOLVED** by #4763 (merged as f1714a3a): a Qubax market try that reached the supplier stays
   booked against the paid caps; locked by `tests/qubaxTransport.test.ts` (reverted-and-failed, 3 tests).
+
+## 2026-12-18 — Why a built game hangs when it is OPENED, measured; four root causes fixed (admin: "games open karne par hang hote hai, mobile me theek se open nahi hote")
+
+**Ask:** games built here hang on opening and do not open properly on a phone, while PUBG / Free Fire open easily.
+**This class has come back.** The 2026-12-13 autopsy fixed the play-time cost (Q-3813, Q-3814) and left the opening path as
+Q-3815 / Q-3816, "read from the code, not yet measured". This entry is that measurement.
+**Method:** the open-world starter exactly as the kit seed writes it (city, town, village), rendered by the real
+`renderPreview` (the page App Mart and the builder's preview both serve), opened in headless Chromium with a Pixel 5 profile,
+CPU slowed 4x, a local stand-in for `/api/esm`, and the third-party CDNs answering fast, slowly (800 ms) or never.
+**Found and fixed (Q-3819 to Q-3822):**
+1. The loader read English as imports. Five "packages" such as `" + url); return false; …"` and `"from"` were asked of
+   esm.sh and esm.run, three rungs each, and the app waited for all of them. CDN never answering: no game after 40 s
+   (the budget is 180 s a package). After: no outside request, canvas in 1.5–1.9 s in every case.
+   Root: the list came from a regular expression over source text. Now from the syntax tree, in the server compile.
+2. No open-world game was ever baked: limit 2.0 MB, kit 2.2 MB. Every first open on each instance compiled ~4 s on the
+   server's only thread. Limit is now 4.5 MB and is tested against the kit's own plan.
+3. The page shipped comments and layout: 2.68 MB → 1.64 MB (gzip 754 KB → 467 KB).
+4. A bake existed only after a publish; a runtime change (every preview fix) silently unbaked every app. An open that
+   compiled now keeps the page. This also moves the games already in App Mart to the new page without a re-publish.
+**Class:** a decision made by reading text as if it were structure (1), and a limit set without looking at what the
+platform itself produces (2).
+**Siblings looked at:** `VuePreview.ts` builds its list from package.json, not from text. The builder preview and the admin
+preview use the same `renderPreview`, so they get 1 and 3. The browser-compiler fallback page still scans text (Q-3824).
+**Not fixed, recorded:** Q-3815 (the 2 s freeze building the world — the largest freeze left; kit change), Q-3816 (still not
+a production bundle), Q-3817, Q-3823 (the compile holds the server thread), Q-3825 (unreached packages still downloaded),
+Q-3826 (no real phone, no production network: BLOCKED on the admin's check).
+**Honest limit:** the comparison with PUBG / Free Fire is a native app with its files already on the phone; a web game
+downloads its code on open. The fixes here remove waits that had no reason to exist; they do not make a browser a native engine.

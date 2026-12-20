@@ -221,7 +221,23 @@ describe('Qubax tries the top three eligible models on one turn', () => {
     const result = await runApprovedQubaxChat({ db: db as unknown as Firestore, uid: 'signed-in-user', requestId: 'turn-hi', privateTurn: false, healthTurn: false,
       body: { messages: hindi, max_tokens: 128, stream: false }, signal: new AbortController().signal, reserve }, env);
     expect(result).toMatchObject({ kind: 'response', model: 'second', content: 'आपका नाम मीरा है।' });
-    expect(release).toHaveBeenCalledOnce();
+    // The English reply was generated and billed: its hold stays booked, it is not released to zero.
+    expect(release).not.toHaveBeenCalled();
+  });
+  // A try that reached the supplier and was not refused there may be billed, so its hold is KEPT. Only a
+  // non-2xx refusal (nothing generated) is released. Releasing billed tries let them vanish from the caps.
+  it('keeps a billed try booked: a reply cut at its length limit, then the next model answers', async () => {
+    const cut = new Response(JSON.stringify({ model: 'best', choices: [{ index: 0, message: { content: 'Mee' }, finish_reason: 'length' }], usage: { prompt_tokens: 20, completion_tokens: 2 } }), { headers: { 'content-type': 'application/json' } });
+    network.mockResolvedValueOnce(cut).mockResolvedValueOnce(reply('second', 'Meera.'));
+    const sent = await send([choice('best', 10_000, 100), choice('second', 9_000, 100)]);
+    expect(sent.result).toMatchObject({ kind: 'response', model: 'second' });
+    expect(sent.release).not.toHaveBeenCalled(); expect(sent.reserve).toHaveBeenCalledTimes(2);
+  });
+  it('keeps a try booked when the response was lost after dispatch (the supplier may still bill it)', async () => {
+    network.mockRejectedValueOnce(new TypeError('socket hang up')).mockResolvedValueOnce(reply('second', 'Meera.'));
+    const sent = await send([choice('best', 10_000, 100), choice('second', 9_000, 100)]);
+    expect(sent.result).toMatchObject({ kind: 'response', model: 'second' });
+    expect(sent.release).not.toHaveBeenCalled();
   });
   it('stops after three failures and does not keep the holds', async () => {
     network.mockResolvedValue(failed());

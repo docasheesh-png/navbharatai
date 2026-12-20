@@ -58,7 +58,6 @@ export interface PreviewCompileResult {
 // Extensions the in-browser preview compiles via Babel (mirror of ReactPreview.ts SOURCE_EXT).
 const COMPILABLE = /\.(tsx?|jsx?|mjs)$/;
 const TS = /\.tsx?$/;
-const TSX = /\.tsx$/;
 const DTS = /\.d\.ts$/;
 
 /**
@@ -67,11 +66,12 @@ const DTS = /\.d\.ts$/;
  */
 export function previewBabelPresets(path: string): unknown[] {
   const isTs = TS.test(path);
-  const isTsx = TSX.test(path);
+  // Babel 8 removed isTSX, allExtensions and allowDeclareFields. The filename decides TSX,
+  // and declare class fields are always accepted. Passing the old options throws.
   return isTs
     ? [
         ['react', { runtime: 'automatic', development: true }],
-        ['typescript', { isTSX: isTsx, allExtensions: true, allowDeclareFields: true }],
+        ['typescript', {}],
       ]
     : [['react', { runtime: 'automatic', development: true }]];
 }

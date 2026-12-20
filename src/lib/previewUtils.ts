@@ -154,8 +154,8 @@ export const PREVIEW_BOOTSTRAP = `
     if(/\\.css$/.test(path)){injectCss(src);cache[path]={exports:{}};return cache[path].exports;}
     if(/\\.json$/.test(path)){cache[path]={exports:JSON.parse(src)};return cache[path].exports;}
     if(/\\.(png|jpe?g|gif|webp|svg|bmp|ico|avif)$/.test(path)){cache[path]={exports:{default:src,__esModule:true}};return cache[path].exports;}
-    var isTs=/\\.tsx?$/.test(path),isTsx=/\\.tsx$/.test(path);
-    var presets=isTs?[['react',{runtime:'automatic'}],['typescript',{isTSX:isTsx,allExtensions:true,allowDeclareFields:true}]]:[['react',{runtime:'automatic'}]];
+    var isTs=/\\.tsx?$/.test(path);
+    var presets=isTs?[['react',{runtime:'automatic'}],['typescript',{}]]:[['react',{runtime:'automatic'}]];
     // Replace import.meta.* — not valid inside new Function() (non-module context)
     src=src.replace(/import\\.meta\\.env\\b/g,'(window.__importMetaEnv__||{})');
     src=src.replace(/import\\.meta\\.url\\b/g,'location.href');
@@ -218,7 +218,7 @@ export const PREVIEW_BOOTSTRAP = `
     try{
       // Primary compiler is self-hosted (same-origin <script src> in <head>). If that
       // failed, fall back through multiple CDNs before giving up.
-      var babelCdns=['https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js','https://unpkg.com/@babel/standalone@7.26.4/babel.min.js','https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.26.4/babel.min.js'];
+      var babelCdns=['https://cdn.jsdelivr.net/npm/@babel/standalone@8.1.8/babel.min.js','https://unpkg.com/@babel/standalone@8.1.8/babel.min.js','https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/8.1.8/babel.min.js'];
       for(var bi=0;bi<babelCdns.length&&typeof Babel==='undefined';bi++){await loadScript(babelCdns[bi]);}
       if(typeof Babel==='undefined'){window.__nbLoading=false;fail('Could not load the preview compiler (network blocked?). Check internet connection.');return;}
       var bare;try{bare=collectBare();}catch(ce){bare=[];}

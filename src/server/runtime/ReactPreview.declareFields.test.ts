@@ -10,10 +10,10 @@ import { VirtualFileSystem } from '../project/ProjectModel';
 // — but when the user opened the IN-BROWSER Babel preview it white-screened:
 //   "Compile src/ErrorBoundary.tsx: The 'declare' modifier is only allowed when the 'allowDeclareFields'
 //    option of @babel/plugin-transform-typescript or @babel/preset-typescript is enabled."
-// Root cause: our in-browser preview's Babel preset-typescript omitted allowDeclareFields, so it rejected
-// a `declare` class field that tsc + vite/esbuild accept — a compiler divergence that shipped a broken
-// preview as verified. Fix: allowDeclareFields:true in BOTH the server builder (ReactPreview.ts) and the
-// client builder (previewUtils.ts). These tests lock the exact failure so the class can never return.
+// Babel 7 needed allowDeclareFields for that code. Babel 8 accepts declare class fields by default and
+// throws if the old isTSX, allExtensions or allowDeclareFields options are passed. These tests lock the
+// behaviour that matters: the reported ErrorBoundary still compiles, and both preview builders emit a
+// typescript preset Babel 8 will accept.
 
 // The exact code from the report — a class component with `declare` type-only fields.
 const ERROR_BOUNDARY_TSX = `import React from 'react';
@@ -29,17 +29,15 @@ class ErrorBoundary extends React.Component<Props, State> {
 }
 export default ErrorBoundary;`;
 
-// The precise preset shape each builder feeds to Babel (typescript preset with allowDeclareFields).
-const TS_PRESET_WITH_FLAG = ['typescript', { isTSX: true, allExtensions: true, allowDeclareFields: true }];
-const TS_PRESET_WITHOUT_FLAG = ['typescript', { isTSX: true, allExtensions: true }];
+const TS_PRESET = ['typescript', {}];
 
-describe('in-browser preview — Babel tolerates `declare` class fields (allowDeclareFields)', () => {
-  it('the EXACT reported code compiles cleanly WITH allowDeclareFields, erasing the type-only fields', () => {
+describe('in-browser preview — Babel tolerates `declare` class fields', () => {
+  it('the EXACT reported code compiles cleanly, erasing the type-only fields', () => {
     let code = '';
     expect(() => {
       code = (Babel as any).transform(ERROR_BOUNDARY_TSX, {
         filename: 'src/ErrorBoundary.tsx',
-        presets: [['react', { runtime: 'automatic' }], TS_PRESET_WITH_FLAG],
+        presets: [['react', { runtime: 'automatic' }], TS_PRESET],
         plugins: ['transform-modules-commonjs'],
         sourceType: 'module',
       }).code;
@@ -48,15 +46,15 @@ describe('in-browser preview — Babel tolerates `declare` class fields (allowDe
     expect(code).not.toContain('declare');
   });
 
-  it('WITHOUT the flag Babel throws the exact error the user saw (encodes the failure)', () => {
+  it('the removed Babel 7 typescript options throw, so a builder must not pass them', () => {
     expect(() => {
       (Babel as any).transform(ERROR_BOUNDARY_TSX, {
         filename: 'src/ErrorBoundary.tsx',
-        presets: [['react', { runtime: 'automatic' }], TS_PRESET_WITHOUT_FLAG],
+        presets: [['react', { runtime: 'automatic' }], ['typescript', { isTSX: true, allExtensions: true, allowDeclareFields: true }]],
         plugins: ['transform-modules-commonjs'],
         sourceType: 'module',
       });
-    }).toThrow(/allowDeclareFields/);
+    }).toThrow(/allowDeclareFields|isTSX|allExtensions/);
   });
 });
 
@@ -69,14 +67,18 @@ const DECLARE_FIELD_APP = {
     "import ErrorBoundary from './ErrorBoundary';\nimport App from './App';\nexport default function boot(){ return App; }",
 };
 
-describe('both preview builders emit allowDeclareFields in the typescript preset', () => {
-  it('server builder (buildReactPreview) sets allowDeclareFields:true', () => {
+describe('both preview builders emit a Babel 8 typescript preset', () => {
+  it('server builder (buildReactPreview) does not pass the removed options', () => {
     const html = buildReactPreview(VirtualFileSystem.fromRecord(DECLARE_FIELD_APP));
-    expect(html).toContain('allowDeclareFields');
+    expect(html).toContain("['typescript', {}]");
+    expect(html).not.toContain('allowDeclareFields');
+    expect(html).not.toContain('allExtensions');
   });
 
-  it('client builder (buildSourceAppPreview) sets allowDeclareFields:true', () => {
+  it('client builder (buildSourceAppPreview) does not pass the removed options', () => {
     const html = buildSourceAppPreview(DECLARE_FIELD_APP);
-    expect(html).toContain('allowDeclareFields');
+    expect(html).toContain("['typescript',{}]");
+    expect(html).not.toContain('allowDeclareFields');
+    expect(html).not.toContain('allExtensions');
   });
 });

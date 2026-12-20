@@ -88,7 +88,7 @@
     "jszip": "^3.10.2",
     "libsodium-wrappers": "^0.8.4",
     "lucide-react": "^1.61.0",
-    "mammoth": "^1.13.0",
+    "mammoth": "^1.13.1",
     "motion": "^12.43.0",
     "node-forge": "^1.4.2",
     "openai": "^7.65.0",

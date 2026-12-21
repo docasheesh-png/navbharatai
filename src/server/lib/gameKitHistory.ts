@@ -996,6 +996,13 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
   "src/game/three/healthbar.ts": [
     "c05bd26586eedd4d562144678968440d2e71cbd7bef35270955af82f94c1b542"
   ],
+  "src/game/three/humanAtlas.ts": [
+    "c3d9593527e73b054c999cd1a01aa0dcf00e1a2b2dc553193acc5069a3a382fe"
+  ],
+  "src/game/three/humanMesh.ts": [
+    "18020a7aa1b3d5b622436207ceb4d4733a354d7fe9363ff863b18d60e13d0b85",
+    "91a0cfda2a4c631e2d84a0c41a5137dbeef25f6dff1c591fefdc575eea7b5613"
+  ],
   "src/game/three/humanoid.ts": [
     "3de226c2c8636dae3e27f2f9f05236ea4c5f990e372ae792a49d9587a9e5d8d0",
     "c305ea5884c401bffe55eafb360752ea3b2fb9f7124107a5a0c4c9ff1953d5e9",
@@ -1011,7 +1018,9 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "6e8f39fbee158b078c1d7a534e2f8beccbd88a10afff79fd6cad913c09250b95",
     "a274b8462733d04bbe83ae67eaeb6348b648b4e807b9c27a2b92ab69ec6157c2",
     "60026eab57c3771a59d9352ae0d2f3fd56a6a7855656280135b86ab915f394ff",
-    "937c2935714161398953db4d52dd1735782a4e89bac72eb4379474194f3e1e60"
+    "937c2935714161398953db4d52dd1735782a4e89bac72eb4379474194f3e1e60",
+    "99f7955ae336e68c793f8d074fe0b8ac83d5f6e1db5ff9e69ed7eb0bd607c9cc",
+    "d88c250cc333b91701215387584156e4dd6f345861eee3d902853290d64e4472"
   ],
   "src/game/three/lighting.ts": [
     "7b1f89bdc9398b48a10fcc2fd1fb77a9577a2925dee1e14120857e5ac3e8be96"

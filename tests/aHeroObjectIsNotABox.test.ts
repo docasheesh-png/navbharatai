@@ -137,15 +137,28 @@ describe('the human is a body, not stacked blocks', () => {
       // One person is ONE skinned mesh (Q-3814): its parts are told apart by the colour of their vertices.
       expect(parts, 'one draw call for the whole person').toHaveLength(1);
       expect((parts[0] as THREE.SkinnedMesh).isSkinnedMesh).toBe(true);
-      // The eyes are on the FRONT of the head (+Z), like every model in the library.
-      const pos = parts[0].geometry.getAttribute('position'), col = parts[0].geometry.getAttribute('color');
-      const eye = new THREE.Color(0x1a1410), at = new THREE.Vector3(), eyes = new THREE.Box3();
+      // The eyes are painted on the face atlas and mapped onto the FRONT of the head (+Z).
+      const mesh = parts[0] as THREE.SkinnedMesh;
+      const mat = mesh.material as THREE.MeshStandardMaterial;
+      expect(mat.map, 'the face is an atlas').toBeTruthy();
+      const img = (mat.map as THREE.DataTexture).image as { data: Uint8Array; width: number; height: number };
+      const px = (u: number, v: number) => {
+        const x = Math.min(img.width - 1, Math.max(0, Math.floor(u * img.width)));
+        const y = Math.min(img.height - 1, Math.max(0, Math.floor(v * img.height)));
+        const o = (y * img.width + x) * 4;
+        return [img.data[o], img.data[o + 1], img.data[o + 2]];
+      };
+      const cheek = px(0.25 + 0.045, 0.5 + 0.43 * 0.5);
+      const eyePupil = px((0.5 + 0.058) * 0.5, 0.5 + 0.505 * 0.5);
+      expect(cheek[0] - eyePupil[0], 'the head has eyes').toBeGreaterThan(60);
+      const pos = mesh.geometry.getAttribute('position'), uv = mesh.geometry.getAttribute('uv');
+      let frontEye = false;
       for (let i = 0; i < pos.count; i++) {
-        if (Math.abs(col.getX(i) - eye.r) > 1e-4 || Math.abs(col.getY(i) - eye.g) > 1e-4 || Math.abs(col.getZ(i) - eye.b) > 1e-4) continue;   // the hair is one shade off
-        if (pos.getY(i) > H * 0.8) eyes.expandByPoint(at.fromBufferAttribute(pos, i));   // the shoes are dark too; the eyes are in the head
+        if (pos.getY(i) <= H * 0.8 || pos.getZ(i) <= H * 0.02) continue;
+        const u = uv.getX(i), v = uv.getY(i);
+        if (Math.abs(u - (0.5 + 0.058) * 0.5) < 0.03 && Math.abs(v - (0.5 + 0.505 * 0.5)) < 0.03) frontEye = true;
       }
-      expect(eyes.isEmpty(), 'the head has eyes').toBe(false);
-      expect(eyes.getCenter(new THREE.Vector3()).z, 'the eyes are in front of the middle of the head').toBeGreaterThan(H * 0.02);
+      expect(frontEye, 'the eyes are in front of the middle of the head').toBe(true);
     }
   });
 

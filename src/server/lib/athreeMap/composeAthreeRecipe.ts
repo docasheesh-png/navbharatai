@@ -18,7 +18,7 @@ export function composeAthreeRecipe(world: Recipe, models: Recipe): Recipe {
   if(path in files && files[path]!==source)throw new Error('Conflicting recipe source: '+path);
   files[path]=source;
  }
- for(const path of ['src/game/athree/index.ts','src/game/three/objects.ts','src/game/three/humanoid.ts','src/game/three/surfaces.ts','src/game/three/collision.ts','src/game/three/buildings.ts','src/game/three/materials.ts']) {
+ for(const path of ['src/game/athree/index.ts','src/game/three/objects.ts','src/game/three/humanAtlas.ts','src/game/three/humanMesh.ts','src/game/three/humanoid.ts','src/game/three/surfaces.ts','src/game/three/collision.ts','src/game/three/buildings.ts','src/game/three/materials.ts']) {
   if(!files[path])throw new Error('Required original recipe dependency missing: '+path);
  }
  const additions:Record<string,string>={

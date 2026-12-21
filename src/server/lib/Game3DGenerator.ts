@@ -29,6 +29,8 @@
 // PURE builder → the caller writes the files. The generated code imports three; the generator does not.
 
 import { GAME_DENTS, GAME_DENTS_PATH } from './GameDentsGenerator';
+import { GAME_HUMAN_ATLAS, GAME_HUMAN_ATLAS_PATH } from './GameHumanAtlasGenerator';
+import { GAME_HUMAN_MESH, GAME_HUMAN_MESH_PATH } from './GameHumanMeshGenerator';
 import { GAME_BUILDINGS } from './GameBuildingGenerator';
 import { GAME_REALISM, GAME_REALISM_PATH } from './GameRealismGenerator';
 import { GAME_ROOMS, GAME_ROOMS_PATH } from './GameRoomsGenerator';
@@ -2456,7 +2458,16 @@ export function healthBarCount(): number { return bars.size; }
 `;
 
 const HUMANOID = `import * as THREE from 'three';
-import { mergeGeometries } from './surfaces';
+import { geometryTier, mergeGeometries } from './surfaces';
+import { getHumanAtlas, type HumanAge, type HumanFacialHair, type HumanGender, type HumanHairStyle, type HumanHeadwear, type HumanOutfit } from './humanAtlas';
+import { getHumanBodyShape } from './humanMesh';
+
+export type { HumanAge, HumanFacialHair, HumanGender, HumanHairStyle, HumanHeadwear, HumanOutfit };
+
+/** Kill switch: realistic sculpted + PBR textured human is default ON; pass realistic: false or setRealisticHuman(false) for legacy body. */
+let REALISTIC_HUMAN_ON = true;
+export function setRealisticHuman(on: boolean): void { REALISTIC_HUMAN_ON = !!on; }
+export function realisticHumanEnabled(): boolean { return REALISTIC_HUMAN_ON; }
 
 export interface HumanoidOptions {
   /** Total height in world units. Everything else is derived from it. Default 1.8 (an adult). */
@@ -2468,6 +2479,15 @@ export interface HumanoidOptions {
   hair?: number;
   /** Slimmer or heavier build. 1 is average; 0.85 slight, 1.2 heavy. */
   build?: number;
+  gender?: HumanGender;
+  age?: HumanAge;
+  hairStyle?: HumanHairStyle;
+  facialHair?: HumanFacialHair;
+  outfit?: HumanOutfit;
+  eyeColor?: number;
+  headwear?: HumanHeadwear;
+  /** Default true (realistic sculpted + textured 1-draw-call body); false restores the legacy flat-colour body. */
+  realistic?: boolean;
 }
 
 export interface Humanoid {
@@ -2653,6 +2673,60 @@ function weldBody(root: THREE.Group, bones: THREE.Object3D[], colours: THREE.Col
   body.bind(new THREE.Skeleton(bones as unknown as THREE.Bone[]));
   // A ray (a bullet, the aim, the camera) meets the box of each part where the joint has it NOW: sixteen box tests, where
   // three's own skinned raycast would pose every triangle of the body on the CPU for every ray that passes near.
+  const boxes = shape.boxes;
+  body.raycast = (raycaster: THREE.Raycaster, hits: THREE.Intersection[]) => {
+    let best = Infinity;
+    for (const b of boxes) {
+      const joint = bones[b.bone];
+      hitRay.copy(raycaster.ray).applyMatrix4(hitInverse.copy(joint.matrixWorld).invert());
+      if (!hitRay.intersectBox(b.box, hitPoint)) continue;
+      const d = hitPoint.applyMatrix4(joint.matrixWorld).distanceTo(raycaster.ray.origin);
+      if (d < best) best = d;
+    }
+    if (best === Infinity || best < raycaster.near || best > raycaster.far) return;
+    const point = raycaster.ray.at(best, new THREE.Vector3());
+    const toBody = new THREE.Matrix3().setFromMatrix4(hitInverse.copy(body.matrixWorld).invert());
+    const facing = raycaster.ray.direction.clone().negate().applyMatrix3(toBody).normalize();
+    hits.push({ distance: best, point, object: body, face: { a: 0, b: 0, c: 0, normal: facing, materialIndex: 0 } });
+  };
+  return body;
+}
+
+function buildRealisticBody(
+  root: THREE.Group,
+  bones: THREE.Object3D[],
+  metrics: Parameters<typeof getHumanBodyShape>[0],
+  atlasSpec: Parameters<typeof getHumanAtlas>[0],
+): THREE.SkinnedMesh {
+  const shape = getHumanBodyShape(metrics);
+  const atlas = getHumanAtlas(atlasSpec);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', shape.position);
+  geometry.setAttribute('normal', shape.normal);
+  geometry.setAttribute('uv', shape.uv);
+  geometry.setAttribute('color', shape.color);
+  geometry.setAttribute('skinIndex', shape.skinIndex);
+  geometry.setAttribute('skinWeight', shape.skinWeight);
+  geometry.setIndex(shape.index);
+  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, metrics.H / 2, 0), metrics.H * 1.3);
+  geometry.boundingBox = shape.bounds.clone();
+  const material = new THREE.MeshStandardMaterial({
+    map: atlas.map,
+    normalMap: atlas.normalMap,
+    normalScale: new THREE.Vector2(0.75, 0.75),
+    roughnessMap: atlas.roughnessMap,
+    roughness: 1.0,
+    metalness: 0.04,
+    vertexColors: true,
+  });
+  const body = new THREE.SkinnedMesh(geometry, material);
+  body.name = 'body';
+  body.castShadow = true;
+  body.receiveShadow = true;
+  body.boundingSphere = geometry.boundingSphere.clone();
+  body.boundingBox = geometry.boundingBox.clone();
+  root.add(body);
+  body.bind(new THREE.Skeleton(bones as unknown as THREE.Bone[]));
   const boxes = shape.boxes;
   body.raycast = (raycaster: THREE.Raycaster, hits: THREE.Intersection[]) => {
     let best = Infinity;
@@ -2932,6 +3006,15 @@ export function reachWith(upper: THREE.Object3D, lower: THREE.Object3D, end: THR
 export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
   const H = options.height ?? 1.8;
   const build = options.build ?? 1;
+  const useRealistic = options.realistic !== undefined ? options.realistic : REALISTIC_HUMAN_ON;
+  const gender: HumanGender = options.gender ?? 'male';
+  const age: HumanAge = options.age ?? (H < 1.38 ? 'child' : 'adult');
+  const hairStyle: HumanHairStyle = options.hairStyle ?? (gender === 'female' ? 'long' : 'short');
+  const facialHair: HumanFacialHair = options.facialHair ?? 'none';
+  const outfit: HumanOutfit = options.outfit ?? 'jacket';
+  const headwear: HumanHeadwear = options.headwear ?? 'none';
+  const eyeColor = options.eyeColor ?? 0x3b2616;
+  const light = geometryTier() === 'light';
   const disposables: Array<{ dispose: () => void }> = [];
 
   const mat = (color: number, roughness: number) => {
@@ -2957,18 +3040,31 @@ export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
 
   // The ratios. These numbers are the character. torsoH is crotch → base of the neck: with the neck
   // and the head on top it lands the crown at H (it was 0.30·H, which left a 1.8 m figure 1.66 m tall).
-  const headH = H / 7.5;
-  const legH = H * 0.47;
-  const thighH = legH * 0.52;
-  const shinH = legH - thighH;
-  const torsoH = H * 0.35;
-  const neckLen = headH * 0.18;
-  const armH = H * 0.44;
-  const upperArmH = armH * 0.47;
-  const foreArmH = armH - upperArmH;
+  const headH = useRealistic && age === 'child' ? H / 5.8 : H / 7.5;
+  let legH = H * 0.47;
+  let thighH = legH * 0.52;
+  let shinH = legH - thighH;
+  let torsoH = H * 0.35;
+  let neckLen = headH * 0.18;
+  let armH = H * 0.44;
+  let upperArmH = armH * 0.47;
+  let foreArmH = armH - upperArmH;
   const shoulderW = H * 0.115 * build;
   const hipW = H * 0.085 * build;
   const limbT = H * 0.055 * build;
+  // A child's head is larger (H/5.8). With the adult leg and torso the sculpted crown lands above H.
+  // Shorten the body under the head so the bald crown stays at 0.99·H and hair still fits the 3% band.
+  if (useRealistic && age === 'child') {
+    const baldCrown = legH + torsoH * 1.05 + neckLen + headH * 0.97;
+    const target = H * 0.99;
+    if (baldCrown > target) {
+      const body = legH + torsoH * 1.05 + neckLen;
+      const fitted = Math.max(0.2 * H, target - headH * 0.97);
+      const s = fitted / body;
+      legH *= s; thighH *= s; shinH *= s; torsoH *= s; neckLen *= s;
+      armH *= s; upperArmH *= s; foreArmH *= s;
+    }
+  }
 
   const root = new THREE.Group();
   const hips = new THREE.Group();
@@ -3095,13 +3191,25 @@ export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
   const left = arm(-RIGHT), right = arm(RIGHT);
   const leftLeg = leg(-RIGHT), rightLeg = leg(RIGHT);
 
-  // Every part above becomes one skinned mesh on these joints (weldBody): one draw call for the whole person.
-  const partMaterials = [skinM, shirtM, trouserM, shoeM, hairM, eyeM];
-  const body = weldBody(
-    root,
-    [hips, spine, chest, neck, head, left.shoulder, left.elbow, right.shoulder, right.elbow, leftLeg.hip, leftLeg.knee, rightLeg.hip, rightLeg.knee],
-    partMaterials.map((m) => m.color), partMaterials, H + '|' + build, H,
-  );
+  const bones = [hips, spine, chest, neck, head, left.shoulder, left.elbow, right.shoulder, right.elbow, leftLeg.hip, leftLeg.knee, rightLeg.hip, rightLeg.knee];
+  let body: THREE.SkinnedMesh;
+  if (useRealistic) {
+    // Discard temporary legacy meshes before binding the single sculpted anatomical SkinnedMesh (1 draw call).
+    const legacyParts: THREE.Mesh[] = [];
+    root.traverse((o) => { if ((o as THREE.Mesh).isMesh) legacyParts.push(o as THREE.Mesh); });
+    for (const part of legacyParts) { part.removeFromParent(); part.geometry.dispose(); }
+    root.updateWorldMatrix(true, true);
+    body = buildRealisticBody(
+      root,
+      bones,
+      { H, build, gender, age, hairStyle, headwear, outfit, rightX: RIGHT, light, headH, legH, thighH, shinH, torsoH, neckLen, upperArmH, foreArmH, shoulderW, hipW, limbT },
+      { skin: options.skin ?? 0xc99a6b, hair: options.hair ?? 0x1b1410, shirt: options.shirt ?? 0x35506b, trousers: options.trousers ?? 0x2a2f3a, shoes: options.shoes ?? 0x14161a, eyeColor, gender, age, hairStyle, facialHair, outfit, headwear, size: light ? 256 : 512 },
+    );
+  } else {
+    // Every part above becomes one skinned mesh on these joints (weldBody): one draw call for the whole person.
+    const partMaterials = [skinM, shirtM, trouserM, shoeM, hairM, eyeM];
+    body = weldBody(root, bones, partMaterials.map((m) => m.color), partMaterials, H + '|' + build, H);
+  }
   disposables.push(body.geometry, body.material as THREE.Material, body.skeleton);
 
   let phase = 0;
@@ -8096,6 +8204,8 @@ const FILES: Record<string, string> = {
   // nothing to reflect (environment), no surface detail (surfaces), and a capsule for a body (humanoid).
   'src/game/three/environment.ts': ENVIRONMENT,
   'src/game/three/surfaces.ts': SURFACES,
+  [GAME_HUMAN_ATLAS_PATH]: GAME_HUMAN_ATLAS,
+  [GAME_HUMAN_MESH_PATH]: GAME_HUMAN_MESH,
   'src/game/three/humanoid.ts': HUMANOID,
   'src/game/three/healthbar.ts': HEALTH_BAR,
   'src/game/three/race.ts': RACE,
@@ -8120,7 +8230,7 @@ const FILES: Record<string, string> = {
 };
 
 export const GAME_3D_MODULES: readonly string[] = [
-  'buildings', 'realism', 'rooms', 'renderer', 'lighting', 'materials', 'camera', 'world', 'collision', 'groundcontact', 'environment', 'surfaces', 'humanoid', 'healthbar', 'race', 'markers', 'objects', 'atmosphere', 'splitscreen', 'flight', 'breakable', 'city', 'citytraffic', 'citypeople', 'physics', 'dents',
+  'buildings', 'realism', 'rooms', 'renderer', 'lighting', 'materials', 'camera', 'world', 'collision', 'groundcontact', 'environment', 'surfaces', 'humanatlas', 'humanmesh', 'humanoid', 'healthbar', 'race', 'markers', 'objects', 'atmosphere', 'splitscreen', 'flight', 'breakable', 'city', 'citytraffic', 'citypeople', 'physics', 'dents',
 ];
 
 /**
@@ -8170,6 +8280,10 @@ export function generateGame3D(include?: string[]): Game3DResult {
     // objects.ts imports surfaces.ts directly, and surfaces then pulls environment in above — so an
     // object asked for on its own still arrives with something to be made of and something to reflect.
     // objects.ts AND humanoid.ts import surfaces.ts (the detail tier, the one shared merge).
+    if (files['src/game/three/humanoid.ts']) {
+      files[GAME_HUMAN_ATLAS_PATH] = FILES[GAME_HUMAN_ATLAS_PATH];
+      files[GAME_HUMAN_MESH_PATH] = FILES[GAME_HUMAN_MESH_PATH];
+    }
     if (files['src/game/three/objects.ts'] || files['src/game/three/humanoid.ts']) {
       files['src/game/three/surfaces.ts'] = FILES['src/game/three/surfaces.ts'];
       files['src/game/three/environment.ts'] = FILES['src/game/three/environment.ts'];

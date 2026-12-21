@@ -109,9 +109,20 @@ export const UPLOAD_FEE_INR = 0;
  * most CPU to compile and then produces a page too large for the 1 MiB document the bake lives in, so
  * the work is spent and thrown away. Skipping is not a degradation — the serve-time compile that
  * every app used before the bake existed is still there and still correct.
+ *
+ * 🔴 THE CAP WAS BELOW THE PLATFORM'S OWN GAME (admin report 2026-12-18: "games open karne par hang hote hai"). It was
+ * 2 MB of source. The kit the platform itself lays down for an open-world game (GTA / PUBG style) is 2.2 MB before the user
+ * has written a line, so no such game was ever baked: every first open on every server instance read every file and
+ * compiled for about four seconds with the instance's only thread held, before the phone received a byte. The cap's own
+ * reason is the 1 MiB document, and that page fits it (gzip about 0.2 of the source once the compile drops comments and
+ * layout). `tests/aBigGameIsBakedNotCompiledOnOpen.test.ts` keeps the kit's game under both limits.
  */
-export const BAKE_MAX_SOURCE_BYTES = 2_000_000;
+export const BAKE_MAX_SOURCE_BYTES = 4_500_000;
 export const BAKE_MAX_SOURCE_FILES = 400;
+/** Whether an app of this size is baked. One rule for the publish and for the open that finds no usable bake. PURE. */
+export function bakeWorthTrying(sizeBytes: number, fileCount: number): boolean {
+  return sizeBytes <= BAKE_MAX_SOURCE_BYTES && fileCount <= BAKE_MAX_SOURCE_FILES;
+}
 
 /**
  * The largest listing icon a store record may carry, as data-URL characters.
@@ -980,7 +991,7 @@ export function registerNavStoreRoutes(app: Express): void {
       const hdrHost = req.get('host');
       const bakeOrigin = hdrHost ? `${(req.headers['x-forwarded-proto'] as string) || req.protocol || 'https'}://${hdrHost}` : undefined;
       const bakeAfterResponse = (): void => {
-        if (record.sizeBytes > BAKE_MAX_SOURCE_BYTES || record.fileCount > BAKE_MAX_SOURCE_FILES) return;
+        if (!bakeWorthTrying(record.sizeBytes, record.fileCount)) return;
         // setImmediate, not a bare call: the response is flushed on this tick, so this runs strictly
         // after the user already has their answer.
         setImmediate(() => {
@@ -1118,6 +1129,11 @@ export function registerNavStoreRoutes(app: Express): void {
           : null;
         if (baked) compiled = { html: withStoreAppId(baked, found.id), kind: 'web' };
       }
+      // A page compiled HERE had no usable bake: the app was published before bakes covered its size, or a platform release
+      // changed the runtime that made its bake. It is kept after the answer is sent, so that one open pays the compile
+      // and the next open on any instance does not (bakes were written only at publish, so such an app stayed slow until
+      // its creator published again).
+      let bakeLater: (() => void) | null = null;
       if (!compiled) {
         const files = await getWebAppFiles(found.id);
         if (Object.keys(files).length === 0) return res.status(404).json({ error: 'This app has no published files.' });
@@ -1129,6 +1145,11 @@ export function registerNavStoreRoutes(app: Express): void {
         // so a store app can never read the platform's storage or tokens.
         const html = renderPreview(vfs, origin, `store-${found.id}`);
         compiled = { html: withStoreAppId(html, found.id), kind: 'web' };
+        const sourceBytes = Object.values(files).reduce((n, c) => n + Buffer.byteLength(c, 'utf8'), 0);
+        if (bakeWorthTrying(sourceBytes, Object.keys(files).length)) {
+          const version = found.version;
+          bakeLater = () => { void saveWebAppBakedPage(found.id, version, html).catch((e) => logStoreError('web/open bake', e)); };
+        }
       }
       // One L1 write for BOTH sources (baked doc or live compile), so a hot app costs zero reads.
       if (!webPlayerCache.has(cacheKey)) {
@@ -1145,6 +1166,7 @@ export function registerNavStoreRoutes(app: Express): void {
       const apiOrigin = storeApiOrigin(req.headers as Record<string, string | string[] | undefined>, req.protocol);
       // The page's public/ folder (its 3D models and sounds) — storePublicFiles.ts. Reads the two globals above, so it goes last.
       res.json({ html: withPublicFiles(withApiOrigin(withNavDataAccess(compiled.html, found), apiOrigin)), name: found.name });
+      if (bakeLater) setImmediate(bakeLater);
     } catch (e) {
       logStoreError('web/open', e);
       res.status(502).json({ error: 'Could not open that app.' });

@@ -122,13 +122,19 @@ describe('checkPreviewCompiles — faithful in-browser Babel dry-compile', () =>
 });
 
 describe('previewBabelPresets — matches the in-browser transform config', () => {
-  it('a .tsx file gets the typescript preset with allowDeclareFields + isTSX', () => {
+  it('a .tsx file gets the typescript preset without the options Babel 8 removed', () => {
     const presets = previewBabelPresets('src/App.tsx') as Array<[string, Record<string, unknown>]>;
     const ts = presets.find((p) => p[0] === 'typescript');
     expect(ts).toBeTruthy();
-    expect(ts![1].allowDeclareFields).toBe(true);
-    expect(ts![1].isTSX).toBe(true);
-    expect(ts![1].allExtensions).toBe(true);
+    expect(ts![1]).toEqual({});
+    expect(presets.some((p) => p[0] === 'react')).toBe(true);
+  });
+
+  it('a .ts file gets typescript without the react preset, so a generic is not parsed as JSX', () => {
+    const presets = previewBabelPresets('src/util.ts') as Array<[string, Record<string, unknown>]>;
+    expect(presets).toEqual([['typescript', {}]]);
+    const compiled = checkPreviewCompiles({ 'src/util.ts': 'export const register = <T,>(item: T): T => item;' });
+    expect(compiled.ok).toBe(true);
   });
 
   it('a .jsx file gets only the react preset (no typescript preset)', () => {

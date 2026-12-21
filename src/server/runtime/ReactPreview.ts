@@ -81,9 +81,9 @@ function babelInlineSource(): string | null {
   return null;
 }
 const BABEL_FALLBACKS = [
-  'https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js',
-  'https://unpkg.com/@babel/standalone@7.26.4/babel.min.js',
-  'https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.26.4/babel.min.js',
+  'https://cdn.jsdelivr.net/npm/@babel/standalone@8.1.8/babel.min.js',
+  'https://unpkg.com/@babel/standalone@8.1.8/babel.min.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/8.1.8/babel.min.js',
 ];
 const ESM = 'https://esm.sh/';
 // Externalize ONLY react/react-dom on esm.sh (single shared React); everything else a package
@@ -816,15 +816,13 @@ ${previewBridgeSource('in-browser')}
     // built as a string and shipped to the browser). A backtick here ends the literal and breaks the
     // file, so the module names above are written bare on purpose.
     //
-    // allowDeclareFields:true — Babel's preset-typescript otherwise THROWS on a declare class field
-    // ("The 'declare' modifier is only allowed when 'allowDeclareFields' is enabled"), even though tsc
-    // and vite/esbuild accept it silently. Without this the in-browser preview white-screens on any app
-    // whose class components use declare-state/declare-props (a legal, common TS pattern), while the
-    // build's own tsc gate and the E2B/vite preview pass — a compiler divergence that shipped a broken
-    // preview as "verified". Enabling it erases the type-only fields exactly like tsc does.
-    var presets = isTs
-      ? [['react', { runtime: 'automatic', development: false }], ['typescript', { isTSX: isTsx, allExtensions: true, allowDeclareFields: true }]]
-      : [['react', { runtime: 'automatic', development: false }]];
+    // Babel 8 accepts declare class fields by default. The react preset turns JSX parsing on,
+    // so it is applied only to tsx/jsx. A .ts generic such as <T>( would otherwise fail to parse.
+    var presets = isTsx
+      ? [['react', { runtime: 'automatic', development: false }], ['typescript', {}]]
+      : isTs
+        ? [['typescript', {}]]
+        : [['react', { runtime: 'automatic', development: false }]];
     var transformed;
     // VISUAL EDITOR mapping (reliable, admin 2026-07-29): stamp data-nbai-src="file:line:col" onto every
     // HOST (lowercase) JSX element of the USER's code so the inspector can map ANY clicked element back to

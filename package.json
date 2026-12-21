@@ -46,7 +46,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.3.0",
     "@aws-sdk/client-bedrock-runtime": "^3.1129.0",
-    "@babel/standalone": "^7.26.4",
+    "@babel/standalone": "^8.1.8",
     "@capacitor-community/in-app-review": "^8.0.0",
     "@capacitor-community/media": "^9.1.0",
     "@capacitor-firebase/app-check": "~8.3.0",
@@ -88,7 +88,7 @@
     "jszip": "^3.10.2",
     "libsodium-wrappers": "^0.8.4",
     "lucide-react": "^1.61.0",
-    "mammoth": "^1.13.0",
+    "mammoth": "^1.13.1",
     "motion": "^12.43.0",
     "node-forge": "^1.4.2",
     "openai": "^7.65.0",
@@ -114,7 +114,7 @@
     "@capacitor/cli": "^8.6.3",
     "@capacitor/ios": "^8.6.2",
     "@csstools/postcss-cascade-layers": "^6.0.0",
-    "@csstools/postcss-color-mix-function": "^4.0.14",
+    "@csstools/postcss-color-mix-function": "^4.0.17",
     "@csstools/postcss-oklab-function": "^5.0.17",
     "@csstools/postcss-progressive-custom-properties": "^5.1.2",
     "@electric-sql/pglite": "^0.5.11",
@@ -136,7 +136,7 @@
     "tailwindcss": "^4.1.14",
     "three": "0.187.0",
     "tsx": "^4.23.15",
-    "vite": "^8.4.2",
+    "vite": "^8.4.4",
     "vitest": "^5.1.2"
   },
   "overrides": {

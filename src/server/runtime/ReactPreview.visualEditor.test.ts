@@ -45,7 +45,7 @@ describe('Visual Editor — reliable data-nbai-src mapping', () => {
       filename: 'src/App.tsx',
       presets: [
         ['react', { runtime: 'automatic', development: true }],
-        ['typescript', { isTSX: true, allExtensions: true, allowDeclareFields: true }],
+        ['typescript', {}],
       ],
       plugins: [nbaiSrcPlugin('src/App.tsx'), 'transform-modules-commonjs'],
       sourceType: 'module',

@@ -7837,3 +7837,15 @@ a production bundle), Q-3817, Q-3823 (the compile holds the server thread), Q-38
 Q-3826 (no real phone, no production network: BLOCKED on the admin's check).
 **Honest limit:** the comparison with PUBG / Free Fire is a native app with its files already on the phone; a web game
 downloads its code on open. The fixes here remove waits that had no reason to exist; they do not make a browser a native engine.
+
+## 2026-12-20 — Babel 8 preview compiler (#4772)
+
+`@babel/standalone` 8.1.8 rejects the Babel 7 typescript preset options `isTSX`, `allExtensions` and `allowDeclareFields`. The in-browser preview, the server precompile and the dry-compile check now pass `['typescript', {}]`. The react preset is applied only to `.tsx` and `.jsx`, because on Babel 8 it turns JSX parsing on and a `.ts` generic such as `<T>(` then fails. Declare class fields still compile, because Babel 8 accepts them by default. The vendored `public/vendor/babel.min.js` and the CDN fallbacks are the 8.1.8 build, so the browser and the server use the same compiler. The declare-field tests lock the reported ErrorBoundary compile and fail if a builder passes the removed options again.
+
+## 2026-12-19 — Q-3819 to Q-3822 closed (#4765 merged)
+
+#4765 was merged by the admin (squash `ab97e10`, CI green on its head). The game page no longer waits for packages that are
+words, an open-world game is baked, the page ships without comments, and an open that compiled keeps the page. The four rows
+are removed from the open queue and added to the closed list. Still open from the same report: Q-3815 (the ~2 s freeze while
+the world is built; next to take), Q-3816, Q-3817, Q-3823, Q-3824, Q-3825, and Q-3826 (BLOCKED: the admin's check on a real
+phone — first and second open of an open-world game from App Mart on mobile data).

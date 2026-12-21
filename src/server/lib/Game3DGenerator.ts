@@ -29,6 +29,8 @@
 // PURE builder → the caller writes the files. The generated code imports three; the generator does not.
 
 import { GAME_DENTS, GAME_DENTS_PATH } from './GameDentsGenerator';
+import { GAME_HUMAN_ATLAS, GAME_HUMAN_ATLAS_PATH } from './GameHumanAtlasGenerator';
+import { GAME_HUMAN_MESH, GAME_HUMAN_MESH_PATH } from './GameHumanMeshGenerator';
 import { GAME_BUILDINGS } from './GameBuildingGenerator';
 import { GAME_REALISM, GAME_REALISM_PATH } from './GameRealismGenerator';
 import { GAME_ROOMS, GAME_ROOMS_PATH } from './GameRoomsGenerator';
@@ -2456,7 +2458,19 @@ export function healthBarCount(): number { return bars.size; }
 `;
 
 const HUMANOID = `import * as THREE from 'three';
-import { mergeGeometries } from './surfaces';
+import { geometryTier, mergeGeometries } from './surfaces';
+import { getHumanAtlas, type HumanAge, type HumanFacialHair, type HumanGender, type HumanHairStyle, type HumanHeadwear, type HumanOutfit } from './humanAtlas';
+import { getHumanBodyShape } from './humanMesh';
+
+export type { HumanAge, HumanFacialHair, HumanGender, HumanHairStyle, HumanHeadwear, HumanOutfit };
+
+/** Kill switch: realistic sculpted + PBR textured human is default ON; pass realistic: false or setRealisticHuman(false) for legacy body. */
+let REALISTIC_HUMAN_ON = true;
+export function setRealisticHuman(on: boolean): void { REALISTIC_HUMAN_ON = !!on; }
+export function realisticHumanEnabled(): boolean { return REALISTIC_HUMAN_ON; }
+let _smoothMotion = true;
+export function setSmoothMotion(on: boolean): void { _smoothMotion = !!on; }
+export function smoothMotionEnabled(): boolean { return _smoothMotion; }
 
 export interface HumanoidOptions {
   /** Total height in world units. Everything else is derived from it. Default 1.8 (an adult). */
@@ -2468,6 +2482,15 @@ export interface HumanoidOptions {
   hair?: number;
   /** Slimmer or heavier build. 1 is average; 0.85 slight, 1.2 heavy. */
   build?: number;
+  gender?: HumanGender;
+  age?: HumanAge;
+  hairStyle?: HumanHairStyle;
+  facialHair?: HumanFacialHair;
+  outfit?: HumanOutfit;
+  eyeColor?: number;
+  headwear?: HumanHeadwear;
+  /** Default true (realistic sculpted + textured 1-draw-call body); false restores the legacy flat-colour body. */
+  realistic?: boolean;
 }
 
 export interface Humanoid {
@@ -2477,8 +2500,8 @@ export interface Humanoid {
     hips: THREE.Group; spine: THREE.Group; chest: THREE.Group; neck: THREE.Group; head: THREE.Group;
     leftShoulder: THREE.Group; leftElbow: THREE.Group;
     rightShoulder: THREE.Group; rightElbow: THREE.Group;
-    leftHip: THREE.Group; leftKnee: THREE.Group;
-    rightHip: THREE.Group; rightKnee: THREE.Group;
+    leftHip: THREE.Group; leftKnee: THREE.Group; leftFoot: THREE.Group;
+    rightHip: THREE.Group; rightKnee: THREE.Group; rightFoot: THREE.Group;
     /** Where a held object goes — the palm, at the end of each forearm. */
     leftHand: THREE.Group; rightHand: THREE.Group;
   };
@@ -2519,6 +2542,8 @@ export interface Humanoid {
   revive: () => void;
   /** It has fallen (or is falling). */
   isDown: () => boolean;
+  /** Current natural blink amount (0 = eyes open, 1 = closed). */
+  blink: () => number;
   dispose: () => void;
 }
 
@@ -2653,6 +2678,60 @@ function weldBody(root: THREE.Group, bones: THREE.Object3D[], colours: THREE.Col
   body.bind(new THREE.Skeleton(bones as unknown as THREE.Bone[]));
   // A ray (a bullet, the aim, the camera) meets the box of each part where the joint has it NOW: sixteen box tests, where
   // three's own skinned raycast would pose every triangle of the body on the CPU for every ray that passes near.
+  const boxes = shape.boxes;
+  body.raycast = (raycaster: THREE.Raycaster, hits: THREE.Intersection[]) => {
+    let best = Infinity;
+    for (const b of boxes) {
+      const joint = bones[b.bone];
+      hitRay.copy(raycaster.ray).applyMatrix4(hitInverse.copy(joint.matrixWorld).invert());
+      if (!hitRay.intersectBox(b.box, hitPoint)) continue;
+      const d = hitPoint.applyMatrix4(joint.matrixWorld).distanceTo(raycaster.ray.origin);
+      if (d < best) best = d;
+    }
+    if (best === Infinity || best < raycaster.near || best > raycaster.far) return;
+    const point = raycaster.ray.at(best, new THREE.Vector3());
+    const toBody = new THREE.Matrix3().setFromMatrix4(hitInverse.copy(body.matrixWorld).invert());
+    const facing = raycaster.ray.direction.clone().negate().applyMatrix3(toBody).normalize();
+    hits.push({ distance: best, point, object: body, face: { a: 0, b: 0, c: 0, normal: facing, materialIndex: 0 } });
+  };
+  return body;
+}
+
+function buildRealisticBody(
+  root: THREE.Group,
+  bones: THREE.Object3D[],
+  metrics: Parameters<typeof getHumanBodyShape>[0],
+  atlasSpec: Parameters<typeof getHumanAtlas>[0],
+): THREE.SkinnedMesh {
+  const shape = getHumanBodyShape(metrics);
+  const atlas = getHumanAtlas(atlasSpec);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', shape.position);
+  geometry.setAttribute('normal', shape.normal);
+  geometry.setAttribute('uv', shape.uv);
+  geometry.setAttribute('color', shape.color);
+  geometry.setAttribute('skinIndex', shape.skinIndex);
+  geometry.setAttribute('skinWeight', shape.skinWeight);
+  geometry.setIndex(shape.index);
+  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, metrics.H / 2, 0), metrics.H * 1.3);
+  geometry.boundingBox = shape.bounds.clone();
+  const material = new THREE.MeshStandardMaterial({
+    map: atlas.map,
+    normalMap: atlas.normalMap,
+    normalScale: new THREE.Vector2(0.75, 0.75),
+    roughnessMap: atlas.roughnessMap,
+    roughness: 1.0,
+    metalness: 0.04,
+    vertexColors: true,
+  });
+  const body = new THREE.SkinnedMesh(geometry, material);
+  body.name = 'body';
+  body.castShadow = true;
+  body.receiveShadow = true;
+  body.boundingSphere = geometry.boundingSphere.clone();
+  body.boundingBox = geometry.boundingBox.clone();
+  root.add(body);
+  body.bind(new THREE.Skeleton(bones as unknown as THREE.Bone[]));
   const boxes = shape.boxes;
   body.raycast = (raycaster: THREE.Raycaster, hits: THREE.Intersection[]) => {
     let best = Infinity;
@@ -2932,6 +3011,15 @@ export function reachWith(upper: THREE.Object3D, lower: THREE.Object3D, end: THR
 export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
   const H = options.height ?? 1.8;
   const build = options.build ?? 1;
+  const useRealistic = options.realistic !== undefined ? options.realistic : REALISTIC_HUMAN_ON;
+  const gender: HumanGender = options.gender ?? 'male';
+  const age: HumanAge = options.age ?? (H < 1.38 ? 'child' : 'adult');
+  const hairStyle: HumanHairStyle = options.hairStyle ?? (gender === 'female' ? 'long' : 'short');
+  const facialHair: HumanFacialHair = options.facialHair ?? 'none';
+  const outfit: HumanOutfit = options.outfit ?? 'jacket';
+  const headwear: HumanHeadwear = options.headwear ?? 'none';
+  const eyeColor = options.eyeColor ?? 0x3b2616;
+  const light = geometryTier() === 'light';
   const disposables: Array<{ dispose: () => void }> = [];
 
   const mat = (color: number, roughness: number) => {
@@ -2957,18 +3045,31 @@ export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
 
   // The ratios. These numbers are the character. torsoH is crotch → base of the neck: with the neck
   // and the head on top it lands the crown at H (it was 0.30·H, which left a 1.8 m figure 1.66 m tall).
-  const headH = H / 7.5;
-  const legH = H * 0.47;
-  const thighH = legH * 0.52;
-  const shinH = legH - thighH;
-  const torsoH = H * 0.35;
-  const neckLen = headH * 0.18;
-  const armH = H * 0.44;
-  const upperArmH = armH * 0.47;
-  const foreArmH = armH - upperArmH;
+  const headH = useRealistic && age === 'child' ? H / 5.8 : H / 7.5;
+  let legH = H * 0.47;
+  let thighH = legH * 0.52;
+  let shinH = legH - thighH;
+  let torsoH = H * 0.35;
+  let neckLen = headH * 0.18;
+  let armH = H * 0.44;
+  let upperArmH = armH * 0.47;
+  let foreArmH = armH - upperArmH;
   const shoulderW = H * 0.115 * build;
   const hipW = H * 0.085 * build;
   const limbT = H * 0.055 * build;
+  // A child's head is larger (H/5.8). With the adult leg and torso the sculpted crown lands above H.
+  // Shorten the body under the head so the bald crown stays at 0.99·H and hair still fits the 3% band.
+  if (useRealistic && age === 'child') {
+    const baldCrown = legH + torsoH * 1.05 + neckLen + headH * 0.97;
+    const target = H * 0.99;
+    if (baldCrown > target) {
+      const body = legH + torsoH * 1.05 + neckLen;
+      const fitted = Math.max(0.2 * H, target - headH * 0.97);
+      const s = fitted / body;
+      legH *= s; thighH *= s; shinH *= s; torsoH *= s; neckLen *= s;
+      armH *= s; upperArmH *= s; foreArmH *= s;
+    }
+  }
 
   const root = new THREE.Group();
   const hips = new THREE.Group();
@@ -3083,11 +3184,14 @@ export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
     });
     shoeGeo.translate(0, 0, -(fw - 2 * fb) / 2);
     shoeGeo.rotateY(-Math.PI / 2);
+    const footJoint = new THREE.Group();
+    footJoint.position.set(0, -shinH, 0);
+    knee.add(footJoint);
     const foot = keep(new THREE.Mesh(shoeGeo, shoeM));
-    foot.position.set(0, -shinH - limbT * 0.08 + fb, 0);
+    foot.position.set(0, -limbT * 0.08 + fb, 0);
     foot.castShadow = true;
-    knee.add(foot);
-    return { hip, knee };
+    footJoint.add(foot);
+    return { hip, knee, foot: footJoint };
   };
 
   // The person's right arm and leg on the person's right (PERSON_RIGHT_X: −X for a body facing +Z), never on a bare +1.
@@ -3095,16 +3199,31 @@ export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
   const left = arm(-RIGHT), right = arm(RIGHT);
   const leftLeg = leg(-RIGHT), rightLeg = leg(RIGHT);
 
-  // Every part above becomes one skinned mesh on these joints (weldBody): one draw call for the whole person.
-  const partMaterials = [skinM, shirtM, trouserM, shoeM, hairM, eyeM];
-  const body = weldBody(
-    root,
-    [hips, spine, chest, neck, head, left.shoulder, left.elbow, right.shoulder, right.elbow, leftLeg.hip, leftLeg.knee, rightLeg.hip, rightLeg.knee],
-    partMaterials.map((m) => m.color), partMaterials, H + '|' + build, H,
-  );
+  const bones = [hips, spine, chest, neck, head, left.shoulder, left.elbow, right.shoulder, right.elbow, leftLeg.hip, leftLeg.knee, rightLeg.hip, rightLeg.knee];
+  let body: THREE.SkinnedMesh;
+  if (useRealistic) {
+    // Discard temporary legacy meshes before binding the single sculpted anatomical SkinnedMesh (1 draw call).
+    const legacyParts: THREE.Mesh[] = [];
+    root.traverse((o) => { if ((o as THREE.Mesh).isMesh) legacyParts.push(o as THREE.Mesh); });
+    for (const part of legacyParts) { part.removeFromParent(); part.geometry.dispose(); }
+    root.updateWorldMatrix(true, true);
+    body = buildRealisticBody(
+      root,
+      bones,
+      { H, build, gender, age, hairStyle, headwear, outfit, rightX: RIGHT, light, headH, legH, thighH, shinH, torsoH, neckLen, upperArmH, foreArmH, shoulderW, hipW, limbT },
+      { skin: options.skin ?? 0xc99a6b, hair: options.hair ?? 0x1b1410, shirt: options.shirt ?? 0x35506b, trousers: options.trousers ?? 0x2a2f3a, shoes: options.shoes ?? 0x14161a, eyeColor, gender, age, hairStyle, facialHair, outfit, headwear, size: light ? 256 : 512 },
+    );
+  } else {
+    // Every part above becomes one skinned mesh on these joints (weldBody): one draw call for the whole person.
+    const partMaterials = [skinM, shirtM, trouserM, shoeM, hairM, eyeM];
+    body = weldBody(root, bones, partMaterials.map((m) => m.color), partMaterials, H + '|' + build, H);
+  }
   disposables.push(body.geometry, body.material as THREE.Material, body.skeleton);
 
   let phase = 0;
+  let lifeTime = 0;
+  let smoothSpeed = 0;
+  let blinkAmount = 0;
   let aiming = false;
   // The last speed and footing update() was given: aim() re-poses with them, never with a made-up "standing on the ground"
   // (that told a body in mid-air it had landed, and a long jump played the landing squash the moment the player aimed).
@@ -3246,13 +3365,31 @@ export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
     // joystick piche khichne se"). A hero holding a gun keeps facing the target while the joystick pulls it away, so the
     // shell passes the speed signed by which way it moves against where it faces: the same stride, played in reverse.
     const backwards = speed < 0;
-    speed = Math.abs(speed);
-    const moving = speed > 0.05;
+    const rawSpeed = Math.abs(speed);
+    if (_smoothMotion && dt > 0) {
+      smoothSpeed += (rawSpeed - smoothSpeed) * Math.min(1, dt * 10);
+      lifeTime += dt;
+    } else {
+      smoothSpeed = rawSpeed;
+    }
+    const effSpeed = _smoothMotion ? smoothSpeed : rawSpeed;
+    const moving = effSpeed > 0.05;
     // Stride frequency rises with speed but saturates — a sprint is a faster stride, not a blur.
-    const freq = Math.min(2.2 + speed * 0.85, 9);
+    const freq = Math.min(2.2 + effSpeed * 0.85, 9);
     phase += dt * (moving ? (backwards ? -freq : freq) : 2.0);
 
-    const swing = moving ? Math.min(0.42 + speed * 0.06, 0.95) : 0.06;
+    // Natural periodic blink (~3.7 s cycle, 140 ms smooth close/open)
+    if (_smoothMotion) {
+      const bc = lifeTime % 3.7;
+      blinkAmount = bc > 3.56 ? Math.sin(((bc - 3.56) / 0.14) * Math.PI) : 0;
+      root.userData.blink = blinkAmount;
+    } else {
+      blinkAmount = 0;
+      root.userData.blink = 0;
+    }
+
+    const moveBlend = _smoothMotion ? Math.min(1, Math.max(0, (effSpeed - 0.05) / 0.45)) : (moving ? 1 : 0);
+    const swing = moving ? Math.min(0.42 + effSpeed * 0.06, 0.95) * (0.35 + 0.65 * moveBlend) : 0.06;
     const s = Math.sin(phase);
     const c = Math.sin(phase + Math.PI);
 
@@ -3260,14 +3397,23 @@ export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
       // Airborne: tuck. A body in the air does not keep walking, which is the tell in most AI games.
       leftLeg.hip.rotation.x = -0.5; rightLeg.hip.rotation.x = 0.25;
       leftLeg.knee.rotation.x = 0.9; rightLeg.knee.rotation.x = 0.4;
+      leftLeg.foot.rotation.x = 0.25; rightLeg.foot.rotation.x = 0.2;
       left.shoulder.rotation.x = -1.9; right.shoulder.rotation.x = -1.9;
       left.elbow.rotation.x = -0.3; right.elbow.rotation.x = -0.3;
+      hips.position.x = 0; hips.rotation.z = 0;
     } else {
       leftLeg.hip.rotation.x = s * swing;
       rightLeg.hip.rotation.x = c * swing;
       // A knee only bends one way. Clamping to >= 0 is what stops the classic backwards-knee look.
       leftLeg.knee.rotation.x = Math.max(0, -s * swing * 1.5);
       rightLeg.knee.rotation.x = Math.max(0, -c * swing * 1.5);
+      // Natural ankle pitch: heel-strike dorsiflexion forward, toe-off plantarflexion behind.
+      if (_smoothMotion) {
+        leftLeg.foot.rotation.x = moving ? -s * swing * 0.28 : 0;
+        rightLeg.foot.rotation.x = moving ? -c * swing * 0.28 : 0;
+      } else {
+        leftLeg.foot.rotation.x = 0; rightLeg.foot.rotation.x = 0;
+      }
 
       // Arms swing OPPOSITE the legs — the thing everyone forgets, and the thing that makes it read.
       left.shoulder.rotation.x = c * swing * 0.8;
@@ -3299,11 +3445,23 @@ export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
       } else if (!aiming && (heldStyle === 'twoHand' || heldStyle === 'handle')) {
         right.shoulder.rotation.x = s * swing * 0.4; right.elbow.rotation.x = -0.3;
       }
+      const breath = _smoothMotion ? Math.sin(lifeTime * 1.65) : 0;
+      const idleWeight = _smoothMotion && !moving ? Math.sin(lifeTime * 0.72) : 0;
       chest.rotation.y = aiming ? 0 : RIGHT * -s * swing * 0.18;
+      chest.rotation.x = _smoothMotion ? breath * 0.022 : 0;
       hips.rotation.y = RIGHT * s * swing * 0.1;
-      hips.position.y = legH + (moving ? Math.abs(Math.sin(phase * 2)) * 0.02 * (1 + speed * 0.1) : Math.sin(phase) * 0.006);
+      hips.rotation.z = _smoothMotion ? (moving ? RIGHT * s * swing * 0.055 : idleWeight * 0.028) : 0;
+      hips.position.x = _smoothMotion && !moving ? idleWeight * 0.012 * H : 0;
+      // Foot grounding: drop pelvis slightly with cos(stride) so stance foot stays planted at y = 0 during wide strides.
+      const strideDrop = _smoothMotion && moving ? (1 - Math.cos(Math.abs(s) * swing * 0.65)) * legH * 0.32 : 0;
+      hips.position.y = legH - strideDrop + (moving ? Math.abs(Math.sin(phase * 2)) * 0.018 * (1 + effSpeed * 0.08) : Math.sin(phase) * 0.005 + breath * 0.004 * H);
       // Stepping back, the body leans back a touch instead of into a stride it is not taking.
-      spine.rotation.x = moving ? (backwards ? -0.03 : Math.min(0.02 + speed * 0.012, 0.16)) : 0.01;
+      spine.rotation.x = (moving ? (backwards ? -0.03 : Math.min(0.02 + effSpeed * 0.012, 0.16)) : 0.01) + breath * 0.012;
+      spine.rotation.y = _smoothMotion && !aiming ? RIGHT * -s * swing * 0.06 : 0;
+      if (_smoothMotion && !aiming && !action) {
+        neck.rotation.y = !moving ? Math.sin(lifeTime * 0.43) * 0.09 : 0;
+        neck.rotation.x = !moving ? Math.sin(lifeTime * 0.61) * 0.03 : 0;
+      }
     }
     // A landing after a real fall is SEEN: the body squashes, unless it is mid-action.
     if (grounded && !grounded0 && airTime > 0.18 && !action) act('land', Math.min(1, airTime / 0.6));
@@ -3339,8 +3497,8 @@ export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
       hips, spine, chest, neck, head,
       leftShoulder: left.shoulder, leftElbow: left.elbow,
       rightShoulder: right.shoulder, rightElbow: right.elbow,
-      leftHip: leftLeg.hip, leftKnee: leftLeg.knee,
-      rightHip: rightLeg.hip, rightKnee: rightLeg.knee,
+      leftHip: leftLeg.hip, leftKnee: leftLeg.knee, leftFoot: leftLeg.foot,
+      rightHip: rightLeg.hip, rightKnee: rightLeg.knee, rightFoot: rightLeg.foot,
       leftHand: left.grip, rightHand: right.grip,
     },
     hold: (item: THREE.Object3D | null, subject?: string | null) => {
@@ -3373,6 +3531,7 @@ export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
       update(0, 0, true);
     },
     isDown: () => down !== null,
+    blink: () => blinkAmount,
     dispose: () => { for (const d of disposables) d.dispose(); },
   };
 }
@@ -8096,6 +8255,8 @@ const FILES: Record<string, string> = {
   // nothing to reflect (environment), no surface detail (surfaces), and a capsule for a body (humanoid).
   'src/game/three/environment.ts': ENVIRONMENT,
   'src/game/three/surfaces.ts': SURFACES,
+  [GAME_HUMAN_ATLAS_PATH]: GAME_HUMAN_ATLAS,
+  [GAME_HUMAN_MESH_PATH]: GAME_HUMAN_MESH,
   'src/game/three/humanoid.ts': HUMANOID,
   'src/game/three/healthbar.ts': HEALTH_BAR,
   'src/game/three/race.ts': RACE,
@@ -8120,7 +8281,7 @@ const FILES: Record<string, string> = {
 };
 
 export const GAME_3D_MODULES: readonly string[] = [
-  'buildings', 'realism', 'rooms', 'renderer', 'lighting', 'materials', 'camera', 'world', 'collision', 'groundcontact', 'environment', 'surfaces', 'humanoid', 'healthbar', 'race', 'markers', 'objects', 'atmosphere', 'splitscreen', 'flight', 'breakable', 'city', 'citytraffic', 'citypeople', 'physics', 'dents',
+  'buildings', 'realism', 'rooms', 'renderer', 'lighting', 'materials', 'camera', 'world', 'collision', 'groundcontact', 'environment', 'surfaces', 'humanatlas', 'humanmesh', 'humanoid', 'healthbar', 'race', 'markers', 'objects', 'atmosphere', 'splitscreen', 'flight', 'breakable', 'city', 'citytraffic', 'citypeople', 'physics', 'dents',
 ];
 
 /**
@@ -8170,6 +8331,10 @@ export function generateGame3D(include?: string[]): Game3DResult {
     // objects.ts imports surfaces.ts directly, and surfaces then pulls environment in above — so an
     // object asked for on its own still arrives with something to be made of and something to reflect.
     // objects.ts AND humanoid.ts import surfaces.ts (the detail tier, the one shared merge).
+    if (files['src/game/three/humanoid.ts']) {
+      files[GAME_HUMAN_ATLAS_PATH] = FILES[GAME_HUMAN_ATLAS_PATH];
+      files[GAME_HUMAN_MESH_PATH] = FILES[GAME_HUMAN_MESH_PATH];
+    }
     if (files['src/game/three/objects.ts'] || files['src/game/three/humanoid.ts']) {
       files['src/game/three/surfaces.ts'] = FILES['src/game/three/surfaces.ts'];
       files['src/game/three/environment.ts'] = FILES['src/game/three/environment.ts'];

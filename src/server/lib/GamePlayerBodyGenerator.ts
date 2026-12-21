@@ -860,6 +860,19 @@ export function holdInHand(
 }
 
 /** The chosen character's model root while it is shown, else null (the kit person is shown). play/actions.ts poses it. */
+/** Apply optional gender/face morph targets (e.g. MakeHuman GLB gender_female) from a look spec. */
+export function applyModelMorphs(root: THREE.Object3D, look?: { gender?: string } | null): void {
+  if (!look || !look.gender) return;
+  const female = look.gender === 'female' ? 1 : 0;
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    const dict = m.morphTargetDictionary;
+    const inf = m.morphTargetInfluences;
+    if (!dict || !inf) return;
+    if (typeof dict['gender_female'] === 'number') inf[dict['gender_female']] = female;
+  });
+}
+
 export function playerModelRoot(ctx: GameContext): THREE.Object3D | null {
   const a = applied.get(ctx);
   return a && a.character.showing === 'model' ? a.character.root : null;

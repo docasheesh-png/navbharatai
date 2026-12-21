@@ -21,7 +21,7 @@ export const GAME_ACTIONS_PATH = 'src/game/play/actions.ts';
 export const GAME_ACTIONS_DIR = 'src/game/actions';
 
 /** The limbs an action can move. Directions are in the character's own frame: +Z forward, +Y up, -X its right. */
-export const ACTION_ROLES = ['rightUpperArm', 'rightForeArm', 'leftUpperArm', 'leftForeArm', 'rightUpLeg', 'rightLeg', 'leftUpLeg', 'leftLeg', 'spine', 'head'] as const;
+export const ACTION_ROLES = ['hips', 'rightUpperArm', 'rightForeArm', 'rightHand', 'leftUpperArm', 'leftForeArm', 'leftHand', 'rightUpLeg', 'rightLeg', 'rightFoot', 'leftUpLeg', 'leftLeg', 'leftFoot', 'spine', 'head'] as const;
 export type ActionRole = typeof ACTION_ROLES[number];
 /**
  * What a step does to the world at its point of the action (2026-11-26: moves that TOUCH the world, not only pose):
@@ -50,7 +50,7 @@ export interface ActionStep { at: number; do: ActionStepKind; near?: string; eve
  * loop: plays again and again until stopAction or the next action (swim, dance, walk). hold: keeps its last pose until then
  * (sit, sleep, aim). requires: refused honestly where it cannot happen (swim on dry land).
  */
-export interface ActionDef { name: string; seconds: number; keys: ActionKey[]; steps?: ActionStep[]; loop?: boolean; hold?: boolean; requires?: ActionRequires }
+export interface ActionDef { name: string; seconds: number; keys: ActionKey[]; steps?: ActionStep[]; loop?: boolean; hold?: boolean; requires?: ActionRequires; layer?: 'full' | 'upper' }
 
 /** 'Pick Up', 'pick_up' → 'pick-up'. */
 export function actionSlug(name: string): string {
@@ -192,6 +192,7 @@ export function validateAction(raw: unknown, nameHint?: string): ActionDef | nul
   if (r.loop === true) out.loop = true;
   else if (r.hold === true) out.hold = true;
   if (typeof r.requires === 'string' && REQUIRES_SET.has(r.requires)) out.requires = r.requires as ActionRequires;
+  if (r.layer === 'upper' || r.layer === 'full') out.layer = r.layer;
   return out;
 }
 
@@ -244,12 +245,12 @@ import { interactHouseDoor } from '../three/buildings';
 import { isWaterAt } from '../three/surfaces';
 import { sceneObjects } from '../three/collision';
 
-export type ActionRole = 'rightUpperArm' | 'rightForeArm' | 'leftUpperArm' | 'leftForeArm' | 'rightUpLeg' | 'rightLeg' | 'leftUpLeg' | 'leftLeg' | 'spine' | 'head';
+export type ActionRole = 'hips' | 'rightUpperArm' | 'rightForeArm' | 'rightHand' | 'leftUpperArm' | 'leftForeArm' | 'leftHand' | 'rightUpLeg' | 'rightLeg' | 'rightFoot' | 'leftUpLeg' | 'leftLeg' | 'leftFoot' | 'spine' | 'head';
 export interface ActionBody { rise?: number; pitch?: number; roll?: number; yaw?: number; forward?: number; side?: number; turn?: number }
 export interface ActionKey { t: number; pose: Partial<Record<ActionRole, [number, number, number]>>; body?: ActionBody }
 export type ActionStepKind = 'pickUp' | 'drop' | 'open' | 'consume' | 'emit' | 'strike' | 'push' | 'fire' | 'throw' | 'enterVehicle' | 'exitVehicle';
 export interface ActionStep { at: number; do: ActionStepKind; near?: string; event?: string; damage?: number; force?: number }
-export interface ActionDef { name: string; seconds: number; keys: ActionKey[]; steps?: ActionStep[]; loop?: boolean; hold?: boolean; requires?: 'water' | 'vehicle' | 'seated' | 'item' }
+export interface ActionDef { name: string; seconds: number; keys: ActionKey[]; steps?: ActionStep[]; loop?: boolean; hold?: boolean; requires?: 'water' | 'vehicle' | 'seated' | 'item'; layer?: 'full' | 'upper' }
 
 /** What a character's object exposes (systems/entities.ts sets object.userData.actor to a function returning this). */
 interface ActorInfo {
@@ -262,16 +263,39 @@ interface Actor { object: THREE.Object3D; isPlayer: boolean; info: ActorInfo }
 /** Who does it: nothing or 'player' = the player; a kind ('police', 'villager'); 'all' = every character but the player; an object; or a list. */
 export type Who = undefined | null | string | THREE.Object3D | { object: THREE.Object3D } | ReadonlyArray<string | THREE.Object3D | { object: THREE.Object3D }>;
 
-const ROLES: readonly ActionRole[] = ['rightUpperArm', 'rightForeArm', 'leftUpperArm', 'leftForeArm', 'rightUpLeg', 'rightLeg', 'leftUpLeg', 'leftLeg', 'spine', 'head'];
+const ROLES: readonly ActionRole[] = ['hips', 'rightUpperArm', 'rightForeArm', 'rightHand', 'leftUpperArm', 'leftForeArm', 'leftHand', 'rightUpLeg', 'rightLeg', 'rightFoot', 'leftUpLeg', 'leftLeg', 'leftFoot', 'spine', 'head'];
+const LOWER_ROLES: ReadonlySet<ActionRole> = new Set(['hips', 'rightUpLeg', 'rightLeg', 'rightFoot', 'leftUpLeg', 'leftLeg', 'leftFoot']);
+let _smoothMotion = true;
+/** Default-ON switch for smooth cubic/slerp motion & upper/lower layering (false restores legacy linear playback). */
+export function setSmoothMotion(on: boolean): void { _smoothMotion = !!on; }
+export function smoothMotionEnabled(): boolean { return _smoothMotion; }
+/** True when an action only drives upper-body limbs so legs can keep walking/running underneath. */
+export function isUpperBodyAction(def: ActionDef): boolean {
+  if (def.layer === 'upper') return true;
+  if (def.layer === 'full') return false;
+  for (const k of def.keys) {
+    for (const r of Object.keys(k.pose) as ActionRole[]) if (LOWER_ROLES.has(r)) return false;
+    if (k.body) {
+      if (k.body.forward || k.body.side || k.body.turn) return false;
+      if (Math.abs(k.body.rise || 0) > 0.25 || Math.abs(k.body.pitch || 0) > 0.35 || Math.abs(k.body.roll || 0) > 0.35) return false;
+    }
+  }
+  return true;
+}
 const BONES: Record<ActionRole, readonly string[]> = {
+  hips: ['hips', 'pelvis', 'root'],
   rightUpperArm: ['rightarm', 'upperarmr', 'rightupperarm', 'armr', 'rupperarm', 'uparmr'],
   rightForeArm: ['rightforearm', 'forearmr', 'lowerarmr', 'rightlowerarm', 'rforearm', 'elbowr'],
+  rightHand: ['righthand', 'handr', 'wristr', 'rhand'],
   leftUpperArm: ['leftarm', 'upperarml', 'leftupperarm', 'arml', 'lupperarm', 'uparml'],
   leftForeArm: ['leftforearm', 'forearml', 'lowerarml', 'leftlowerarm', 'lforearm', 'elbowl'],
+  leftHand: ['lefthand', 'handl', 'wristl', 'lhand'],
   rightUpLeg: ['rightupleg', 'thighr', 'upperlegr', 'rightupperleg', 'rightthigh', 'uplegr'],
   rightLeg: ['rightleg', 'calfr', 'shinr', 'lowerlegr', 'rightlowerleg', 'rightshin', 'legr'],
+  rightFoot: ['rightfoot', 'footr', 'ankler', 'rfoot'],
   leftUpLeg: ['leftupleg', 'thighl', 'upperlegl', 'leftupperleg', 'leftthigh', 'uplegl'],
   leftLeg: ['leftleg', 'calfl', 'shinl', 'lowerlegl', 'leftlowerleg', 'leftshin', 'legl'],
+  leftFoot: ['leftfoot', 'footl', 'anklel', 'lfoot'],
   spine: ['spine', 'spine1', 'chest', 'upperchest', 'torso'],
   head: ['neck', 'head'],
 };
@@ -379,8 +403,12 @@ function bonesOf(model: THREE.Object3D): Limbs {
 }
 function jointsOf(j: Record<string, THREE.Object3D>): Limbs {
   return {
-    rightUpperArm: j.rightShoulder, rightForeArm: j.rightElbow, leftUpperArm: j.leftShoulder, leftForeArm: j.leftElbow,
-    rightUpLeg: j.rightHip, rightLeg: j.rightKnee, leftUpLeg: j.leftHip, leftLeg: j.leftKnee, spine: j.spine, head: j.neck,
+    hips: j.hips,
+    rightUpperArm: j.rightShoulder, rightForeArm: j.rightElbow, rightHand: j.rightHand,
+    leftUpperArm: j.leftShoulder, leftForeArm: j.leftElbow, leftHand: j.leftHand,
+    rightUpLeg: j.rightHip, rightLeg: j.rightKnee, rightFoot: j.rightFoot,
+    leftUpLeg: j.leftHip, leftLeg: j.leftKnee, leftFoot: j.leftFoot,
+    spine: j.spine, head: j.neck,
   };
 }
 /** The limbs of a character's body, and its visual root (the frame the action's directions are in). */
@@ -565,6 +593,13 @@ export function currentAction(ctx: GameContext, whom?: Who): string | null {
   const a = resolve(ctx, whom)[0];
   return a ? runsOf(ctx).get(a.object)?.def.name ?? null : null;
 }
+/** 'upper' when the running action only poses upper limbs (legs keep walking), 'full' for whole-body, or null. */
+export function currentActionLayer(ctx: GameContext, whom?: Who): 'full' | 'upper' | null {
+  const a = resolve(ctx, whom)[0];
+  const r = a && runsOf(ctx).get(a.object);
+  if (!r) return null;
+  return _smoothMotion && isUpperBodyAction(r.def) ? 'upper' : 'full';
+}
 /** The item the player (or 'whom') holds through an action (pick-up), or null. */
 export function heldItem(ctx: GameContext, whom?: Who): THREE.Object3D | null {
   const a = resolve(ctx, whom)[0];
@@ -716,35 +751,71 @@ function runStep(ctx: GameContext, r: Running, step: ActionStep): void {
 }
 
 // ── Interpolation ─────────────────────────────────────────────────────────────────────────────────────────────────
-function bracket(keys: ActionKey[], k: number): [ActionKey | null, ActionKey | null] {
-  let a: ActionKey | null = null, b: ActionKey | null = null;
-  for (const key of keys) { if (key.t <= k) a = key; if (key.t >= k) { b = key; break; } }
-  return [a, b];
+function smoothstep(s: number): number {
+  const c = Math.max(0, Math.min(1, s));
+  return c * c * (3 - 2 * c);
 }
-function dirAt(keys: ActionKey[], role: ActionRole, k: number): THREE.Vector3 | null {
-  const [a, b] = bracket(keys, k);
+function slerpDir(va: THREE.Vector3, vb: THREE.Vector3, u: number): THREE.Vector3 {
+  const dot = Math.max(-1, Math.min(1, va.dot(vb)));
+  if (dot > 0.9995) return va.clone().lerp(vb, u).normalize();
+  if (dot < -0.9995) {
+    const ortho = Math.abs(va.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+    const axis = new THREE.Vector3().crossVectors(va, ortho).normalize();
+    return va.clone().applyAxisAngle(axis, Math.PI * u).normalize();
+  }
+  const theta = Math.acos(dot);
+  const sinT = Math.sin(theta);
+  const wa = Math.sin((1 - u) * theta) / sinT;
+  const wb = Math.sin(u * theta) / sinT;
+  return va.clone().multiplyScalar(wa).addScaledVector(vb, wb).normalize();
+}
+function bracket(keys: ActionKey[], k: number, loop = false): [ActionKey | null, ActionKey | null, number] {
+  if (!keys.length) return [null, null, 0];
+  let a: ActionKey | null = null, b: ActionKey | null = null;
+  for (const key of keys) {
+    if (key.t <= k) a = key;
+    if (key.t >= k && !b) b = key;
+  }
+  if (loop && _smoothMotion && keys.length >= 2) {
+    const first = keys[0], last = keys[keys.length - 1];
+    if (!b && a === last && first.t + 1 > last.t) {
+      const span = (1 - last.t) + first.t;
+      return [last, first, span > 1e-6 ? (k - last.t) / span : 0];
+    }
+    if (!a && b === first && first.t + 1 > last.t) {
+      const span = (1 - last.t) + first.t;
+      return [last, first, span > 1e-6 ? (1 - last.t + k) / span : 0];
+    }
+  }
+  const aa = a || b, bb = b || a;
+  if (!aa || !bb || bb.t === aa.t) return [aa, bb, 0];
+  return [aa, bb, (k - aa.t) / (bb.t - aa.t)];
+}
+function dirAt(keys: ActionKey[], role: ActionRole, k: number, loop = false): THREE.Vector3 | null {
+  const [a, b, rawS] = bracket(keys, k, loop);
   const da = a && a.pose[role], db = b && b.pose[role];
   if (!da && !db) return null;
-  if (!da || !db || !a || !b || b.t === a.t) { const d = (da || db)!; return new THREE.Vector3(d[0], d[1], d[2]).normalize(); }
-  const s = (k - a.t) / (b.t - a.t);
-  return new THREE.Vector3(da[0], da[1], da[2]).normalize().lerp(new THREE.Vector3(db[0], db[1], db[2]).normalize(), s).normalize();
+  if (!da || !db || !a || !b || a === b) { const d = (da || db)!; return new THREE.Vector3(d[0], d[1], d[2]).normalize(); }
+  const va = new THREE.Vector3(da[0], da[1], da[2]).normalize();
+  const vb = new THREE.Vector3(db[0], db[1], db[2]).normalize();
+  if (!_smoothMotion) return va.lerp(vb, rawS).normalize();
+  return slerpDir(va, vb, smoothstep(rawS));
 }
 /** Weight of a limb's pose at k: full where a key names it, fading toward a key that does not. */
-function weightAt(keys: ActionKey[], role: ActionRole, k: number): number {
-  const [a, b] = bracket(keys, k);
+function weightAt(keys: ActionKey[], role: ActionRole, k: number, loop = false): number {
+  const [a, b, s] = bracket(keys, k, loop);
   const wa = a && a.pose[role] ? 1 : 0, wb = b && b.pose[role] ? 1 : 0;
-  if (!a || !b || b.t === a.t) return Math.max(wa, wb);
-  const s = (k - a.t) / (b.t - a.t);
-  return wa + (wb - wa) * (s * s * (3 - 2 * s));
+  if (!a || !b || a === b) return Math.max(wa, wb);
+  return wa + (wb - wa) * smoothstep(s);
 }
 /** A body field at k. Shown fields are 0 where a key omits them; real travel carries the last total forward. */
-function bodyAt(keys: ActionKey[], field: keyof ActionBody, k: number, real: boolean): number {
+function bodyAt(keys: ActionKey[], field: keyof ActionBody, k: number, real: boolean, loop = false): number {
   if (!real) {
-    const [a, b] = bracket(keys, k);
+    const [a, b, rawS] = bracket(keys, k, loop);
     const va = (a && a.body && a.body[field]) || 0, vb = (b && b.body && b.body[field]) || 0;
-    if (!a || !b || b.t === a.t) return a ? va : vb;
-    const s = (k - a.t) / (b.t - a.t);
-    return va + (vb - va) * s;
+    if (!a || !b || a === b) return a ? va : vb;
+    const u = _smoothMotion ? smoothstep(rawS) : rawS;
+    return va + (vb - va) * u;
   }
   let lastT = 0, lastV = 0;
   for (const key of keys) {
@@ -821,8 +892,9 @@ export function updateActions(ctx: GameContext, dt: number): void {
     if (!r.holding) travel(r, k, frame, fwd);
     if (frame) {
       // Whole-body motion that is SHOWN: rise, lean, roll, twist — on the pivot, so nothing else is disturbed.
-      const rise = bodyAt(r.def.keys, 'rise', k, false), pitch = bodyAt(r.def.keys, 'pitch', k, false);
-      const roll = bodyAt(r.def.keys, 'roll', k, false), yaw = bodyAt(r.def.keys, 'yaw', k, false);
+      const loop = !!r.def.loop;
+      const rise = bodyAt(r.def.keys, 'rise', k, false, loop), pitch = bodyAt(r.def.keys, 'pitch', k, false, loop);
+      const roll = bodyAt(r.def.keys, 'roll', k, false, loop), yaw = bodyAt(r.def.keys, 'yaw', k, false, loop);
       if (rise || pitch || roll || yaw || (frame.parent && frame.parent.userData.actionPivot)) {
         const pivot = pivotOf(frame);
         if (pivot) {
@@ -840,13 +912,15 @@ export function updateActions(ctx: GameContext, dt: number): void {
         frame.updateMatrixWorld(true);
         const fq = frame.getWorldQuaternion(new THREE.Quaternion());
         let missing = false;
+        const upperOnly = _smoothMotion && isUpperBodyAction(r.def);
         for (const role of ROLES) {
-          const dir = dirAt(r.def.keys, role, k);
+          if (upperOnly && LOWER_ROLES.has(role)) continue;
+          const dir = dirAt(r.def.keys, role, k, loop);
           if (!dir) continue;
           const bone = limbs[role];
           if (!bone) { missing = true; continue; }
           const before = bone.quaternion.clone();
-          if (aimBone(bone, dir.applyQuaternion(fq), weightAt(r.def.keys, role, k))) mineTurned.set(bone, { before, set: bone.quaternion.clone() });
+          if (aimBone(bone, dir.applyQuaternion(fq), weightAt(r.def.keys, role, k, loop))) mineTurned.set(bone, { before, set: bone.quaternion.clone() });
         }
         if (missing) say('action-partial-' + r.def.name, 'A character has no bone for part of "' + r.def.name + '", so that part of the pose is not shown.');
       }

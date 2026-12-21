@@ -180,27 +180,167 @@ export function crossingsAt(plan: CityPlan, i: number, j: number, sx: 1 | -1, sz
 // ---- SHARED BY EVERY CROWD (the city's pavements below and the map's colony footpaths, createPathPeople): one body, one rule each ----------
 
 /** The crowd's three instanced parts (one draw call each for every person) and how each person is coloured, drawn and freed. */
+let _realisticCrowd = true;
+/** Default-ON switch for sculpted walking human crowds (false restores legacy box crowd). */
+export function setRealisticCrowd(on: boolean): void { _realisticCrowd = !!on; }
+export function realisticCrowdEnabled(): boolean { return _realisticCrowd; }
+
 export function crowdMeshes(count: number, light: boolean) {
-  // 🧍 A PERSON, NOT A CYLINDER WITH A BALL (admin 2026-11-25, open-world problem #7: "villeges human jaise nahi … gol cylinder
-  // ke upar ek ball"). A low-poly person in three instanced parts — shirt (torso and arms), trousers (two legs), skin (neck,
-  // head and hands) — each part one draw call for the whole crowd, so a city full of people costs what the old shapes did.
+  // 🧍 NB-12 PR 4: Sculpted anatomical human silhouettes with GPU instanced walk cycle (leg & arm swing),
+  // still ONLY 3 InstancedMeshes (3 draw calls for 100+ walkers) for budget-phone 60fps.
   const part = (w: number, h: number, d: number, x: number, y: number, z = 0) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); return g; };
-  /** One geometry from its pieces; the pieces are freed at once. */
+  const paint = (g: THREE.BufferGeometry, r: number, gr: number, b: number, limb = 0) => {
+    const n = g.attributes.position.count;
+    const col = new Float32Array(n * 3);
+    const lmb = new Float32Array(n);
+    for (let i = 0; i < n; i++) { col[i * 3] = r; col[i * 3 + 1] = gr; col[i * 3 + 2] = b; lmb[i] = limb; }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('aLimb', new THREE.BufferAttribute(lmb, 1));
+    return g;
+  };
+  const lathePart = (pts: Array<[number, number]>, segs: number, sx: number, sz: number, tx: number, ty: number, tz: number, r: number, gr: number, b: number, limb = 0) => {
+    const g = new THREE.LatheGeometry(pts.map(([rad, y]) => new THREE.Vector2(rad, y)), segs);
+    g.scale(sx, 1, sz);
+    g.translate(tx, ty, tz);
+    return paint(g, r, gr, b, limb);
+  };
   const merged = (list: THREE.BufferGeometry[]) => { const g = mergeGeometries(list); for (const x of list) x.dispose(); return g; };
-  const bodyGeo = merged([
-    part(0.4, 0.56, 0.22, 0, 1.12),                                       // torso, shoulders at 1.4 m
-    part(0.1, 0.52, 0.11, -0.26, 1.12), part(0.1, 0.52, 0.11, 0.26, 1.12), // arms
-  ]);
-  const legGeo = merged([
-    part(0.15, 0.8, 0.17, -0.1, 0.44), part(0.15, 0.8, 0.17, 0.1, 0.44),  // legs, feet at the pavement
-    part(0.16, 0.06, 0.24, -0.1, 0.03, 0.03), part(0.16, 0.06, 0.24, 0.1, 0.03, 0.03), // shoes
-  ]);
-  const head = light ? new THREE.SphereGeometry(0.12, 6, 4) : new THREE.SphereGeometry(0.12, 10, 8);
-  head.translate(0, 1.6, 0);
-  const headGeo = merged([head, part(0.09, 0.08, 0.09, 0, 1.44), part(0.08, 0.1, 0.09, -0.26, 0.81), part(0.08, 0.1, 0.09, 0.26, 0.81)]);
-  const bodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
-  const legMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
-  const headMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 });
+  const seg = light ? 6 : 10;
+
+  let bodyGeo: THREE.BufferGeometry;
+  let legGeo: THREE.BufferGeometry;
+  let headGeo: THREE.BufferGeometry;
+
+  if (!_realisticCrowd) {
+    bodyGeo = merged([
+      part(0.4, 0.56, 0.22, 0, 1.12),
+      part(0.1, 0.52, 0.11, -0.26, 1.12),
+      part(0.1, 0.52, 0.11, 0.26, 1.12),
+    ]);
+    legGeo = merged([
+      part(0.15, 0.8, 0.17, -0.1, 0.44),
+      part(0.15, 0.8, 0.17, 0.1, 0.44),
+      part(0.16, 0.06, 0.24, -0.1, 0.03, 0.03),
+      part(0.16, 0.06, 0.24, 0.1, 0.03, 0.03),
+    ]);
+    const head = light ? new THREE.SphereGeometry(0.12, 6, 4) : new THREE.SphereGeometry(0.12, 10, 8);
+    head.translate(0, 1.6, 0);
+    headGeo = merged([head, part(0.09, 0.08, 0.09, 0, 1.44), part(0.08, 0.1, 0.09, -0.26, 0.81), part(0.08, 0.1, 0.09, 0.26, 0.81)]);
+  } else {
+    // Sculpted anatomical torso (waist -> ribcage -> rounded shoulders -> collar; y = 0.83 .. 1.40)
+    const torso = lathePart(
+      [[0.01, 0.83], [0.162, 0.84], [0.152, 0.96], [0.185, 1.14], [0.212, 1.31], [0.195, 1.375], [0.068, 1.40]],
+      seg, 1.0, 0.62, 0, 0, 0, 1, 1, 1, 0,
+    );
+    // Tapered sleeves + arms tucked cleanly into rounded shoulders (outer x reaches ±0.295 so width ~0.59)
+    const armPts: Array<[number, number]> = [[0.036, 0.86], [0.043, 1.02], [0.052, 1.15], [0.060, 1.29], [0.062, 1.345], [0.01, 1.365]];
+    const armL = lathePart(armPts, Math.max(5, seg - 2), 1.0, 0.92, -0.232, 0, 0, 1, 1, 1, -1);
+    const armR = lathePart(armPts, Math.max(5, seg - 2), 1.0, 0.92, 0.232, 0, 0, 1, 1, 1, 1);
+    bodyGeo = merged([torso, armL, armR]);
+
+    // Pelvis + sculpted tapered thighs/calves + sneakers (y = 0.00 .. 0.85)
+    const pelvis = lathePart([[0.01, 0.77], [0.155, 0.79], [0.168, 0.845], [0.01, 0.85]], seg, 1.0, 0.64, 0, 0, 0, 1, 1, 1, 0);
+    const legPts: Array<[number, number]> = [[0.046, 0.08], [0.055, 0.24], [0.065, 0.43], [0.070, 0.58], [0.082, 0.78], [0.074, 0.835]];
+    const legL = lathePart(legPts, Math.max(5, seg - 2), 0.96, 1.04, -0.095, 0, 0, 1, 1, 1, -1);
+    const legR = lathePart(legPts, Math.max(5, seg - 2), 0.96, 1.04, 0.095, 0, 0, 1, 1, 1, 1);
+    const shoePts: Array<[number, number]> = [[0.01, 0.0], [0.056, 0.005], [0.060, 0.045], [0.048, 0.085], [0.01, 0.09]];
+    const shoeL = lathePart(shoePts, Math.max(5, seg - 2), 0.92, 1.55, -0.095, 0, 0.032, 1, 1, 1, -1);
+    const shoeR = lathePart(shoePts, Math.max(5, seg - 2), 0.92, 1.55, 0.095, 0, 0.032, 1, 1, 1, 1);
+    legGeo = merged([pelvis, legL, legR, shoeL, shoeR]);
+
+    // Sculpted anatomical head (chin/jaw -> cheeks -> forehead -> crown; max.y ≈ 1.735) + neck + hair cap + hands
+    const headPts: Array<[number, number]> = [[0.01, 1.46], [0.055, 1.48], [0.088, 1.53], [0.104, 1.60], [0.100, 1.67], [0.075, 1.718], [0.01, 1.732]];
+    const headMesh = lathePart(headPts, seg, 0.92, 1.05, 0, 0, 0.008, 1, 1, 1, 0);
+    const hairCap = new THREE.SphereGeometry(0.112, seg, light ? 5 : 7, 0, Math.PI * 2, 0, Math.PI * 0.56);
+    hairCap.scale(0.95, 1.04, 1.08);
+    hairCap.rotateX(-0.28);
+    hairCap.translate(0, 1.625, -0.01);
+    const neck = lathePart([[0.052, 1.39], [0.048, 1.45], [0.052, 1.48]], Math.max(5, seg - 2), 1, 1, 0, 0, 0, 1, 1, 1, 0);
+    const handPts: Array<[number, number]> = [[0.01, 0.78], [0.033, 0.805], [0.037, 0.855], [0.01, 0.87]];
+    const handL = lathePart(handPts, 5, 0.85, 1.05, -0.232, 0, 0.005, 1, 1, 1, -1);
+    const handR = lathePart(handPts, 5, 0.85, 1.05, 0.232, 0, 0.005, 1, 1, 1, 1);
+    headGeo = merged([headMesh, hairCap, neck, handL, handR]);
+  }
+
+  // Paint vertex colours & limb side tags AFTER mergeGeometries (which only preserves position/normal/uv)
+  const paintAndTag = (
+    g: THREE.BufferGeometry,
+    limbFn: (x: number, y: number, z: number) => number,
+    colFn: (x: number, y: number, z: number) => [number, number, number],
+  ) => {
+    const pos = g.attributes.position;
+    const limbs = new Float32Array(pos.count);
+    const cols = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      limbs[i] = limbFn(x, y, z);
+      const [r, gr, b] = colFn(x, y, z);
+      cols[i * 3] = r; cols[i * 3 + 1] = gr; cols[i * 3 + 2] = b;
+    }
+    g.setAttribute('aLimb', new THREE.BufferAttribute(limbs, 1));
+    g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  };
+  paintAndTag(
+    bodyGeo,
+    (x, y) => (Math.abs(x) >= 0.175 && y <= 1.36 ? (x < 0 ? -1 : 1) : 0),
+    (x, y) => {
+      const ao = y < 0.88 ? 0.82 : (Math.abs(x) > 0.17 ? 0.92 : 1.0);
+      return [ao, ao, ao];
+    },
+  );
+  paintAndTag(
+    legGeo,
+    (x, y) => (Math.abs(x) >= 0.015 && y <= 0.77 ? (x < 0 ? -1 : 1) : 0),
+    (_x, y) => (y < 0.09 ? [0.22, 0.22, 0.25] : (y > 0.77 ? [0.88, 0.88, 0.88] : [1, 1, 1])),
+  );
+  paintAndTag(
+    headGeo,
+    (x, y) => (Math.abs(x) >= 0.17 && y <= 0.92 ? (x < 0 ? -1 : 1) : 0),
+    (_x, y, z) => {
+      if (y > 1.635 || (y > 1.545 && z < -0.025)) return [0.16, 0.13, 0.11]; // dark hair crown
+      if (y < 1.48 && y > 1.38) return [0.88, 0.86, 0.84];                  // neck shadow
+      return [1, 1, 1];
+    },
+  );
+
+  // Per-instance walk phase attribute (0 = standing/down, phase = walking stride)
+  const walkPhases = new Float32Array(count);
+  const phaseAttr = new THREE.InstancedBufferAttribute(walkPhases, 1);
+  bodyGeo.setAttribute('aWalkPhase', phaseAttr);
+  legGeo.setAttribute('aWalkPhase', phaseAttr);
+  headGeo.setAttribute('aWalkPhase', phaseAttr);
+
+  const wireWalkShader = (mat: THREE.MeshStandardMaterial, pivotY: number, rampTop: number, rampBot: number, amp: number, kneeBend: boolean) => {
+    mat.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float aLimb;\nattribute float aWalkPhase;')
+        .replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\n' +
+          'if (abs(aLimb) > 0.5 && aWalkPhase != 0.0) {\n' +
+          '  float w = clamp((' + rampTop.toFixed(3) + ' - position.y) / ' + (rampTop - rampBot).toFixed(3) + ', 0.0, 1.0);\n' +
+          '  w = w * w * (3.0 - 2.0 * w);\n' +
+          '  float ang = sin(aWalkPhase) * aLimb * ' + amp.toFixed(3) + ' * w;\n' +
+          '  float dy = transformed.y - ' + pivotY.toFixed(3) + ';\n' +
+          '  float dz = transformed.z;\n' +
+          '  float cs = cos(ang), sn = sin(ang);\n' +
+          '  transformed.y = ' + pivotY.toFixed(3) + ' + dy * cs - dz * sn;\n' +
+          '  transformed.z = dy * sn + dz * cs;\n' +
+          (kneeBend ? '  if (position.y < 0.44) { float kb = max(0.0, -sin(aWalkPhase) * aLimb) * 0.14 * (0.44 - position.y) / 0.44; transformed.z -= kb; }\n' : '') +
+          '}\n'
+        );
+    };
+  };
+
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.82 });
+  const legMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.88 });
+  const headMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.68 });
+  if (_realisticCrowd) {
+    wireWalkShader(bodyMat, 1.33, 1.36, 1.28, -0.28, false);
+    wireWalkShader(legMat, 0.80, 0.80, 0.75, 0.34, true);
+    wireWalkShader(headMat, 1.33, 1.36, 1.28, -0.28, false);
+  }
+
   const bodies = new THREE.InstancedMesh(bodyGeo, bodyMat, count);
   const legs = new THREE.InstancedMesh(legGeo, legMat, count);
   const heads = new THREE.InstancedMesh(headGeo, headMat, count);
@@ -220,11 +360,13 @@ export function crowdMeshes(count: number, light: boolean) {
       // From the index, never from rand(): the look must not change the crowd's walks (the same seed, the same crossings).
       legs.setColorAt(k, colour.setHex(trousers[(k * 5 + 2) % trousers.length]));
     },
-    /** Every person where they stand (feet at groundOf), bobbing as they walk, flat on the ground when down. */
+    /** Every person where they stand (feet at groundOf), walking with GPU leg/arm swing, flat on the ground when down. */
     draw<W extends { state: string; x: number; z: number; heading: number; body: THREE.Object3D }>(walkers: ReadonlyArray<W>, clock: number, groundOf: (w: W) => number): void {
       walkers.forEach((w, k) => {
         const moving = w.state === 'walk' || w.state === 'toCrossing' || w.state === 'cross' || w.state === 'leave';
-        const bob = moving ? Math.abs(Math.sin(clock * 7 + k)) * 0.04 : 0;
+        const phase = moving ? clock * 6.5 + k * 1.7 : 0;
+        walkPhases[k] = phase;
+        const bob = moving ? Math.abs(Math.sin(phase)) * 0.032 : 0;
         const y = groundOf(w) + bob;
         q.setFromAxisAngle(up, w.heading);
         if (w.state === 'down') q.multiply(lying);           // flat on the ground, along the way they faced
@@ -232,6 +374,7 @@ export function crowdMeshes(count: number, light: boolean) {
         bodies.setMatrixAt(k, m); legs.setMatrixAt(k, m); heads.setMatrixAt(k, m);
         w.body.position.set(w.x, y, w.z);
       });
+      phaseAttr.needsUpdate = true;
       bodies.instanceMatrix.needsUpdate = true; legs.instanceMatrix.needsUpdate = true; heads.instanceMatrix.needsUpdate = true;
       if (bodies.instanceColor) bodies.instanceColor.needsUpdate = true;
       if (legs.instanceColor) legs.instanceColor.needsUpdate = true;

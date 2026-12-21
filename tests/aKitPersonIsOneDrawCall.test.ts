@@ -61,10 +61,18 @@ describe('a kit person is one draw call', () => {
     for (const name of ['hips', 'chest', 'head', 'leftShoulder', 'rightElbow', 'leftHip', 'rightKnee']) {
       expect(body.skeleton.bones, name + ' is a bone').toContain(p.joints[name]);
     }
-    // Every vertex follows exactly one joint, as the separate parts did.
+    // Skin weights are normalized across every vertex, with smooth multi-bone blending near joints.
     const w = body.geometry.getAttribute('skinWeight');
-    for (let i = 0; i < w.count; i += 97) expect([w.getX(i), w.getY(i), w.getZ(i), w.getW(i)]).toEqual([1, 0, 0, 0]);
-    expect(body.geometry.getIndex()!.count / 3, 'the body kept its shape').toBeGreaterThan(3000);
+    let blended = 0;
+    for (let i = 0; i < w.count; i++) {
+      const sum = w.getX(i) + w.getY(i) + w.getZ(i) + w.getW(i);
+      expect(sum).toBeCloseTo(1, 4);
+      if (w.getY(i) > 0.05) blended++;
+    }
+    expect(blended, 'joint vertices blend across adjacent bones').toBeGreaterThan(50);
+    const tris = body.geometry.getIndex()!.count / 3;
+    expect(tris, 'sculpted body has rich shape within phone budget').toBeGreaterThan(1800);
+    expect(tris, 'stays well inside phone triangle budget').toBeLessThan(6500);
   });
 
   it('the mesh follows the joints: a raised arm is raised, a walk moves the legs', () => {
@@ -111,13 +119,20 @@ describe('a kit person is one draw call', () => {
     const a = meshesOf(red.root)[0].geometry, b = meshesOf(blue.root)[0].geometry;
     expect(a.getAttribute('position'), 'one copy of the shape for both').toBe(b.getAttribute('position'));
     expect(a.getIndex()).toBe(b.getIndex());
-    expect(a.getAttribute('color')).not.toBe(b.getAttribute('color'));
-    const has = (g: THREE.BufferGeometry, hex: number) => {
-      const c = g.getAttribute('color'), want = new THREE.Color(hex);
-      for (let i = 0; i < c.count; i++) if (Math.abs(c.getX(i) - want.r) + Math.abs(c.getY(i) - want.g) + Math.abs(c.getZ(i) - want.b) < 1e-4) return true;
-      return false;
+    const mA = meshesOf(red.root)[0].material as THREE.MeshStandardMaterial;
+    const mB = meshesOf(blue.root)[0].material as THREE.MeshStandardMaterial;
+    expect(mA.map, 'realistic look uses a PBR atlas texture').toBeTruthy();
+    expect(mA.map).not.toBe(mB.map);
+    const sampleShirt = (mat: THREE.MeshStandardMaterial) => {
+      const img = (mat.map as THREE.DataTexture).image as { data: Uint8Array; width: number; height: number };
+      const px = Math.floor(img.width * 0.85), py = Math.floor(img.height * 0.72);
+      const o = (py * img.width + px) * 4;
+      return [img.data[o], img.data[o + 1], img.data[o + 2]];
     };
-    expect(has(a, 0xff0000)).toBe(true); expect(has(a, 0x0000ff)).toBe(false); expect(has(b, 0x0000ff)).toBe(true);
+    const [rr, , rb] = sampleShirt(mA);
+    const [br, , bb] = sampleShirt(mB);
+    expect(rr, 'red shirt atlas carries red').toBeGreaterThan(rb + 100);
+    expect(bb, 'blue shirt atlas carries blue').toBeGreaterThan(br + 100);
     // A taller person is its own shape.
     expect(meshesOf(H.createHumanoid({ height: 1.2 }).root)[0].geometry.getAttribute('position')).not.toBe(a.getAttribute('position'));
   });

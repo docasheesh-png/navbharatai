@@ -45,4 +45,35 @@ describe('🧍 a person, not a cylinder with a ball', () => {
   it('the look takes no random numbers (the same seed walks the same crowd)', () => {
     expect(GAME_CITY_PEOPLE).toMatch(/legs\.setColorAt\(k, colour\.setHex\(trousers\[\(k \* 5 \+ 2\) % trousers\.length\]\)\)/);
   });
+
+  it('NB-12 PR 4: sculpted human crowd has GPU walk-cycle phase & limb tags in 3 draw calls, with kill switch', () => {
+    const city = C.createCity({ seed: 5, blocksX: 2, blocksZ: 2, tier: 'full' });
+    const people = P.createCityPeople(city, { count: 24, tier: 'full' });
+    const meshes: THREE.InstancedMesh[] = [];
+    people.root.traverse((o: any) => { if (o.isInstancedMesh) meshes.push(o); });
+    expect(meshes).toHaveLength(3);
+    const legs = meshes.find((m) => m.name === 'people legs')!;
+    const aLimb = legs.geometry.getAttribute('aLimb');
+    const aPhase = legs.geometry.getAttribute('aWalkPhase');
+    expect(aLimb, 'legs carry left/right limb side tags').toBeTruthy();
+    expect(aPhase, 'legs carry per-instance walk phase').toBeTruthy();
+    // Stepping advances walk phase so legs & arms swing in the vertex shader
+    const before = aPhase.getX(0);
+    people.update(0.25);
+    expect(aPhase.getX(0)).not.toBe(before);
+    people.dispose();
+    // Kill switch restores legacy box crowd cleanly
+    P.setRealisticCrowd(false);
+    try {
+      expect(P.realisticCrowdEnabled()).toBe(false);
+      const legacy = P.createCityPeople(city, { count: 4, tier: 'light' });
+      const legMeshes: any[] = [];
+      legacy.root.traverse((o: any) => { if (o.isInstancedMesh) legMeshes.push(o); });
+      expect(legMeshes).toHaveLength(3);
+      legacy.dispose();
+    } finally {
+      P.setRealisticCrowd(true);
+    }
+    city.dispose();
+  });
 });

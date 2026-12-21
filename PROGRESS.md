@@ -7838,6 +7838,10 @@ Q-3826 (no real phone, no production network: BLOCKED on the admin's check).
 **Honest limit:** the comparison with PUBG / Free Fire is a native app with its files already on the phone; a web game
 downloads its code on open. The fixes here remove waits that had no reason to exist; they do not make a browser a native engine.
 
+## 2026-12-21 — NB-12 mesh PR loads its new files and keeps the crown at the asked height (#4766)
+
+The sculpted human imports `humanAtlas.ts` and `humanMesh.ts`. The 3D tool description, the recipe closure, and the two adapter harnesses that still loaded only `humanoid.ts` now include those files. Eyes are on the face atlas, and a vertex on the front of the head maps to that eye region. A child head is larger, so the body under it is shortened and the crown stays inside the height the caller asked for.
+
 ## 2026-12-20 — Babel 8 preview compiler (#4772)
 
 `@babel/standalone` 8.1.8 rejects the Babel 7 typescript preset options `isTSX`, `allExtensions` and `allowDeclareFields`. The in-browser preview, the server precompile and the dry-compile check now pass `['typescript', {}]`. The react preset is applied only to `.tsx` and `.jsx`, because on Babel 8 it turns JSX parsing on and a `.ts` generic such as `<T>(` then fails. Declare class fields still compile, because Babel 8 accepts them by default. The vendored `public/vendor/babel.min.js` and the CDN fallbacks are the 8.1.8 build, so the browser and the server use the same compiler. The declare-field tests lock the reported ErrorBoundary compile and fail if a builder passes the removed options again.

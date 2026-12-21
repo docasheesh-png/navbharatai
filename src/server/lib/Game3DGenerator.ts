@@ -2468,6 +2468,9 @@ export type { HumanAge, HumanFacialHair, HumanGender, HumanHairStyle, HumanHeadw
 let REALISTIC_HUMAN_ON = true;
 export function setRealisticHuman(on: boolean): void { REALISTIC_HUMAN_ON = !!on; }
 export function realisticHumanEnabled(): boolean { return REALISTIC_HUMAN_ON; }
+let _smoothMotion = true;
+export function setSmoothMotion(on: boolean): void { _smoothMotion = !!on; }
+export function smoothMotionEnabled(): boolean { return _smoothMotion; }
 
 export interface HumanoidOptions {
   /** Total height in world units. Everything else is derived from it. Default 1.8 (an adult). */
@@ -2497,8 +2500,8 @@ export interface Humanoid {
     hips: THREE.Group; spine: THREE.Group; chest: THREE.Group; neck: THREE.Group; head: THREE.Group;
     leftShoulder: THREE.Group; leftElbow: THREE.Group;
     rightShoulder: THREE.Group; rightElbow: THREE.Group;
-    leftHip: THREE.Group; leftKnee: THREE.Group;
-    rightHip: THREE.Group; rightKnee: THREE.Group;
+    leftHip: THREE.Group; leftKnee: THREE.Group; leftFoot: THREE.Group;
+    rightHip: THREE.Group; rightKnee: THREE.Group; rightFoot: THREE.Group;
     /** Where a held object goes — the palm, at the end of each forearm. */
     leftHand: THREE.Group; rightHand: THREE.Group;
   };
@@ -2539,6 +2542,8 @@ export interface Humanoid {
   revive: () => void;
   /** It has fallen (or is falling). */
   isDown: () => boolean;
+  /** Current natural blink amount (0 = eyes open, 1 = closed). */
+  blink: () => number;
   dispose: () => void;
 }
 
@@ -3179,11 +3184,14 @@ export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
     });
     shoeGeo.translate(0, 0, -(fw - 2 * fb) / 2);
     shoeGeo.rotateY(-Math.PI / 2);
+    const footJoint = new THREE.Group();
+    footJoint.position.set(0, -shinH, 0);
+    knee.add(footJoint);
     const foot = keep(new THREE.Mesh(shoeGeo, shoeM));
-    foot.position.set(0, -shinH - limbT * 0.08 + fb, 0);
+    foot.position.set(0, -limbT * 0.08 + fb, 0);
     foot.castShadow = true;
-    knee.add(foot);
-    return { hip, knee };
+    footJoint.add(foot);
+    return { hip, knee, foot: footJoint };
   };
 
   // The person's right arm and leg on the person's right (PERSON_RIGHT_X: −X for a body facing +Z), never on a bare +1.
@@ -3213,6 +3221,9 @@ export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
   disposables.push(body.geometry, body.material as THREE.Material, body.skeleton);
 
   let phase = 0;
+  let lifeTime = 0;
+  let smoothSpeed = 0;
+  let blinkAmount = 0;
   let aiming = false;
   // The last speed and footing update() was given: aim() re-poses with them, never with a made-up "standing on the ground"
   // (that told a body in mid-air it had landed, and a long jump played the landing squash the moment the player aimed).
@@ -3354,13 +3365,31 @@ export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
     // joystick piche khichne se"). A hero holding a gun keeps facing the target while the joystick pulls it away, so the
     // shell passes the speed signed by which way it moves against where it faces: the same stride, played in reverse.
     const backwards = speed < 0;
-    speed = Math.abs(speed);
-    const moving = speed > 0.05;
+    const rawSpeed = Math.abs(speed);
+    if (_smoothMotion && dt > 0) {
+      smoothSpeed += (rawSpeed - smoothSpeed) * Math.min(1, dt * 10);
+      lifeTime += dt;
+    } else {
+      smoothSpeed = rawSpeed;
+    }
+    const effSpeed = _smoothMotion ? smoothSpeed : rawSpeed;
+    const moving = effSpeed > 0.05;
     // Stride frequency rises with speed but saturates — a sprint is a faster stride, not a blur.
-    const freq = Math.min(2.2 + speed * 0.85, 9);
+    const freq = Math.min(2.2 + effSpeed * 0.85, 9);
     phase += dt * (moving ? (backwards ? -freq : freq) : 2.0);
 
-    const swing = moving ? Math.min(0.42 + speed * 0.06, 0.95) : 0.06;
+    // Natural periodic blink (~3.7 s cycle, 140 ms smooth close/open)
+    if (_smoothMotion) {
+      const bc = lifeTime % 3.7;
+      blinkAmount = bc > 3.56 ? Math.sin(((bc - 3.56) / 0.14) * Math.PI) : 0;
+      root.userData.blink = blinkAmount;
+    } else {
+      blinkAmount = 0;
+      root.userData.blink = 0;
+    }
+
+    const moveBlend = _smoothMotion ? Math.min(1, Math.max(0, (effSpeed - 0.05) / 0.45)) : (moving ? 1 : 0);
+    const swing = moving ? Math.min(0.42 + effSpeed * 0.06, 0.95) * (0.35 + 0.65 * moveBlend) : 0.06;
     const s = Math.sin(phase);
     const c = Math.sin(phase + Math.PI);
 
@@ -3368,14 +3397,23 @@ export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
       // Airborne: tuck. A body in the air does not keep walking, which is the tell in most AI games.
       leftLeg.hip.rotation.x = -0.5; rightLeg.hip.rotation.x = 0.25;
       leftLeg.knee.rotation.x = 0.9; rightLeg.knee.rotation.x = 0.4;
+      leftLeg.foot.rotation.x = 0.25; rightLeg.foot.rotation.x = 0.2;
       left.shoulder.rotation.x = -1.9; right.shoulder.rotation.x = -1.9;
       left.elbow.rotation.x = -0.3; right.elbow.rotation.x = -0.3;
+      hips.position.x = 0; hips.rotation.z = 0;
     } else {
       leftLeg.hip.rotation.x = s * swing;
       rightLeg.hip.rotation.x = c * swing;
       // A knee only bends one way. Clamping to >= 0 is what stops the classic backwards-knee look.
       leftLeg.knee.rotation.x = Math.max(0, -s * swing * 1.5);
       rightLeg.knee.rotation.x = Math.max(0, -c * swing * 1.5);
+      // Natural ankle pitch: heel-strike dorsiflexion forward, toe-off plantarflexion behind.
+      if (_smoothMotion) {
+        leftLeg.foot.rotation.x = moving ? -s * swing * 0.28 : 0;
+        rightLeg.foot.rotation.x = moving ? -c * swing * 0.28 : 0;
+      } else {
+        leftLeg.foot.rotation.x = 0; rightLeg.foot.rotation.x = 0;
+      }
 
       // Arms swing OPPOSITE the legs — the thing everyone forgets, and the thing that makes it read.
       left.shoulder.rotation.x = c * swing * 0.8;
@@ -3407,11 +3445,23 @@ export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
       } else if (!aiming && (heldStyle === 'twoHand' || heldStyle === 'handle')) {
         right.shoulder.rotation.x = s * swing * 0.4; right.elbow.rotation.x = -0.3;
       }
+      const breath = _smoothMotion ? Math.sin(lifeTime * 1.65) : 0;
+      const idleWeight = _smoothMotion && !moving ? Math.sin(lifeTime * 0.72) : 0;
       chest.rotation.y = aiming ? 0 : RIGHT * -s * swing * 0.18;
+      chest.rotation.x = _smoothMotion ? breath * 0.022 : 0;
       hips.rotation.y = RIGHT * s * swing * 0.1;
-      hips.position.y = legH + (moving ? Math.abs(Math.sin(phase * 2)) * 0.02 * (1 + speed * 0.1) : Math.sin(phase) * 0.006);
+      hips.rotation.z = _smoothMotion ? (moving ? RIGHT * s * swing * 0.055 : idleWeight * 0.028) : 0;
+      hips.position.x = _smoothMotion && !moving ? idleWeight * 0.012 * H : 0;
+      // Foot grounding: drop pelvis slightly with cos(stride) so stance foot stays planted at y = 0 during wide strides.
+      const strideDrop = _smoothMotion && moving ? (1 - Math.cos(Math.abs(s) * swing * 0.65)) * legH * 0.32 : 0;
+      hips.position.y = legH - strideDrop + (moving ? Math.abs(Math.sin(phase * 2)) * 0.018 * (1 + effSpeed * 0.08) : Math.sin(phase) * 0.005 + breath * 0.004 * H);
       // Stepping back, the body leans back a touch instead of into a stride it is not taking.
-      spine.rotation.x = moving ? (backwards ? -0.03 : Math.min(0.02 + speed * 0.012, 0.16)) : 0.01;
+      spine.rotation.x = (moving ? (backwards ? -0.03 : Math.min(0.02 + effSpeed * 0.012, 0.16)) : 0.01) + breath * 0.012;
+      spine.rotation.y = _smoothMotion && !aiming ? RIGHT * -s * swing * 0.06 : 0;
+      if (_smoothMotion && !aiming && !action) {
+        neck.rotation.y = !moving ? Math.sin(lifeTime * 0.43) * 0.09 : 0;
+        neck.rotation.x = !moving ? Math.sin(lifeTime * 0.61) * 0.03 : 0;
+      }
     }
     // A landing after a real fall is SEEN: the body squashes, unless it is mid-action.
     if (grounded && !grounded0 && airTime > 0.18 && !action) act('land', Math.min(1, airTime / 0.6));
@@ -3447,8 +3497,8 @@ export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
       hips, spine, chest, neck, head,
       leftShoulder: left.shoulder, leftElbow: left.elbow,
       rightShoulder: right.shoulder, rightElbow: right.elbow,
-      leftHip: leftLeg.hip, leftKnee: leftLeg.knee,
-      rightHip: rightLeg.hip, rightKnee: rightLeg.knee,
+      leftHip: leftLeg.hip, leftKnee: leftLeg.knee, leftFoot: leftLeg.foot,
+      rightHip: rightLeg.hip, rightKnee: rightLeg.knee, rightFoot: rightLeg.foot,
       leftHand: left.grip, rightHand: right.grip,
     },
     hold: (item: THREE.Object3D | null, subject?: string | null) => {
@@ -3481,6 +3531,7 @@ export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
       update(0, 0, true);
     },
     isDown: () => down !== null,
+    blink: () => blinkAmount,
     dispose: () => { for (const d of disposables) d.dispose(); },
   };
 }

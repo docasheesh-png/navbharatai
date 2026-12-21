@@ -787,7 +787,7 @@ ${previewBridgeSource('in-browser')}
     if (/\\.module\\.css$/.test(path)) { injectCss(code); cache[path] = { exports: ${cssModuleExportsJs('CSS_MODULES[path]')} }; return cache[path].exports; }
     if (/\\.css$/.test(path)) { injectCss(code); cache[path] = { exports: {} }; return cache[path].exports; }
     if (/\\.json$/.test(path)) { cache[path] = { exports: JSON.parse(code) }; return cache[path].exports; }
-    var isTs = /\\.tsx?$/.test(path);
+    var isTs = /\\.tsx?$/.test(path), isTsx = /\\.tsx$/.test(path);
     // 🔒 development:false, AND IT MUST STAY FALSE. This one boolean killed every React app in the
     // in-browser preview, including games published 10-12 days earlier that had never been touched
     // (admin report 2026-08-27, a calculator and a car-racing game on App Mart):
@@ -816,11 +816,13 @@ ${previewBridgeSource('in-browser')}
     // built as a string and shipped to the browser). A backtick here ends the literal and breaks the
     // file, so the module names above are written bare on purpose.
     //
-    // Babel 8 accepts declare class fields by default and rejects the typescript preset
-    // options Babel 7 required. The filename passed to transform decides TSX.
-    var presets = isTs
+    // Babel 8 accepts declare class fields by default. The react preset turns JSX parsing on,
+    // so it is applied only to tsx/jsx. A .ts generic such as <T>( would otherwise fail to parse.
+    var presets = isTsx
       ? [['react', { runtime: 'automatic', development: false }], ['typescript', {}]]
-      : [['react', { runtime: 'automatic', development: false }]];
+      : isTs
+        ? [['typescript', {}]]
+        : [['react', { runtime: 'automatic', development: false }]];
     var transformed;
     // VISUAL EDITOR mapping (reliable, admin 2026-07-29): stamp data-nbai-src="file:line:col" onto every
     // HOST (lowercase) JSX element of the USER's code so the inspector can map ANY clicked element back to

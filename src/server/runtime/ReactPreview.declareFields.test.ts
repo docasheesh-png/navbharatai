@@ -70,6 +70,7 @@ const DECLARE_FIELD_APP = {
 describe('both preview builders emit a Babel 8 typescript preset', () => {
   it('server builder (buildReactPreview) does not pass the removed options', () => {
     const html = buildReactPreview(VirtualFileSystem.fromRecord(DECLARE_FIELD_APP));
+    expect(html).toContain("? [['typescript', {}]]");
     expect(html).toContain("['typescript', {}]");
     expect(html).not.toContain('allowDeclareFields');
     expect(html).not.toContain('allExtensions');
@@ -77,7 +78,7 @@ describe('both preview builders emit a Babel 8 typescript preset', () => {
 
   it('client builder (buildSourceAppPreview) does not pass the removed options', () => {
     const html = buildSourceAppPreview(DECLARE_FIELD_APP);
-    expect(html).toContain("['typescript',{}]");
+    expect(html).toContain("isTs?[['typescript',{}]]");
     expect(html).not.toContain('allowDeclareFields');
     expect(html).not.toContain('allExtensions');
   });

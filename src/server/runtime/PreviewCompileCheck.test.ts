@@ -127,6 +127,14 @@ describe('previewBabelPresets — matches the in-browser transform config', () =
     const ts = presets.find((p) => p[0] === 'typescript');
     expect(ts).toBeTruthy();
     expect(ts![1]).toEqual({});
+    expect(presets.some((p) => p[0] === 'react')).toBe(true);
+  });
+
+  it('a .ts file gets typescript without the react preset, so a generic is not parsed as JSX', () => {
+    const presets = previewBabelPresets('src/util.ts') as Array<[string, Record<string, unknown>]>;
+    expect(presets).toEqual([['typescript', {}]]);
+    const compiled = checkPreviewCompiles({ 'src/util.ts': 'export const register = <T,>(item: T): T => item;' });
+    expect(compiled.ok).toBe(true);
   });
 
   it('a .jsx file gets only the react preset (no typescript preset)', () => {

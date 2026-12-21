@@ -7840,7 +7840,7 @@ downloads its code on open. The fixes here remove waits that had no reason to ex
 
 ## 2026-12-20 — Babel 8 preview compiler (#4772)
 
-`@babel/standalone` 8.1.8 rejects the Babel 7 typescript preset options `isTSX`, `allExtensions` and `allowDeclareFields`. The in-browser preview, the server precompile and the dry-compile check now pass `['typescript', {}]`. Declare class fields still compile, because Babel 8 accepts them by default. The vendored `public/vendor/babel.min.js` and the CDN fallbacks are the 8.1.8 build, so the browser and the server use the same compiler. The declare-field tests lock the reported ErrorBoundary compile and fail if a builder passes the removed options again.
+`@babel/standalone` 8.1.8 rejects the Babel 7 typescript preset options `isTSX`, `allExtensions` and `allowDeclareFields`. The in-browser preview, the server precompile and the dry-compile check now pass `['typescript', {}]`. The react preset is applied only to `.tsx` and `.jsx`, because on Babel 8 it turns JSX parsing on and a `.ts` generic such as `<T>(` then fails. Declare class fields still compile, because Babel 8 accepts them by default. The vendored `public/vendor/babel.min.js` and the CDN fallbacks are the 8.1.8 build, so the browser and the server use the same compiler. The declare-field tests lock the reported ErrorBoundary compile and fail if a builder passes the removed options again.
 
 ## 2026-12-19 — Q-3819 to Q-3822 closed (#4765 merged)
 

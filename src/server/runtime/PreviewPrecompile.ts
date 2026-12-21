@@ -141,11 +141,13 @@ export function precompileModulesWithImports(modules: Record<string, string>): P
     const isTsx = /\.tsx$/.test(path);
     // Mirrors the browser loader exactly — see ReactPreview.ts for why `development` is false here.
     // In one line: development:true emits jsxDEV(), and React's PRODUCTION build of
-    // react/jsx-dev-runtime ships `exports.jsxDEV = void 0`. allowDeclareFields so a legal `declare`
-    // class field never white-screens the preview.
-    const presets = isTs
-      ? [['react', { runtime: 'automatic', development: false }], ['typescript', { isTSX: isTsx, allExtensions: true, allowDeclareFields: true }]]
-      : [['react', { runtime: 'automatic', development: false }]];
+    // react/jsx-dev-runtime ships `exports.jsxDEV = void 0`. The react preset is only for JSX
+    // files: on Babel 8 it makes a `.ts` generic such as `<T>(` a syntax error.
+    const presets = isTsx
+      ? [['react', { runtime: 'automatic', development: false }], ['typescript', {}]]
+      : isTs
+        ? [['typescript', {}]]
+        : [['react', { runtime: 'automatic', development: false }]];
     const found = new Set<string>();
     try {
       const res = Babel.transform(code, {

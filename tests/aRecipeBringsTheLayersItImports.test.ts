@@ -37,7 +37,9 @@ describe('a recipe brings the layers it imports', () => {
       // the closure brings healthbar.ts too.
       'src/game/three/healthbar.ts',
       // Game.ts gives the player a body (createHumanoid) since 2026-10-05 — an empty controller left the
-      // third-person hero invisible — so the closure brings humanoid.ts too.
+      // third-person hero invisible — so the closure brings humanoid.ts, and the mesh and atlas it imports.
+      'src/game/three/humanAtlas.ts',
+      'src/game/three/humanMesh.ts',
       'src/game/three/humanoid.ts',
       'src/game/three/lighting.ts',
       // Game.ts reads the minimap's markers (mapView → mapMarkers) since 2026-11-19 — so markers.ts too.

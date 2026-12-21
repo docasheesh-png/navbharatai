@@ -3046,17 +3046,30 @@ export function createHumanoid(options: HumanoidOptions = {}): Humanoid {
   // The ratios. These numbers are the character. torsoH is crotch → base of the neck: with the neck
   // and the head on top it lands the crown at H (it was 0.30·H, which left a 1.8 m figure 1.66 m tall).
   const headH = useRealistic && age === 'child' ? H / 5.8 : H / 7.5;
-  const legH = H * 0.47;
-  const thighH = legH * 0.52;
-  const shinH = legH - thighH;
-  const torsoH = H * 0.35;
-  const neckLen = headH * 0.18;
-  const armH = H * 0.44;
-  const upperArmH = armH * 0.47;
-  const foreArmH = armH - upperArmH;
+  let legH = H * 0.47;
+  let thighH = legH * 0.52;
+  let shinH = legH - thighH;
+  let torsoH = H * 0.35;
+  let neckLen = headH * 0.18;
+  let armH = H * 0.44;
+  let upperArmH = armH * 0.47;
+  let foreArmH = armH - upperArmH;
   const shoulderW = H * 0.115 * build;
   const hipW = H * 0.085 * build;
   const limbT = H * 0.055 * build;
+  // A child's head is larger (H/5.8). With the adult leg and torso the sculpted crown lands above H.
+  // Shorten the body under the head so the bald crown stays at 0.99·H and hair still fits the 3% band.
+  if (useRealistic && age === 'child') {
+    const baldCrown = legH + torsoH * 1.05 + neckLen + headH * 0.97;
+    const target = H * 0.99;
+    if (baldCrown > target) {
+      const body = legH + torsoH * 1.05 + neckLen;
+      const fitted = Math.max(0.2 * H, target - headH * 0.97);
+      const s = fitted / body;
+      legH *= s; thighH *= s; shinH *= s; torsoH *= s; neckLen *= s;
+      armH *= s; upperArmH *= s; foreArmH *= s;
+    }
+  }
 
   const root = new THREE.Group();
   const hips = new THREE.Group();

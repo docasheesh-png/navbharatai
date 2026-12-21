@@ -84,6 +84,40 @@ function srcStampPlugin(filePath: string) {
 }
 
 /**
+ * WHAT A MODULE REALLY IMPORTS, read from its syntax tree (admin report 2026-12-18: "games open karne par hang hote hai").
+ *
+ * The browser loader found the packages to download with a regular expression over the source TEXT, so English in a
+ * comment or a message was read as code: `'could not load ' + name + ' from ' + url` asked a CDN for a package named
+ * `" + url); return false; …"`, and a comment saying `from 'from' to 'to'` asked for the package "from". The loader waits
+ * for every package it asked for, on three CDN rungs each, before the app may start. Here the list comes from the import,
+ * export-from, require() and import() NODES of the tree, so text is never a package. Type-only imports are already gone
+ * (the TypeScript preset removes them when the traversal starts), exactly as they are gone from the code that runs.
+ */
+function importCollectorPlugin(into: Set<string>) {
+  const take = (source: unknown): void => {
+    const s = source as { type?: string; value?: unknown } | null | undefined;
+    if (s && s.type === 'StringLiteral' && typeof s.value === 'string' && s.value) into.add(s.value);
+  };
+  type Node = { source?: unknown; callee?: { type?: string; name?: string }; arguments?: unknown[] };
+  return () => ({
+    visitor: {
+      ImportDeclaration(p: { node: Node }) { take(p.node.source); },
+      ExportNamedDeclaration(p: { node: Node }) { take(p.node.source); },
+      ExportAllDeclaration(p: { node: Node }) { take(p.node.source); },
+      CallExpression(p: { node: Node }) {
+        const callee = p.node.callee;
+        if (callee && (callee.type === 'Import' || (callee.type === 'Identifier' && callee.name === 'require'))) take(p.node.arguments?.[0]);
+      },
+      // Babel 8 parses import('x') as its own node.
+      ImportExpression(p: { node: Node }) { take(p.node.source); },
+    },
+  });
+}
+
+/** The compiled modules, and for each one the specifiers it really imports (see importCollectorPlugin). */
+export interface PrecompiledModules { code: Record<string, string>; imports: Record<string, string[]> }
+
+/**
  * Compile every source module to the exact JS the browser loader would have produced.
  *
  * Returns the compiled module map, or `null` when the page must use the browser-Babel fallback
@@ -91,10 +125,15 @@ function srcStampPlugin(filePath: string) {
  * it is a runtime concern (injectCss), not a compile-time one.
  */
 export function precompileModules(modules: Record<string, string>): Record<string, string> | null {
+  return precompileModulesWithImports(modules)?.code ?? null;
+}
+
+export function precompileModulesWithImports(modules: Record<string, string>): PrecompiledModules | null {
   if (envKillSwitch('AGENTV3_PREVIEW_PRECOMPILE')) return null;
   const Babel = loadBabel();
   if (!Babel) return null;
 
+  const imports: Record<string, string[]> = {};
   const out: Record<string, string> = {};
   for (const [path, code] of Object.entries(modules)) {
     if (/\.css$/i.test(path)) { out[path] = code; continue; }
@@ -102,29 +141,39 @@ export function precompileModules(modules: Record<string, string>): Record<strin
     const isTsx = /\.tsx$/.test(path);
     // Mirrors the browser loader exactly — see ReactPreview.ts for why `development` is false here.
     // In one line: development:true emits jsxDEV(), and React's PRODUCTION build of
-    // react/jsx-dev-runtime ships `exports.jsxDEV = void 0`. allowDeclareFields so a legal `declare`
-    // class field never white-screens the preview.
-    const presets = isTs
-      ? [['react', { runtime: 'automatic', development: false }], ['typescript', { isTSX: isTsx, allExtensions: true, allowDeclareFields: true }]]
-      : [['react', { runtime: 'automatic', development: false }]];
+    // react/jsx-dev-runtime ships `exports.jsxDEV = void 0`. The react preset is only for JSX
+    // files: on Babel 8 it makes a `.ts` generic such as `<T>(` a syntax error.
+    const presets = isTsx
+      ? [['react', { runtime: 'automatic', development: false }], ['typescript', {}]]
+      : isTs
+        ? [['typescript', {}]]
+        : [['react', { runtime: 'automatic', development: false }]];
+    const found = new Set<string>();
     try {
       const res = Babel.transform(code, {
         filename: path,
         presets,
         // importMetaPlugin runs BEFORE the commonjs transform leaves `import.meta` verbatim in the
         // output, where `new Function` would reject it as a syntax error and kill the whole preview.
-        plugins: [srcStampPlugin(path), importMetaPlugin, 'transform-modules-commonjs'],
+        plugins: [importCollectorPlugin(found), srcStampPlugin(path), importMetaPlugin, 'transform-modules-commonjs'],
         sourceType: 'module',
+        // The page ships what RUNS, not what is read: no comments, no layout. Measured on the game kit (2026-12-18):
+        // 2.44 MB → 1.46 MB of compiled code (gzip 705 KB → 425 KB), the same statements. A phone downloads and parses
+        // every byte before the first frame, and nothing reads this text back: the Visual Editor maps a click through
+        // the data-nbai-src attribute, and the imports come from the tree above.
+        comments: false,
+        compact: true,
       });
       if (typeof res?.code !== 'string') return null;
       // Bind the identifier the plugin substituted. Declared per module (not once globally) so each
       // module's `import.meta.url` names ITS own file, exactly as it would under a real bundler.
       out[path] = `var ${IMPORT_META_IDENT} = ${importMetaObjectSource(path)};\n${res.code}`;
+      imports[path] = [...found];
     } catch {
       // A module that fails HERE fails identically in the browser — falling back lets the existing
       // in-preview error path name the file and the reason, unchanged from today.
       return null;
     }
   }
-  return out;
+  return { code: out, imports };
 }

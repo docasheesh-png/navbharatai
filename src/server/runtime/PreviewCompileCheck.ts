@@ -68,12 +68,17 @@ const DTS = /\.d\.ts$/;
 export function previewBabelPresets(path: string): unknown[] {
   const isTs = TS.test(path);
   const isTsx = TSX.test(path);
-  return isTs
-    ? [
-        ['react', { runtime: 'automatic', development: true }],
-        ['typescript', { isTSX: isTsx, allExtensions: true, allowDeclareFields: true }],
-      ]
-    : [['react', { runtime: 'automatic', development: true }]];
+  // Babel 8 removed isTSX. The react preset turns JSX parsing on, and a `.ts` generic
+  // such as `<T>(` is then a syntax error. JSX stays on tsx/jsx only, which is what
+  // isTSX:false used to guarantee. Declare class fields are accepted by default.
+  if (isTsx) {
+    return [
+      ['react', { runtime: 'automatic', development: true }],
+      ['typescript', {}],
+    ];
+  }
+  if (isTs) return [['typescript', {}]];
+  return [['react', { runtime: 'automatic', development: true }]];
 }
 
 /**

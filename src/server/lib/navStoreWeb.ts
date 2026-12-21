@@ -405,7 +405,7 @@ export async function saveWebApp(app: WebStoreApp, files: Record<string, string>
 // so "too big to bake" degrades to "as slow as today", never to broken. Same on read: any missing or
 // unreadable bake falls through to compile. The bake can only make things faster, by construction.
 /** Firestore's 1 MiB doc cap, with headroom for field names + metadata. */
-const BAKED_MAX_GZ_BYTES = 950_000;
+export const BAKED_MAX_GZ_BYTES = 950_000;
 
 export async function saveWebAppBakedPage(id: string, version: number, html: string): Promise<boolean> {
   const d = db();

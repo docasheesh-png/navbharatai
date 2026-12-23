@@ -298,6 +298,8 @@ export const USER_SCOPED_COLLECTIONS: readonly UserScopedCollection[] = [
   { collection: 'wallet_balance_alerts', key: 'docId' },
   /** Their free-build credit (`OnboardingCreditStore.ts:67/85` — doc id IS the uid). */
   { collection: 'agentv3_onboarding_credits', key: 'docId' },
+  /** Their rewarded-ad progress & free-build credits (RewardedAdLedger.ts — doc id IS the uid). */
+  { collection: 'agentv3_rewarded_ad_ledger', key: 'docId' },
   /**
    * Their native .apk/.aab build jobs (`mobileBuild/nativeBuildStore.ts`, NativeBuildJob.userId) — Q-3702. The FILES
    * are deleted first, by `eraseUserNativeArtifacts` (owner-hashed folder, running builds stopped), which DELETE

@@ -80,5 +80,6 @@
   "POST /api/failedbr/oauth/token": "external: OAuth-enabled remote MCP clients discover and call this endpoint for scoped report access; optional autopsy metadata writes require fresh explicit consent (docs/FAILED_BUILD_REPORTS.md)",
   "POST /api/failedbr/oauth/revoke": "external: OAuth-enabled remote MCP clients discover and call this endpoint for scoped report access; optional autopsy metadata writes require fresh explicit consent (docs/FAILED_BUILD_REPORTS.md)",
   "GET /api/email/unsubscribe": "external: the unsubscribe link in a notification email (emailUnsubscribe.ts)",
-  "POST /api/email/unsubscribe": "external: the unsubscribe page's button and a mail client's one-click unsubscribe (emailUnsubscribe.ts)"
+  "POST /api/email/unsubscribe": "external: the unsubscribe page's button and a mail client's one-click unsubscribe (emailUnsubscribe.ts)",
+  "GET /api/ads/rewarded/ssv": "external: Google GAM / AdMob Server-Side Verification (SSV) webhook callback called by Google servers after a verified rewarded ad view"
 }

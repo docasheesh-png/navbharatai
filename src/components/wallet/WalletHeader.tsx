@@ -8,7 +8,10 @@
 // The three tabs are the ONLY primary navigation. They stack icon over label so they fit a 320px phone
 // without scrolling, and every target is at least 48px tall.
 
+import { lazy, Suspense } from 'react';
 import { Clock, Gift, RefreshCw, ShoppingCart, Wallet } from 'lucide-react';
+
+const EarnCreditCard = lazy(() => import('./EarnCreditCard').then((m) => ({ default: m.EarnCreditCard })));
 import { cn } from '../../lib/utils';
 import { WALLET_TABS, WALLET_TAB_LABEL, type WalletTab } from '../../lib/walletTabs';
 import { TOP_UP_DOT_LABEL } from '../../lib/walletNeedsTopUp';
@@ -67,6 +70,8 @@ export function WalletHeader({ wallet, loading, onRefresh, active, onSelect, nee
           {balance === null && !loading ? 'Try again' : 'Refresh'}
         </button>
       </div>
+
+      <Suspense fallback={null}><EarnCreditCard /></Suspense>
 
       <div role="tablist" aria-label="Wallet pages" className="grid grid-cols-3 gap-2" data-testid="wallet-tabs">
         {WALLET_TABS.map((tab) => {

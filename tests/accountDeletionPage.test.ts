@@ -150,6 +150,7 @@ describe('the page and the deletion code do not drift apart', () => {
       tool_daily_usage: /tool and picture calls/i,
       ai_usage_logs: /the AI usage rows behind/i,
       agentv3_onboarding_credits: /your free-build credit/i,
+      agentv3_rewarded_ad_ledger: /rewarded-ad credit ledger/i,
       wallet_balance_alerts: /the balance warnings we had already sent you/i,
       professional_passes: /professional pass/i,
       user_notification_reads: /which admin notices you had already read/i,

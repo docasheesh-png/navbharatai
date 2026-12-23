@@ -378,6 +378,7 @@ import { deletionsToForgetDurably } from '../AgentV3/fileDeletion';
 import { credentialGuardEnabled, credentialGuardInstruction, findBootKillingEnvGuards, bootKillingGuardSummary, bootKillerRepairInstruction } from '../AgentV3/missingCredentialGuard';
 import { inrToWalletTokens } from '../lib/payments';
 import { onboardingCreditStore, freeOnboardingLimit } from '../lib/OnboardingCreditStore';
+import { rewardedAdLedger } from '../lib/RewardedAdLedger';
 import { usdInrRate } from '../lib/UsdInrRate';
 import { makeResilientTurnRunner } from './agentv3Resilient';
 import { GoogleGenAI } from '@google/genai';
@@ -28585,6 +28586,20 @@ async function noteBuildOutcome(
           effectiveBilledUsd = 0;
           zeroBillReason = 'free onboarding build (new-user welcome credit)';
           events.emit({ type: 'narration', agent: 'architect', text: '🎁 This build is on us — welcome to NavBharatAI Pro!', ts: Date.now() });
+        }
+      }
+      if (userId && result.ok && effectiveBilledUsd > 0 && !isEditMode) {
+        const usedReward = await rewardedAdLedger
+          .consumeRewardBuildCredit(userId, {
+            isNewBuild: !isEditMode,
+            powerLevel: powerLevelReqEffective,
+            realCostUsd: decidedRealCostUsd,
+          })
+          .catch(() => false);
+        if (usedReward) {
+          effectiveBilledUsd = 0;
+          zeroBillReason = 'rewarded ad build credit (20 verified views)';
+          events.emit({ type: 'narration', agent: 'architect', text: '🎁 Used 1 earned build credit — this build is ₹0!', ts: Date.now() });
         }
       }
 

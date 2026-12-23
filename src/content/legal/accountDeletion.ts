@@ -92,7 +92,7 @@ When ownership is independently verified and your deletion request is completed,
   preferences, the lessons it kept, the mistakes ledger it used so it would not repeat itself, and the
   diagnostics report of your own last build;
 - your **daily usage counters** — terminal seconds, tool and picture calls, the AI usage rows behind
-  your spend, your free-build credit, and the balance warnings we had already sent you;
+  your spend, your free-build credit, your rewarded-ad credit ledger, and the balance warnings we had already sent you;
 - the **record of which screens and actions you used** — the product-usage rows we keep to see where
   people get stuck. They are deleted after 30 days anyway; closing your account removes yours now;
 - your **professional pass**, if you had one, and which admin notices you had already read;

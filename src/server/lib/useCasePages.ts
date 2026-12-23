@@ -3,7 +3,7 @@
 // The only script is JSON-LD. White-label: the copy says NavBharatAI, never an AI vendor.
 
 import { escapeHtml, publicFooterHtml } from './legalMarkdown';
-import { adSenseVerificationMeta } from './googleAdsConfig';
+import { adSenseVerificationMeta, adSenseSeoBannerHtml } from './googleAdsConfig';
 import { breadcrumbJsonLd, jsonLdScript, ORGANIZATION_ID } from './siteSchema';
 import { ASSISTANT_INDEX_PATH } from './assistantCatalog';
 import {
@@ -85,7 +85,7 @@ ${jsonLdScript(opts.jsonLd)}
 <main>
 ${opts.body}
 </main>
-${publicFooterHtml()}
+${adSenseSeoBannerHtml()}${publicFooterHtml()}
 </body>
 </html>`;
 }

@@ -18,7 +18,7 @@
 import type { Express, Request, Response } from 'express';
 import { getServerDb } from '../lib/serverDb';
 import { rateLimiter, verifyFirebaseToken } from '../lib/authMiddleware';
-import { houseAdAudience } from '../lib/houseAdAudience';
+import { adAudience, houseAdAudience } from '../lib/houseAdAudience';
 import { servedAdFor, readAdImage, AD_ID_RE } from '../lib/houseAdStore';
 import { isHouseAdPlacement } from '../../lib/houseAds';
 
@@ -43,6 +43,20 @@ export function registerHouseAdRoutes(app: Express): void {
       res.send(img.bytes);
     } catch {
       res.status(502).end();
+    }
+  });
+
+  // Shared audience check for Google Ads / vignette / rewarded UI: fail-closed ('ad-free') on any doubt.
+  app.get('/api/ads/audience', limiter, async (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'private, max-age=60');
+    res.setHeader('Vary', 'Authorization');
+    try {
+      const carriesToken = typeof req.headers.authorization === 'string' && req.headers.authorization.startsWith('Bearer ');
+      const uid = await verifyFirebaseToken(req);
+      if (carriesToken && !uid) return res.json({ audience: 'ad-free' as const });
+      return res.json({ audience: await adAudience(uid) });
+    } catch {
+      return res.json({ audience: 'ad-free' as const });
     }
   });
 

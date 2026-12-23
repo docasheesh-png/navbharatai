@@ -10,6 +10,7 @@ import { cn } from '../../lib/utils';
 // pages at the foot of Home (SEO audit 2026-10-18); see the comment there.
 import { openExternalUrl, isNativeApp } from '../../lib/mobileNative';
 import { SponsoredBanner } from '../ads/SponsoredAd';
+import { GoogleAdSlot } from '../ads/GoogleAdSlot';
 
 /**
  * THE "HOW DO I BUILD AN APP?" VIDEO.
@@ -506,6 +507,7 @@ export const HomeView = ({
             (admin 2026-10-20). Web and phone app alike. Shown only to someone who has not paid; drawn not at all
             when there is no ad or anything about the read is in doubt (src/lib/houseAds.ts). */}
         <SponsoredBanner placement="dashboard" className="pb-3" />
+        <GoogleAdSlot slotKey="homeBanner" className="pb-3" />
 
         {/* ── Public pages (SEO audit 2026-10-18) ──
             Plain links to the server-rendered pages that explain NavBharatAI — the homepage was the only

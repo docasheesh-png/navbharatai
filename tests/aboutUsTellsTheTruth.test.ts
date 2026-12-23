@@ -37,12 +37,14 @@ describe('the data promise cannot contradict the Privacy Policy', () => {
   it('every clause of it is a clause the policy itself makes', () => {
     // Taken from the policy's own "What we do NOT do" paragraph, deliberately in its words.
     expect(policy).toContain('we do not sell your personal data');
-    expect(policy).toContain('we do not show third-party advertising');
+    expect(policy).toContain('we never show ads inside your AI chats');
+    expect(policy).toContain('active hosting plan');
     expect(policy.toLowerCase()).toContain('to train any ai model');
 
     const body = String(dataPromise?.body ?? '').toLowerCase();
     expect(body).toContain('do not sell your personal data');
-    expect(body).toContain('third-party advertising');
+    expect(body).toContain('never show ads inside your chats');
+    expect(body).toContain('active hosting plan are ad-free');
     expect(body).toContain('train any ai model');
   });
 

@@ -216,7 +216,7 @@ export const INDIAN_AI_ASSISTANT_PAGE: MarketingPage = {
     {
       heading: 'Your data',
       paragraphs: [
-        'We do not sell your personal data, we do not show third-party advertising inside NavBharatAI, and we never use the private content of your chats, your files or your apps to train any AI model. The full details are in the [Privacy Policy](/privacy).',
+        'We do not sell your personal data, we never use the private content of your chats, your files or your apps to train any AI model, and we never show ads inside your chats, builder or published apps. Accounts with an active hosting plan are ad-free. The full details are in the [Privacy Policy](/privacy).',
       ],
     },
     {
@@ -315,7 +315,7 @@ export const PRICING_PAGE: MarketingPage = {
       heading: 'Pay as you go — your wallet',
       bullets: [
         `Top up your wallet in rupees by UPI or card. ₹1 buys ${TOKENS_PER_RUPEE} wallet tokens.`,
-        'Building and changing apps is paid from the wallet, based on the work each build actually used.',
+        'Eligible mobile-verified accounts get their first new app build free (within the stated size and engine limits). After that, new app builds and edits or changes to existing apps are paid from the wallet based on the work each build actually used — or you can optionally earn a non-transferable free build credit via rewarded ads where available (expires after 30 days).',
         'Free welcome credit, when offered, is promotional credit for eligible accounts, not unlimited free chat or app building. Availability, verification requirements, amount and permitted uses are shown in the app; credit is not automatic when an account is created.',
         FAILED_BUILD_RULE,
         STOPPED_BUILD_RULE,
@@ -327,7 +327,7 @@ export const PRICING_PAGE: MarketingPage = {
       heading: 'Hosting plans',
       paragraphs: [
         ...HOSTING_TIERS.map(tierLine),
-        'A plan is paid from your wallet and renews only while auto-renew is on; you can switch auto-renew off at any time. If a plan ends, your first apps stay online free and none of your files are deleted.',
+        'A plan is paid from your wallet, keeps NavBharatAI ad-free while active, and renews only while auto-renew is on; you can switch auto-renew off at any time. If a plan ends, your first apps stay online free and none of your files are deleted.',
       ],
       bullets: HOSTING_TIERS.map((t) => `**${t.name}:** ${t.includes.join('; ')}.`),
     },

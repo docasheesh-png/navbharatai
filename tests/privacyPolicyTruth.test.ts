@@ -2,6 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { PRIVACY_POLICY } from '../src/content/legal/privacyPolicy';
+import { TERMS_OF_SERVICE } from '../src/content/legal/termsOfService';
+import { REFUND_POLICY } from '../src/content/legal/refundPolicy';
+import { MARKETING_PAGES } from '../src/content/marketing';
 import { pixelEventFor, pixelBootSequence } from '../src/lib/metaPixel';
 import { spaFallbackShouldDefer } from '../src/server/lib/spaFallback';
 import { PUBLIC_LEGAL_ROUTES } from '../src/server/routes/legal';
@@ -30,11 +33,28 @@ describe('Privacy Policy — the three statements that became false', () => {
     expect(PRIVACY_POLICY).not.toContain('We do not use third-party advertising cookies.');
   });
 
-  it('no longer claims flatly that we show no third-party advertising', () => {
-    // The honest version distinguishes ads shown INSIDE the product (we show none) from advertising
-    // NavBharatAI elsewhere and measuring it (we do).
+  it('no longer claims we show no third-party advertising inside NavBharatAI', () => {
     expect(PRIVACY_POLICY).not.toContain('we do not show third-party advertising;');
-    expect(PRIVACY_POLICY).toContain('we do not show third-party advertising **inside** NavBharatAI');
+    expect(PRIVACY_POLICY).not.toContain('we do not show third-party advertising **inside** NavBharatAI');
+    expect(PRIVACY_POLICY).toContain('### 3.5 Advertising inside NavBharatAI (Google Ads and Sponsored promotions)');
+    expect(PRIVACY_POLICY).toContain('active hosting plan');
+    expect(PRIVACY_POLICY).toContain('never show ads inside your AI chats');
+  });
+
+  it('Terms, Refund Policy and Pricing disclose rewarded build credit, free first build, paid edits, and ad-free hosting plans', () => {
+    for (const doc of [TERMS_OF_SERVICE, REFUND_POLICY]) {
+      expect(doc.toLowerCase()).toContain('rewarded build credit');
+      expect(doc.toLowerCase()).toContain('no cash value');
+      expect(doc.toLowerCase()).toContain('non-transferable');
+      expect(doc.toLowerCase()).toContain('expires 30 days');
+    }
+    expect(TERMS_OF_SERVICE.toLowerCase()).toContain('first completed new app build free');
+    expect(TERMS_OF_SERVICE.toLowerCase()).toContain('edit or change to an existing app');
+    expect(TERMS_OF_SERVICE.toLowerCase()).toContain('active hosting plan');
+    const allMkt = JSON.stringify(MARKETING_PAGES).toLowerCase();
+    expect(allMkt).not.toContain('we do not show third-party advertising inside navbharatai');
+    expect(allMkt).toContain('first new app build free');
+    expect(allMkt).toContain('ad-free while active');
   });
 });
 

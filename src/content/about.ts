@@ -133,7 +133,7 @@ export const DEFAULT_ABOUT: AboutContent = {
     },
     {
       title: 'Your data is not for sale',
-      body: 'We do not sell your personal data, we do not show third-party advertising inside NavBharatAI, and we never use the private content of your chats, your files or your apps to train any AI model.',
+      body: 'We do not sell your personal data, we never use the private content of your chats, your files or your apps to train any AI model, and we never show ads inside your chats, builder or published apps. Accounts with an active hosting plan are ad-free.',
     },
   ],
 

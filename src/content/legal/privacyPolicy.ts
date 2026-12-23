@@ -31,7 +31,7 @@
 // ⚠️ NOT LEGAL ADVICE: drafted to be reviewed by a lawyer before being relied on in a dispute.
 
 export const PRIVACY_POLICY_TITLE = 'Privacy Policy';
-export const PRIVACY_POLICY_UPDATED = '30 October 2026';
+export const PRIVACY_POLICY_UPDATED = '24 December 2026';
 
 export const PRIVACY_POLICY = `# Privacy Policy
 
@@ -103,7 +103,7 @@ We do not buy data about you from data brokers.
 - **Communication** — service messages (build finished, payment received, plan expiring), support replies. *(Basis: performance of the service.)*
 - **Legal compliance** — tax records, responding to lawful orders. *(Basis: legal obligation.)*
 
-**What we do NOT do:** we do not sell your personal data; we do not show third-party advertising **inside** NavBharatAI (we do advertise NavBharatAI itself on other platforms and measure whether those ads work — Section 3.1 sets out exactly what that shares); we do not use the private content of your chats, your uploaded documents or your built apps to train any AI model of our own or of any third party; and we do not read your projects out of curiosity — access by our team is restricted to what is needed to run the service, fix a defect you reported, or meet a legal duty.
+**What we do NOT do:** we do not sell your personal data; we never show ads inside your AI chats, specialist/clinical answers, app or game builder, billing screens, or your published apps (we do show clearly labelled ads on selected surfaces such as public pages, App Mart browsing, and optional rewarded ads — Section 3.5 sets out how ads inside NavBharatAI work, and accounts with an active hosting plan are ad-free; we also advertise NavBharatAI itself on other platforms and measure whether those ads work — Section 3.1 sets out exactly what that shares); we do not use the private content of your chats, your uploaded documents or your built apps to train any AI model of our own or of any third party; and we do not read your projects out of curiosity — access by our team is restricted to what is needed to run the service, fix a defect you reported, or meet a legal duty.
 
 ### 3.2 Device check for the referral bonus (Android app only)
 
@@ -163,6 +163,17 @@ This is enforced in our code, not just promised: the pixel can only send the fou
 
 *(Basis: your consent, which you can withdraw at any time.)*
 
+### 3.5 Advertising inside NavBharatAI (Google Ads and Sponsored promotions)
+
+NavBharatAI shows clearly labelled advertisements on selected surfaces — public product and assistant pages, App Mart browsing, homepage banners, and optional **rewarded ads** ("Earn credit") where you choose to watch ads in exchange for a free app-build credit — using **Google AdSense / Google Ad Manager** on the web and **Google AdMob** in our mobile apps, alongside NavBharatAI's own **Sponsored** promotions.
+
+- **Where ads never appear:** never inside AI chat or specialist/clinical answers, never inside the app/game builder or live preview, never on billing, wallet or settings screens (apart from the optional "Earn credit" button you choose to tap), never on legal/support pages, and never inside apps you publish.
+- **Ad-free accounts:** accounts with an **active hosting plan** (Starter, Growth or Pro) do not see ads inside NavBharatAI while the plan is active.
+- **Your consent and control:** third-party ad scripts load only in line with your consent choice (for visitors in the EEA, UK and Switzerland, via a Google-certified Consent Management Platform; elsewhere, via our consent banner). Your private chats, uploaded files, clinical data, and built app code are **never** shared with ad networks.
+- **Rewarded ad verification:** when you choose to watch a rewarded ad, Google sends our server a signed completion callback (Server-Side Verification) so we can credit your account accurately and prevent abuse.
+
+*(Basis: your consent where required by law; legitimate interest in funding free access to the Platform.)*
+
 ---
 
 ## 4. AI processing — an honest explanation
@@ -216,10 +227,11 @@ We share personal data only with the parties below, and only for the purposes de
 - **Crash reporting: Google Firebase Crashlytics** — the filtered crash reports described in Section 3.4, from our Android and iOS apps only.
 - **Malware scanning** — files uploaded to the Nav App Store are submitted to an anti-malware scanning service before any listing can be approved.
 - **Meta (Facebook / Instagram)** — the advertising-measurement events listed in Section 3.1, and only with your consent. Never your chats, files, clinical data or built apps.
+- **Google (AdSense / Ad Manager / AdMob)** — for advertising shown on selected NavBharatAI surfaces as described in Section 3.5, subject to your consent choices. Never your chats, files, clinical data or built apps.
 - **Authorities** — if required by a valid legal order. We check every demand and share the minimum required.
 - **A future business transfer** — if NavBharatAI is ever acquired or merged, data transfers with the business; this policy (or one no less protective) continues to apply, and we will notify you.
 
-We do not sell your personal data and we never share it with data brokers. The only advertising-related sharing we do is the conversion measurement described in Section 3.1 — a fixed list of events, only after you consent, and never the content of anything you write, upload or build.
+We do not sell your personal data and we never share it with data brokers. The only advertising-related sharing we do is the conversion measurement described in Section 3.1 and, where you consent, the advertising described in Section 3.5 — never the content of anything you write, upload or build.
 
 ---
 
@@ -259,7 +271,7 @@ The Platform is **not intended for children under 18**. We do not knowingly coll
 
 ## 11. Cookies and similar technologies
 
-We use a small set of cookies and local-storage keys that are **necessary** for the Platform to work (your session, your theme, your text-size choice, your consent decision). Optional analytics and the Meta advertising-measurement pixel (Section 3.1) run **only** if you accept the consent banner, which is where you control them. Decline, and no third-party advertising or measurement cookie is set at all — the pixel is not even downloaded.
+We use a small set of cookies and local-storage keys that are **necessary** for the Platform to work (your session, your theme, your text-size choice, your consent decision). Optional analytics, the Meta advertising-measurement pixel (Section 3.1), and third-party advertising scripts (Section 3.5) run **only** in line with your consent decision on the consent banner (or, in the EEA, UK and Switzerland, our Google-certified Consent Management Platform). Decline, and no third-party advertising or measurement cookie is set at all.
 
 ---
 

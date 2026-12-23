@@ -17,6 +17,15 @@ export interface ClientGoogleAdsConfig {
   vignetteAfterVisits: number;
   gamNetworkCode: string | null;
   gamRewardedUnitPath: string | null;
+  admob?: {
+    enabled: boolean;
+    appOpenEnabled: boolean;
+    appOpenAfterLaunches: number;
+    androidAppOpenId: string | null;
+    iosAppOpenId: string | null;
+    androidRewardedId: string | null;
+    iosRewardedId: string | null;
+  };
 }
 
 const VISIT_KEY = 'nb_ads_visit_count_v1';

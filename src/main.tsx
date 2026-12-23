@@ -337,6 +337,23 @@ const syncNativeMeta = () => {
 syncNativeMeta();
 window.addEventListener(CONSENT_EVENT, syncNativeMeta);
 
+// NATIVE ADMOB APP OPEN AD (Option B / 5-launch grace):
+// Lazy-loaded ONLY inside the installed Capacitor phone app (0 bytes on web first paint).
+// Launches 1..5 are always ad-free; 6th launch+ shows App Open only for non-hosting-plan users
+// when ADMOB_*_APP_OPEN_ID is configured. Google controls skip timing.
+if (isNativeApp()) {
+  setTimeout(() => {
+    void import('./lib/admobNative')
+      .then(({ maybeShowNativeAppOpenAd }) =>
+        maybeShowNativeAppOpenAd(async () => {
+          const { auth } = await import('./lib/firebase');
+          return auth.currentUser ? await auth.currentUser.getIdToken() : null;
+        }),
+      )
+      .catch(() => {});
+  }, 1200);
+}
+
 // NOTE: the public /sonic experiment route was removed (admin 2026-07-15) to close a misuse vector —
 // an unauthenticated, discoverable voice page. The voice capability itself is NOT deleted: it lives on
 // inside the professional chats as the gated ProfessionalVoiceButton (paid, signed-in only), which mounts

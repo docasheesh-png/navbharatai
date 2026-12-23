@@ -147,6 +147,14 @@
         <meta-data
             android:name="firebase_crashlytics_collection_enabled"
             android:value="${crashlyticsCollectionEnabled}" />
+        <!-- Google AdMob App ID (provided at build time via ADMOB_ANDROID_APP_ID; never invented).
+             DELAY_APP_MEASUREMENT_INIT=true keeps collection off until runtime consent & AdMob.initialize(). -->
+        <meta-data
+            android:name="com.google.android.gms.ads.DELAY_APP_MEASUREMENT_INIT"
+            android:value="true" />
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="${admobApplicationId}" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

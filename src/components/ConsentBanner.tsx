@@ -72,9 +72,10 @@ export function ConsentBanner() {
             We respect your privacy
           </strong>
           We use analytics and performance measurement to improve NavBharatAI, and — only if you
-          accept — advertising measurement from Meta, so we can tell which ads genuinely help people
-          find us. These are optional. Essential features and crash reporting work either way. You
-          can change your choice anytime by clearing the site data.
+          accept — Google Ads on selected public and App Mart surfaces plus Meta advertising
+          measurement. Active hosting plans are ad-free. Visitors in the EEA, UK and Switzerland
+          also manage ad consent via Google's certified consent prompt when ads are enabled.
+          Essential features and crash reporting work either way.
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
           <button

@@ -1,4 +1,5 @@
 import type { HelmetOptions } from 'helmet';
+import { adSenseClientId } from './googleAdsConfig';
 
 /**
  * P-TQA.10 — single source of truth for the app's HTTP security-header policy (Helmet config).
@@ -51,7 +52,7 @@ export const securityHeadersConfig: HelmetOptions = {
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc:  ["'self'", "'unsafe-inline'", "'unsafe-eval'", "https://apis.google.com", "https://www.gstatic.com", "https://www.google.com", "https://esm.sh", "https://esm.run", "https://cdn.jsdelivr.net", "https://cdnjs.cloudflare.com", "https://unpkg.com", "https://cdn.tailwindcss.com", "https://sdk.cashfree.com"],
+      scriptSrc:  ["'self'", "'unsafe-inline'", "'unsafe-eval'", "https://apis.google.com", "https://www.gstatic.com", "https://www.google.com", "https://esm.sh", "https://esm.run", "https://cdn.jsdelivr.net", "https://cdnjs.cloudflare.com", "https://unpkg.com", "https://cdn.tailwindcss.com", "https://sdk.cashfree.com", "https://pagead2.googlesyndication.com", "https://securepubads.g.doubleclick.net", "https://fundingchoicesmessages.google.com", "https://adservice.google.com"],
       styleSrc:   ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
       imgSrc:     ["'self'", "data:", "blob:", "https:"],
       // Voice AI plays a same-document blob: WAV. media-src is not inherited from img-src;
@@ -201,4 +202,32 @@ export const STATIC_PAGE_CSP = [
 /** Replace the app CSP (already set by Helmet) with STATIC_PAGE_CSP on one response. */
 export function useStaticPageCsp(res: { setHeader: (k: string, v: string) => unknown }): void {
   res.setHeader('Content-Security-Policy', STATIC_PAGE_CSP);
+}
+
+/**
+ * CSP for non-legal public SEO/product pages when Google Ads are configured.
+ * Legal pages (/privacy, /terms, /refund, /dpa, /grievance, /security, /contact, /delete-account)
+ * NEVER use this — they always keep the strictly script-free STATIC_PAGE_CSP above.
+ * When ADSENSE_PUBLISHER_ID is unset (or NAVBHARAT_GOOGLE_ADS=off), usePublicAdPageCsp() delegates
+ * to STATIC_PAGE_CSP so there is zero relaxation while ads are inert.
+ */
+export const PUBLIC_AD_PAGE_CSP = [
+  "default-src 'none'",
+  "script-src 'self' 'unsafe-inline' https://pagead2.googlesyndication.com https://fundingchoicesmessages.google.com https://adservice.google.com https://ep2.adtrafficquality.google",
+  "style-src 'unsafe-inline'",
+  "img-src 'self' data: https:",
+  "connect-src 'self' https:",
+  "frame-src https:",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'self'",
+  'upgrade-insecure-requests',
+].join('; ');
+
+/** Apply PUBLIC_AD_PAGE_CSP on non-legal SEO pages when Google Ads are active; else STATIC_PAGE_CSP. */
+export function usePublicAdPageCsp(
+  res: { setHeader: (k: string, v: string) => unknown },
+  env: NodeJS.ProcessEnv = process.env,
+): void {
+  res.setHeader('Content-Security-Policy', adSenseClientId(env) ? PUBLIC_AD_PAGE_CSP : STATIC_PAGE_CSP);
 }

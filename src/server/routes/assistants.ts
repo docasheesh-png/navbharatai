@@ -1,7 +1,7 @@
 import type { Express, Request, Response } from 'express';
 import { noteWebsiteVisit } from '../lib/ownAudience';
 import { siteOrigin } from '../lib/siteIndex';
-import { useStaticPageCsp } from '../lib/securityHeaders';
+import { usePublicAdPageCsp } from '../lib/securityHeaders';
 import { ASSISTANT_INDEX_PATH, assistantBySlug } from '../lib/assistantCatalog';
 import {
   BHARAT_KA_AI_HI_PATH, renderAssistantIndex, renderAssistantMissing, renderAssistantPage, renderBharatKaAiHiPage,
@@ -25,14 +25,14 @@ export function registerAssistantPageRoutes(app: Express): void {
   app.get(ASSISTANT_INDEX_PATH, (req: Request, res: Response) => {
     countVisit(req);
     res.set('Cache-Control', 'public, max-age=600');
-    useStaticPageCsp(res);
+    usePublicAdPageCsp(res);
     res.type('html').send(renderAssistantIndex(siteOrigin()));
   });
 
   app.get(`${ASSISTANT_INDEX_PATH}/:slug`, (req: Request, res: Response) => {
     const page = assistantBySlug(String(req.params.slug || ''));
     res.set('Cache-Control', page ? 'public, max-age=600' : 'no-store');
-    useStaticPageCsp(res);
+    usePublicAdPageCsp(res);
     if (!page) {
       res.status(404).type('html').send(renderAssistantMissing(siteOrigin()));
       return;
@@ -44,7 +44,7 @@ export function registerAssistantPageRoutes(app: Express): void {
   app.get(BHARAT_KA_AI_HI_PATH, (req: Request, res: Response) => {
     countVisit(req);
     res.set('Cache-Control', 'public, max-age=600');
-    useStaticPageCsp(res);
+    usePublicAdPageCsp(res);
     res.type('html').send(renderBharatKaAiHiPage(siteOrigin()));
   });
 }

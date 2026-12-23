@@ -3,6 +3,7 @@
 // The only script is JSON-LD. White-label: the copy says NavBharatAI, never an AI vendor.
 
 import { escapeHtml, publicFooterHtml } from './legalMarkdown';
+import { adSenseVerificationMeta } from './googleAdsConfig';
 import { breadcrumbJsonLd, jsonLdScript, ORGANIZATION_ID } from './siteSchema';
 import { ASSISTANT_INDEX_PATH } from './assistantCatalog';
 import {
@@ -30,7 +31,7 @@ export function publicHindiPageShell(opts: { origin: string; path: string; title
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${t}</title>
 <meta name="description" content="${d}">
-<link rel="canonical" href="${esc(url)}">
+<link rel="canonical" href="${esc(url)}">${adSenseVerificationMeta() ? '\n' + adSenseVerificationMeta() : ''}
 <link rel="alternate" hreflang="hi" href="${esc(url)}">
 <link rel="alternate" hreflang="en" href="${esc(url)}">
 <link rel="alternate" hreflang="x-default" href="${esc(url)}">

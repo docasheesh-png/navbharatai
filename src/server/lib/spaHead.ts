@@ -19,6 +19,7 @@
 import fs from 'fs';
 import path from 'path';
 import { escapeHtml } from './legalMarkdown';
+import { adSenseVerificationMeta } from './googleAdsConfig';
 
 interface RouteHead { title: string; description: string; canonicalPath: string }
 
@@ -54,10 +55,17 @@ function stripHomeJsonLd(html: string): string {
 const setMeta = (html: string, re: RegExp, replacement: string) => (re.test(html) ? html.replace(re, replacement) : html);
 
 /** Rewrite the shell's head for this path. PURE. Never throws: on any surprise it returns the shell. */
-export function spaHeadFor(reqPath: string, shell: string, origin: string): string {
+function withAdSenseMeta(html: string, env: NodeJS.ProcessEnv = process.env): string {
+  const meta = adSenseVerificationMeta(env);
+  if (!meta || html.includes('name="google-adsense-account"')) return html;
+  return html.replace(/<\/head>/i, `    ${meta}\n  </head>`);
+}
+
+export function spaHeadFor(reqPath: string, shell: string, origin: string, env: NodeJS.ProcessEnv = process.env): string {
   try {
+    const base = withAdSenseMeta(shell, env);
     const head = spaRouteHead(typeof reqPath === 'string' ? reqPath : '');
-    if (head === null) return shell;
+    if (head === null) return base;
     if (head === 'noindex') {
       // A noindex page must not claim to BE the homepage in any machine-readable way (SEO verification
       // 2026-10-18, P2-4). So it loses all three homepage identity markers:
@@ -65,7 +73,7 @@ export function spaHeadFor(reqPath: string, shell: string, origin: string): stri
       //   • og:url — a share of /store/app/<id> must preview as THAT link, not as navbharatai.com/
       //     (with no og:url, link-preview crawlers use the URL they actually fetched);
       //   • the homepage's WebSite/Organization JSON-LD, which belongs on the homepage only.
-      let out = shell.replace(/\s*<link rel="canonical"[^>]*>/i, '');
+      let out = base.replace(/\s*<link rel="canonical"[^>]*>/i, '');
       out = out.replace(/\s*<meta property="og:url"[^>]*>/i, '');
       out = stripHomeJsonLd(out);
       return out.replace(/<\/head>/i, '    <meta name="robots" content="noindex, follow" />\n  </head>');
@@ -73,7 +81,7 @@ export function spaHeadFor(reqPath: string, shell: string, origin: string): stri
     const url = escapeHtml(`${origin}${head.canonicalPath}`);
     const t = escapeHtml(head.title);
     const d = escapeHtml(head.description);
-    let out = shell;
+    let out = base;
     out = setMeta(out, /<title>[^<]*<\/title>/i, `<title>${t}</title>`);
     out = setMeta(out, /<link rel="canonical" href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${url}" />`);
     out = setMeta(out, /<meta name="description" content="[^"]*"\s*\/?>/i, `<meta name="description" content="${d}" />`);

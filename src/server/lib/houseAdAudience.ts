@@ -1,35 +1,44 @@
-// WHO IS SHOWN A HOUSE AD — decided on the server, never in a client (admin 2026-10-20).
+// WHO IS SHOWN ADS (house ads AND Google ads) — decided on the server, never in a client.
 //
-// The admin's rule, in their words: "only paid user ad free hai, login user ad free nahi hai". So a
-// signed-in free account sees ads exactly like a visitor does, and the ONLY people who never do are
-// the ones who have paid. "Paid" is asked of the ACCOUNT, by the same two facts the rest of the
-// product already uses:
+// Updated 2026-12-24 (owner model A): "only hosting plan purchase karne par add nahi dikhenge!
+// waki sab ko add dikhao!"
 //
-//   • `hasEverPaid` — real rupees spent on tokens (`accountTier.ts`'s definition: gifted balance never
-//     counts, so a welcome bonus cannot make anybody look like a customer);
-//   • an ACTIVE hosting plan — because the plan's own screens promise "keeps NavBharatAI ad-free for
-//     you", and a plan can be bought from a gifted balance, so `hasEverPaid` alone would break that
-//     promise for exactly the person who was told it.
+//   • An ACTIVE hosting plan (Starter / Growth / Pro, expiresAt > now) → 'ad-free'.
+//   • Everyone else — anonymous visitors, free signed-in accounts, wallet-paying users without an
+//     active hosting plan, and users whose hosting plan has expired → 'ads'.
 //
-// 🔒 FAIL IN THE SAFE DIRECTION. If a signed-in person's wallet cannot be read, they get NO ad. Showing
-// an ad to somebody who may have paid is the wrong that costs trust; withholding one from a free user
-// for a minute costs nothing. (An anonymous visitor has no wallet, so there is nothing to read.)
+// Kill switch: NAVBHARAT_ADS_HOSTING_PLAN_ONLY_ADFREE=off restores the legacy rule
+// (hasEverPaid OR active hosting plan = ad-free) without a deploy. Unset / anything else = ON.
+//
+// 🔒 FAIL IN THE SAFE DIRECTION. If a signed-in person's wallet cannot be read, they get NO ad.
+// Showing an ad to somebody who holds an active hosting plan breaks the plan's ad-free promise;
+// withholding one for a minute costs nothing. (An anonymous visitor has no wallet to fail to read.)
 //
 // The wallet follows `mergedInto` to the canonical wallet (`creditWalletId`), the same as every other
-// reader, so a merged account is judged by the wallet that actually holds the money.
+// reader, so a merged account is judged by the wallet that actually holds the plan.
 
 import { getServerDb, doc, getDoc } from './serverDb';
 import { hasEverPaid } from '../AgentV3/FreeTierBuildRouting';
 import { hostingPlanActive } from './hostingPlan';
 import { creditWalletId } from './walletCreditTarget';
 import { BoundedCache } from './boundedCache';
+import { parseEnvFlag } from './envFlag';
 
 export type AdAudience = 'ads' | 'ad-free' | 'unknown';
 
-/** PURE: the whole decision for one wallet document. */
-export function audienceFromWallet(wallet: Record<string, any> | null | undefined, nowMs: number = Date.now()): 'ads' | 'ad-free' {
-  if (hasEverPaid(wallet as any)) return 'ad-free';
+/** Default ON; set NAVBHARAT_ADS_HOSTING_PLAN_ONLY_ADFREE=off to restore the legacy wallet-paid exemption. */
+export function hostingPlanOnlyAdFree(env: NodeJS.ProcessEnv = process.env): boolean {
+  return parseEnvFlag(env.NAVBHARAT_ADS_HOSTING_PLAN_ONLY_ADFREE) !== false;
+}
+
+/** PURE: the whole ad-audience decision for one wallet document (shared by house ads and Google ads). */
+export function audienceFromWallet(
+  wallet: Record<string, any> | null | undefined,
+  nowMs: number = Date.now(),
+  env: NodeJS.ProcessEnv = process.env,
+): 'ads' | 'ad-free' {
   if (hostingPlanActive(wallet, nowMs)) return 'ad-free';
+  if (!hostingPlanOnlyAdFree(env) && hasEverPaid(wallet as any)) return 'ad-free';
   return 'ads';
 }
 
@@ -69,3 +78,6 @@ export async function houseAdAudience(uid: string | null, now: () => number = Da
     return 'unknown';
   }
 }
+
+/** Shared alias used by both house ads and Google ads. */
+export const adAudience = houseAdAudience;

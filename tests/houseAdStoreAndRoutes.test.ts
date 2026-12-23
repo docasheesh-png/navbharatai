@@ -40,7 +40,7 @@ import {
   checkAdImage, createHouseAd, updateHouseAd, deleteHouseAd, listHouseAds, servedAdFor, readAdImage,
   forgetPublicAds, AD_ID_RE, HOUSE_ADS_COLLECTION, HOUSE_AD_IMAGES_COLLECTION,
 } from '../src/server/lib/houseAdStore';
-import { audienceFromWallet, houseAdAudience, _clearAudienceCacheForTests } from '../src/server/lib/houseAdAudience';
+import { audienceFromWallet, houseAdAudience, adAudience, hostingPlanOnlyAdFree, _clearAudienceCacheForTests } from '../src/server/lib/houseAdAudience';
 import { registerHouseAdRoutes } from '../src/server/routes/houseAds';
 import { HOUSE_AD_IMAGE_MAX_BYTES, HOUSE_AD_MAX_COUNT } from '../src/lib/houseAds';
 import { HOSTING_PLAN_ID } from '../src/server/lib/hostingPlan';
@@ -278,12 +278,18 @@ describe('4 — PAID NEVER SEES ONE', () => {
   const future = new Date(Date.now() + 10 * 86_400_000).toISOString();
   const past = new Date(Date.now() - 86_400_000).toISOString();
 
-  it('real money spent is ad-free — and a wallet that was only GIFTED is not', () => {
-    expect(audienceFromWallet({ totalMoneySpent: 500 })).toBe('ad-free');
+  it('wallet-only paid users still see ads by default; only an active hosting plan is ad-free', () => {
+    expect(hostingPlanOnlyAdFree({})).toBe(true);
+    expect(audienceFromWallet({ totalMoneySpent: 500 })).toBe('ads');
     expect(audienceFromWallet({ totalMoneySpent: 0, balance: 99999 })).toBe('ads');
     expect(audienceFromWallet({ balance: 1000 })).toBe('ads');
     expect(audienceFromWallet(null)).toBe('ads');
     expect(audienceFromWallet(undefined)).toBe('ads');
+  });
+
+  it('kill switch NAVBHARAT_ADS_HOSTING_PLAN_ONLY_ADFREE=off restores legacy wallet-paid ad-free', () => {
+    expect(hostingPlanOnlyAdFree({ NAVBHARAT_ADS_HOSTING_PLAN_ONLY_ADFREE: 'off' })).toBe(false);
+    expect(audienceFromWallet({ totalMoneySpent: 500 }, Date.now(), { NAVBHARAT_ADS_HOSTING_PLAN_ONLY_ADFREE: 'off' })).toBe('ad-free');
   });
 
   it('an ACTIVE hosting plan is ad-free even with no money ever spent (the plan promises "ad-free")', () => {
@@ -302,11 +308,12 @@ describe('4 — PAID NEVER SEES ONE', () => {
     expect(await houseAdAudience('u_brand_new')).toBe('ads');
   });
 
-  it('a paying account is ad-free, and a hosting-plan holder is ad-free', async () => {
+  it('a wallet-only paying account sees ads, while an active hosting-plan holder is ad-free', async () => {
     db.store.set('user_token_wallets/u_paid', { totalMoneySpent: 250 });
     db.store.set('user_token_wallets/u_plan', { totalMoneySpent: 0, hostingPlan: { id: HOSTING_PLAN_ID, expiresAt: future } });
-    expect(await houseAdAudience('u_paid')).toBe('ad-free');
+    expect(await houseAdAudience('u_paid')).toBe('ads');
     expect(await houseAdAudience('u_plan')).toBe('ad-free');
+    expect(await adAudience('u_plan')).toBe('ad-free');
   });
 
   it('FAILS SAFE: a wallet that cannot be read is UNKNOWN (no ad), never "free"', async () => {
@@ -322,7 +329,7 @@ describe('4 — PAID NEVER SEES ONE', () => {
     const flaky = makeDb();
     let calls = 0;
     const origDoc = flaky.doc;
-    (flaky as any).doc = (p: string) => ({ ...origDoc(p), get: async () => { calls++; if (calls === 1) throw new Error('blip'); return { exists: true, data: () => ({ totalMoneySpent: 9 }), id: 'x', ref: { path: p }, get: () => undefined }; } });
+    (flaky as any).doc = (p: string) => ({ ...origDoc(p), get: async () => { calls++; if (calls === 1) throw new Error('blip'); return { exists: true, data: () => ({ hostingPlan: { id: HOSTING_PLAN_ID, expiresAt: future } }), id: 'x', ref: { path: p }, get: () => undefined }; } });
     setServerDb(flaky as any);
     expect(await houseAdAudience('u_x')).toBe('unknown');
     expect(await houseAdAudience('u_x')).toBe('ad-free');
@@ -349,12 +356,12 @@ describe('5 — the public routes: `{ ad: null }` answers every doubt', () => {
     return ((await createHouseAd(db, body(), Date.now())) as any).value.id as string;
   };
 
-  it('a visitor and a free signed-in user are shown the ad; a paying user and a plan holder are not', async () => {
+  it('a visitor, free user, and wallet-only paid user are shown the ad; an active plan holder is not', async () => {
     await seed();
     const anon = await (await get('/api/ads/mart_tile')).json();
     expect(anon.ad?.name).toBe('Kumar Spices');
     expect((await (await get('/api/ads/mart_tile', 'Bearer free')).json()).ad?.name).toBe('Kumar Spices');
-    expect(await (await get('/api/ads/mart_tile', 'Bearer paid')).json()).toEqual({ ad: null });
+    expect((await (await get('/api/ads/mart_tile', 'Bearer paid')).json()).ad?.name).toBe('Kumar Spices');
     expect(await (await get('/api/ads/mart_tile', 'Bearer plan')).json()).toEqual({ ad: null });
   });
 

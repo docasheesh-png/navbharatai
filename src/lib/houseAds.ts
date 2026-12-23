@@ -11,9 +11,9 @@
 // shows no THIRD-PARTY advertising inside the product, and that sentence stays true only while every
 // ad here is the operator's own — which is why the admin form says "your own product".
 //
-// 🔒 WHO NEVER SEES ONE. A paid account (real money spent, or an active hosting plan) — decided on the
-// server in `houseAdAudience.ts`, never in a client, because the hosting plan's own copy promises
-// "keeps NavBharatAI ad-free for you".
+// 🔒 WHO NEVER SEES ONE. An account with an ACTIVE hosting plan (Starter / Growth / Pro) — decided on the
+// server in `houseAdAudience.ts` (shared with Google ads), never in a client, because the hosting plan's
+// own copy promises "keeps NavBharatAI ad-free for you". Wallet top-ups alone do not remove ads.
 
 /**
  * Every surface an ad can be placed on. The admin ticks these per ad.

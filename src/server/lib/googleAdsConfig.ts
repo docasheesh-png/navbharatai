@@ -78,6 +78,14 @@ export function adsTxtBody(env: NodeJS.ProcessEnv = process.env): string | null 
   return lines.join('\n') + '\n';
 }
 
+/** Below-fold AdSense slot HTML for server-rendered public SEO pages, or '' when unconfigured/disabled. */
+export function adSenseSeoBannerHtml(env: NodeJS.ProcessEnv = process.env): string {
+  const client = adSenseClientId(env);
+  const slot = client ? parseAdSlotId(env.ADSENSE_SLOT_SEO_BANNER) : null;
+  if (!client || !slot) return '';
+  return `<aside aria-label="Advertisement" style="margin:24px auto;max-width:728px;text-align:center"><div style="font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#64748b;margin-bottom:6px">Advertisement</div><ins class="adsbygoogle" style="display:block" data-ad-client="${client}" data-ad-slot="${slot}" data-ad-format="auto" data-full-width-responsive="true"></ins><script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${client}" crossorigin="anonymous"></script><script>(adsbygoogle = window.adsbygoogle || []).push({});</script></aside>`;
+}
+
 /** AdSense ownership verification <meta> tag, or '' when unconfigured/disabled. */
 export function adSenseVerificationMeta(env: NodeJS.ProcessEnv = process.env): string {
   const client = adSenseClientId(env);

@@ -12,7 +12,7 @@
 // markup. PURE.
 
 import { escapeHtml, renderInline, publicFooterHtml } from './legalMarkdown';
-import { adSenseVerificationMeta } from './googleAdsConfig';
+import { adSenseVerificationMeta, adSenseSeoBannerHtml } from './googleAdsConfig';
 import { jsonLdScript, pageJsonLd } from './siteSchema';
 import {
   PAGE_LABELS, PLAY_LISTING_URL, OFFICIAL_SOCIAL_PROFILES, ABOUT_PATH,
@@ -95,7 +95,7 @@ ${jsonLdScript(i.jsonLd)}
 <main>
 ${i.bodyHtml}
 </main>
-${publicFooterHtml()}
+${adSenseSeoBannerHtml()}${publicFooterHtml()}
 </body>
 </html>`;
 }

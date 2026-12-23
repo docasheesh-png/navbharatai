@@ -20,6 +20,7 @@ import { authedFetch } from '../../lib/authedFetch';
 import { LONG_REQUEST_TIMEOUT_MS, isFetchTimeout } from '../../lib/longRequest';
 import { resolveApiHref } from '../../lib/apiBase';
 import { SponsoredBanner, SponsoredTile } from '../ads/SponsoredAd';
+import { GoogleAdSlot } from '../ads/GoogleAdSlot';
 import { useHouseAd } from '../ads/useHouseAd';
 import { isNativeApp, nativePlatformName } from '../../lib/mobileNative';
 import { androidInstallsHidden, visibleAndroidApps } from '../../lib/appStoreCompliance';
@@ -1937,6 +1938,7 @@ export const NavAppStore: React.FC<NavAppStoreProps> = ({ initialWebAppId, initi
         )}
         {/* The phone app's bottom banner for App Mart (admin 2026-10-20). The web store gets the tile instead. */}
         {tab === 'browse' && isNativeApp() && <SponsoredBanner placement="mart_banner" className="mt-6" />}
+        {tab === 'browse' && !isNativeApp() && <GoogleAdSlot slotKey="martTile" className="mt-6" />}
       </div>
 
       {/* 🔴 `p-0` USED TO CANCEL THE SHEET CONTRACT ON BOTH OF THESE (measured 2026-09-22).

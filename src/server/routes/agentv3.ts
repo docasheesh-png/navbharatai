@@ -28574,7 +28574,12 @@ async function noteBuildOutcome(
       }
       if (userId && result.ok && effectiveBilledUsd > 0 && freeOnboardingLimit() > 0) {
         const isFree = await onboardingCreditStore
-          .consumeFreeBuild(userId, freeOnboardingLimit())
+          .consumeFreeBuild(userId, freeOnboardingLimit(), {
+            isNewBuild: !isEditMode,
+            powerLevel: powerLevelReqEffective,
+            realCostUsd: decidedRealCostUsd,
+            deviceId: typeof req.headers["x-device-id"] === "string" ? req.headers["x-device-id"] : undefined,
+          })
           .catch(() => false);
         if (isFree) {
           effectiveBilledUsd = 0;

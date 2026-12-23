@@ -4,8 +4,10 @@
 // every helper returns null / empty string so no ad script, meta tag, or ads.txt line is emitted.
 // Never invents placeholder IDs.
 //
-// Kill switch: NAVBHARAT_GOOGLE_ADS=off disables all Google ad serving without a deploy.
-// Default ON (when IDs are configured).
+// Kill switches (all default ON when IDs are configured):
+//   - NAVBHARAT_GOOGLE_ADS=off       disables all Google ads (web + native)
+//   - NAVBHARAT_ADMOB=off            disables all native AdMob ads
+//   - NAVBHARAT_ADMOB_APP_OPEN=off   disables native App Open ads only
 
 import { parseEnvFlag } from './envFlag';
 
@@ -14,15 +16,27 @@ export const ADS_TXT_PATH = '/ads.txt';
 export const GOOGLE_ADS_CERT_ID = 'f08c47fec0942fa0';
 /** Default number of visits/opens before showing a vignette (web) or App Open ad (mobile). */
 export const DEFAULT_AD_GRACE_VISITS = 5;
+export const DEFAULT_APP_OPEN_GRACE_LAUNCHES = 5;
 
 const PUB_ID_RE = /^(?:ca-)?(pub-\d{16})$/;
 const SLOT_ID_RE = /^\d{6,16}$/;
 const GAM_NET_RE = /^\d{4,16}$/;
 const GAM_UNIT_RE = /^\/[A-Za-z0-9_./-]{2,120}$/;
+const ADMOB_UNIT_RE = /^ca-app-pub-\d{16}\/\d{10}$/;
 
 /** Default ON; set NAVBHARAT_GOOGLE_ADS=off to disable all Google ads instantly. */
 export function googleAdsEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   return parseEnvFlag(env.NAVBHARAT_GOOGLE_ADS) !== false;
+}
+
+/** Default ON; set NAVBHARAT_ADMOB=off (or NAVBHARAT_GOOGLE_ADS=off) to disable native AdMob ads. */
+export function adMobEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return googleAdsEnabled(env) && parseEnvFlag(env.NAVBHARAT_ADMOB) !== false;
+}
+
+/** Default ON; set NAVBHARAT_ADMOB_APP_OPEN=off to disable native App Open ads only. */
+export function adMobAppOpenEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return adMobEnabled(env) && parseEnvFlag(env.NAVBHARAT_ADMOB_APP_OPEN) !== false;
 }
 
 /** Normalize a raw publisher ID ('pub-...' or 'ca-pub-...') to 'pub-XXXXXXXXXXXXXXXX', or null. */
@@ -56,10 +70,22 @@ export function parseGamUnitPath(raw: string | undefined | null): string | null 
   return GAM_UNIT_RE.test(s) ? s : null;
 }
 
-/** Grace visits before web vignette / app-open ad (default 5; env ADS_VIGNETTE_AFTER_VISITS). */
+/** Clean AdMob ad unit ID (ca-app-pub-XXXXXXXXXXXXXXXX/YYYYYYYYYY) or null. */
+export function parseAdMobUnitId(raw: string | undefined | null): string | null {
+  const s = String(raw ?? '').trim();
+  return ADMOB_UNIT_RE.test(s) ? s : null;
+}
+
+/** Grace visits before web vignette (default 5; env ADS_VIGNETTE_AFTER_VISITS). */
 export function vignetteGraceVisits(env: NodeJS.ProcessEnv = process.env): number {
   const n = parseInt(String(env.ADS_VIGNETTE_AFTER_VISITS ?? '').trim(), 10);
   return Number.isSafeInteger(n) && n >= 0 && n <= 100 ? n : DEFAULT_AD_GRACE_VISITS;
+}
+
+/** Grace launches before native App Open ad (default 5 → 6th launch+; env ADMOB_APP_OPEN_AFTER_LAUNCHES). */
+export function appOpenGraceLaunches(env: NodeJS.ProcessEnv = process.env): number {
+  const n = parseInt(String(env.ADMOB_APP_OPEN_AFTER_LAUNCHES ?? '').trim(), 10);
+  return Number.isSafeInteger(n) && n >= 0 && n <= 100 ? n : DEFAULT_APP_OPEN_GRACE_LAUNCHES;
 }
 
 /** Authorized Digital Sellers (/ads.txt) content, or null when publisher ID is unset/disabled. */
@@ -92,6 +118,16 @@ export function adSenseVerificationMeta(env: NodeJS.ProcessEnv = process.env): s
   return client ? `<meta name="google-adsense-account" content="${client}">` : '';
 }
 
+export interface AdMobPublicConfig {
+  enabled: boolean;
+  appOpenEnabled: boolean;
+  appOpenAfterLaunches: number;
+  androidAppOpenId: string | null;
+  iosAppOpenId: string | null;
+  androidRewardedId: string | null;
+  iosRewardedId: string | null;
+}
+
 export interface GoogleAdsPublicConfig {
   enabled: boolean;
   adsenseClientId: string | null;
@@ -103,11 +139,34 @@ export interface GoogleAdsPublicConfig {
   vignetteAfterVisits: number;
   gamNetworkCode: string | null;
   gamRewardedUnitPath: string | null;
+  admob: AdMobPublicConfig;
 }
 
 /** Non-secret runtime config served by GET /api/public-config (inert when IDs are unset). */
 export function googleAdsPublicConfig(env: NodeJS.ProcessEnv = process.env): GoogleAdsPublicConfig {
   const enabled = googleAdsEnabled(env);
+  const nativeOn = adMobEnabled(env);
+  const appOpenOn = adMobAppOpenEnabled(env);
+  const admob: AdMobPublicConfig = nativeOn
+    ? {
+        enabled: true,
+        appOpenEnabled: appOpenOn,
+        appOpenAfterLaunches: appOpenGraceLaunches(env),
+        androidAppOpenId: appOpenOn ? parseAdMobUnitId(env.ADMOB_ANDROID_APP_OPEN_ID) : null,
+        iosAppOpenId: appOpenOn ? parseAdMobUnitId(env.ADMOB_IOS_APP_OPEN_ID) : null,
+        androidRewardedId: parseAdMobUnitId(env.ADMOB_ANDROID_REWARDED_ID),
+        iosRewardedId: parseAdMobUnitId(env.ADMOB_IOS_REWARDED_ID),
+      }
+    : {
+        enabled: false,
+        appOpenEnabled: false,
+        appOpenAfterLaunches: appOpenGraceLaunches(env),
+        androidAppOpenId: null,
+        iosAppOpenId: null,
+        androidRewardedId: null,
+        iosRewardedId: null,
+      };
+
   if (!enabled) {
     return {
       enabled: false,
@@ -116,6 +175,7 @@ export function googleAdsPublicConfig(env: NodeJS.ProcessEnv = process.env): Goo
       vignetteAfterVisits: vignetteGraceVisits(env),
       gamNetworkCode: null,
       gamRewardedUnitPath: null,
+      admob,
     };
   }
   const client = adSenseClientId(env);
@@ -130,5 +190,6 @@ export function googleAdsPublicConfig(env: NodeJS.ProcessEnv = process.env): Goo
     vignetteAfterVisits: vignetteGraceVisits(env),
     gamNetworkCode: parseGamNetworkCode(env.GAM_NETWORK_CODE),
     gamRewardedUnitPath: parseGamUnitPath(env.GAM_REWARDED_AD_UNIT_PATH),
+    admob,
   };
 }

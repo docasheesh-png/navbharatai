@@ -26,7 +26,12 @@ android {
         // Crash reporting is collected ONLY from release builds (the Play .aab/.apk). A debug build — the
         // android-app.yml artifact, a developer's emulator — sends nothing, so test crashes never mix
         // with real users' data. Read by the meta-data in AndroidManifest.xml.
-        manifestPlaceholders = [crashlyticsCollectionEnabled: "false"]
+        def admobAndroidAppId = (System.getenv("ADMOB_ANDROID_APP_ID") ?: "").trim()
+        def admobAndroidAppIdValid = (admobAndroidAppId ==~ /^ca-app-pub-\d{16}~\d{10}$/)
+        manifestPlaceholders = [
+            crashlyticsCollectionEnabled: "false",
+            admobApplicationId: admobAndroidAppIdValid ? admobAndroidAppId : "",
+        ]
 
         // ── META (Facebook / Instagram) APP EVENTS ────────────────────────────────────────────
         // WHY THIS EXISTS: Meta can only optimise an ad campaign for an outcome it can observe, and
@@ -102,7 +107,7 @@ android {
     }
     buildTypes {
         release {
-            manifestPlaceholders = [crashlyticsCollectionEnabled: "true"]
+            manifestPlaceholders.crashlyticsCollectionEnabled = "true"
             // R8 shrinking + obfuscation ON (owner 2026-11-18, D-7; Play Console flagged Obfuscation at 2% against a 25%
             // threshold, fix by Feb 2027). The keep rules in proguard-rules.pro protect everything found by name at run
             // time (Capacitor plugins, the bridge, our plugins, the Facebook reflection). proguard-android.txt, not the

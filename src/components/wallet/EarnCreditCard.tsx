@@ -4,6 +4,7 @@ import { auth } from '../../lib/firebase';
 import { fetchGoogleAdsConfig } from '../../lib/googleAdsClient';
 import { initGoogleConsentDefaults } from '../../lib/consent';
 import { authedHeaders } from '../../lib/authHeaders';
+import { isNativeApp, nativePlatformName } from '../../lib/mobileNative';
 
 interface RewardedStatus {
   enabled: boolean;
@@ -51,11 +52,13 @@ function bindGptRewardedListenersOnce(googletag: any): void {
 
 /**
  * Wallet "Earn credit" card (Option B): watch 20 rewarded ads = 1 free small new app build.
- * Renders null (completely inert) until GAM_NETWORK_CODE + GAM_REWARDED_AD_UNIT_PATH are set.
- * Hosting-plan users may still opt in to earn credits; mobile-OTP verification is required.
+ * - On web: uses Google Ad Manager (GPT) rewarded ads (inert until GAM_NETWORK_CODE + GAM_REWARDED_AD_UNIT_PATH).
+ * - On phone app: uses AdMob rewarded ads with SSV (inert until ADMOB_*_REWARDED_ID).
+ * - Both feed the same /api/ads/rewarded/ssv ledger. Hosting-plan users may still opt in; OTP required.
  */
 export function EarnCreditCard() {
-  const [unitPath, setUnitPath] = useState<string | null>(null);
+  const [webUnitPath, setWebUnitPath] = useState<string | null>(null);
+  const [nativeUnitId, setNativeUnitId] = useState<string | null>(null);
   const [status, setStatus] = useState<RewardedStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -72,17 +75,45 @@ export function EarnCreditCard() {
     let cancelled = false;
     (async () => {
       const cfg = await fetchGoogleAdsConfig();
-      if (!cfg?.enabled || !cfg.gamNetworkCode || !cfg.gamRewardedUnitPath || cancelled) return;
-      setUnitPath(cfg.gamRewardedUnitPath);
+      if (!cfg?.enabled || cancelled) return;
+      if (isNativeApp()) {
+        const admob = cfg.admob;
+        if (!admob?.enabled) return;
+        const platform = nativePlatformName();
+        const unit = platform === 'android' ? admob.androidRewardedId : platform === 'ios' ? admob.iosRewardedId : null;
+        if (!unit || cancelled) return;
+        setNativeUnitId(unit);
+        await loadStatus();
+        return;
+      }
+      if (!cfg.gamNetworkCode || !cfg.gamRewardedUnitPath) return;
+      setWebUnitPath(cfg.gamRewardedUnitPath);
       await loadStatus();
     })();
     return () => { cancelled = true; };
   }, [loadStatus]);
 
   const watchAd = useCallback(async () => {
-    if (!unitPath || busy || !status?.phoneVerified || status.viewsToday >= status.dailyViewCap) return;
+    if ((!webUnitPath && !nativeUnitId) || busy || !status?.phoneVerified || status.viewsToday >= status.dailyViewCap) return;
     setBusy(true);
     setNote(null);
+
+    if (nativeUnitId && isNativeApp()) {
+      try {
+        const uid = auth.currentUser?.uid;
+        if (!uid) { setNote('Please sign in to earn build credits.'); setBusy(false); return; }
+        const { showNativeRewardedAd } = await import('../../lib/admobNative');
+        await showNativeRewardedAd({ adUnitId: nativeUnitId, userId: uid });
+        setNote('Ad completed! Your progress updates once Google verifies the view.');
+        void loadStatus();
+      } catch {
+        setNote('Rewarded ad could not open right now. Please try again later.');
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
     try {
       initGoogleConsentDefaults();
       const w = window as unknown as { googletag?: any };
@@ -99,7 +130,7 @@ export function EarnCreditCard() {
       w.googletag = w.googletag || { cmd: [] };
       w.googletag.cmd.push(() => {
         bindGptRewardedListenersOnce(w.googletag);
-        const slot = w.googletag.defineOutOfPageSlot(unitPath, w.googletag.enums.OutOfPageFormat.REWARDED);
+        const slot = w.googletag.defineOutOfPageSlot(webUnitPath, w.googletag.enums.OutOfPageFormat.REWARDED);
         if (!slot) { setNote('Rewarded ad is not available right now.'); setBusy(false); return; }
         if (auth.currentUser?.uid) slot.setTargeting('uid', auth.currentUser.uid);
         activeRewarded = {
@@ -119,9 +150,9 @@ export function EarnCreditCard() {
       setNote('Rewarded ad could not open right now. Please try again later.');
       setBusy(false);
     }
-  }, [unitPath, busy, status, loadStatus]);
+  }, [webUnitPath, nativeUnitId, busy, status, loadStatus]);
 
-  if (!unitPath || !status || !status.enabled) return null;
+  if ((!webUnitPath && !nativeUnitId) || !status || !status.enabled) return null;
 
   const dailyLimitReached = status.viewsToday >= status.dailyViewCap;
   const disabled = busy || !status.phoneVerified || dailyLimitReached;

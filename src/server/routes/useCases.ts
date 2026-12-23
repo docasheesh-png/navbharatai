@@ -1,7 +1,7 @@
 import type { Express, Request, Response } from 'express';
 import { noteWebsiteVisit } from '../lib/ownAudience';
 import { siteOrigin } from '../lib/siteIndex';
-import { useStaticPageCsp } from '../lib/securityHeaders';
+import { usePublicAdPageCsp } from '../lib/securityHeaders';
 import { USE_CASE_INDEX_PATH, useCaseBySlug } from '../lib/useCaseCatalog';
 import { renderUseCaseIndex, renderUseCaseMissing, renderUseCasePage } from '../lib/useCasePages';
 
@@ -20,14 +20,14 @@ export function registerUseCaseRoutes(app: Express): void {
   app.get(USE_CASE_INDEX_PATH, (req: Request, res: Response) => {
     countVisit(req);
     res.set('Cache-Control', 'public, max-age=600');
-    useStaticPageCsp(res);
+    usePublicAdPageCsp(res);
     res.type('html').send(renderUseCaseIndex(siteOrigin()));
   });
 
   app.get('/app/:slug', (req: Request, res: Response) => {
     const page = useCaseBySlug(String(req.params.slug || ''));
     res.set('Cache-Control', page ? 'public, max-age=600' : 'no-store');
-    useStaticPageCsp(res);
+    usePublicAdPageCsp(res);
     if (!page) {
       res.status(404).type('html').send(renderUseCaseMissing(siteOrigin()));
       return;

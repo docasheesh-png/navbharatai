@@ -11,6 +11,40 @@
 
 export type ConsentValue = 'granted' | 'denied';
 
+export interface GoogleConsentV2State {
+  ad_storage: ConsentValue;
+  ad_user_data: ConsentValue;
+  ad_personalization: ConsentValue;
+  analytics_storage: ConsentValue;
+}
+
+/** Pure: map our consent choice to Google Consent Mode v2 flags (defaults to all 'denied'). */
+export function googleConsentState(value: ConsentValue | null | undefined): GoogleConsentV2State {
+  const granted: ConsentValue = value === 'granted' ? 'granted' : 'denied';
+  return {
+    ad_storage: granted,
+    ad_user_data: granted,
+    ad_personalization: granted,
+    analytics_storage: granted,
+  };
+}
+
+/** Push Consent Mode v2 command into window.dataLayer without loading any external script. */
+export function syncGoogleConsentMode(value: ConsentValue | null, mode: 'default' | 'update' = 'update'): void {
+  try {
+    const w = window as unknown as { dataLayer?: unknown[] };
+    w.dataLayer = w.dataLayer || [];
+    w.dataLayer.push(['consent', mode, googleConsentState(value)]);
+  } catch {
+    /* SSR / tests without window */
+  }
+}
+
+/** Initialize Consent Mode v2 defaults from stored consent (denied until explicit grant). */
+export function initGoogleConsentDefaults(): void {
+  syncGoogleConsentMode(getConsent(), 'default');
+}
+
 /** localStorage key holding the user's choice ('granted' | 'denied'); absent until they decide. */
 export const CONSENT_KEY = 'navbharat_consent';
 /** Window event dispatched when the choice changes, so late-initialized telemetry can start. */
@@ -57,6 +91,7 @@ export function setConsent(value: ConsentValue): void {
   } catch {
     /* storage unavailable — the in-memory dispatch below still drives this session */
   }
+  syncGoogleConsentMode(value, 'update');
   try {
     window.dispatchEvent(new CustomEvent(CONSENT_EVENT, { detail: value }));
   } catch {

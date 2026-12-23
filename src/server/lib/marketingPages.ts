@@ -12,6 +12,7 @@
 // markup. PURE.
 
 import { escapeHtml, renderInline, publicFooterHtml } from './legalMarkdown';
+import { adSenseVerificationMeta } from './googleAdsConfig';
 import { jsonLdScript, pageJsonLd } from './siteSchema';
 import {
   PAGE_LABELS, PLAY_LISTING_URL, OFFICIAL_SOCIAL_PROFILES, ABOUT_PATH,
@@ -48,7 +49,7 @@ function pageShell(i: ShellInput): string {
 <meta name="description" content="${d}">
 <link rel="canonical" href="${escapeHtml(url)}">
 <link rel="icon" type="image/png" href="/logo-160.png">
-<meta name="theme-color" content="#4f46e5">
+<meta name="theme-color" content="#4f46e5">${adSenseVerificationMeta() ? '\n' + adSenseVerificationMeta() : ''}
 <meta property="og:site_name" content="NavBharatAI">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="en_IN">

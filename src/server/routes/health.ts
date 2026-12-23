@@ -21,6 +21,7 @@ import { normalizeFeePct } from '../../lib/platformFee';
 import { grievanceOfficerFrom, type GrievanceOfficer } from '../../content/legal/grievance';
 import { grievanceOfficer } from '../lib/grievanceOfficer';
 import { appCheckSiteKey, appCheckStats } from '../lib/appCheck';
+import { googleAdsPublicConfig, type GoogleAdsPublicConfig } from '../lib/googleAdsConfig';
 import { scheduler } from '../lib/ScheduledJobs';
 import { tickAuth, firestoreRunLog, SCHEDULER_TICK_HEADER, type RunLogStore } from '../lib/schedulerTick';
 import { getServerDb } from '../lib/serverDb';
@@ -72,6 +73,8 @@ export interface PublicConfig {
    * SECRET is Google's and never touches this server.
    */
   appCheckSiteKey: string | null;
+  /** Runtime Google Ads public config (inert when IDs are unset or NAVBHARAT_GOOGLE_ADS=off). */
+  googleAds: GoogleAdsPublicConfig;
 }
 
 /**
@@ -87,6 +90,7 @@ export function buildPublicConfig(
   rawFeePct?: unknown,
   rawGrievance?: Parameters<typeof grievanceOfficerFrom>[0],
   rawAppCheckSiteKey?: string | null,
+  adsEnv: NodeJS.ProcessEnv = {},
 ): PublicConfig {
   const pixel = String(rawPixelId ?? '').trim();
   return {
@@ -94,6 +98,7 @@ export function buildPublicConfig(
     platformFeePct: normalizeFeePct(rawFeePct),
     grievance: grievanceOfficerFrom(rawGrievance ?? null),
     appCheckSiteKey: appCheckSiteKey({ APP_CHECK_SITE_KEY: rawAppCheckSiteKey ?? '' } as NodeJS.ProcessEnv),
+    googleAds: googleAdsPublicConfig(adsEnv),
   };
 }
 
@@ -273,7 +278,7 @@ export function registerHealthRoutes(app: Express): void {
   app.get('/api/public-config', (_req: Request, res: Response) => {
     res.set('Cache-Control', 'public, max-age=300');
     res.json(buildPublicConfig(
-      process.env.META_PIXEL_ID, process.env.PLATFORM_FEE_PCT, grievanceOfficer(), process.env.APP_CHECK_SITE_KEY,
+      process.env.META_PIXEL_ID, process.env.PLATFORM_FEE_PCT, grievanceOfficer(), process.env.APP_CHECK_SITE_KEY, process.env,
     ));
   });
 

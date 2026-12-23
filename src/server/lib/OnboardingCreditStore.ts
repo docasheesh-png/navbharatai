@@ -23,6 +23,7 @@ import * as admin from 'firebase-admin';
 import { getServerDb } from './serverDb';
 import { parseEnvFlag } from './envFlag';
 import { hasVerifiedPhoneWith } from './phoneGate';
+import { decideBuildCreditScope } from './buildCreditScope';
 
 export const DEFAULT_FREE_ONBOARDING_BUILDS = 1;
 export const DEFAULT_FREE_BUILD_MAX_COST_USD = 0.25;
@@ -159,7 +160,8 @@ class OnboardingCreditStore {
    */
   async consumeFreeBuild(userId: string, limit: number, ctx: FreeBuildContext = {}): Promise<boolean> {
     if (!userId || userId === 'anon' || limit <= 0) return false;
-    if (ctx.isNewBuild === false) return false;
+    const scope = decideBuildCreditScope({ resultOk: true, isEditMode: ctx.isNewBuild === false, effectiveBilledUsd: 1 });
+    if (!scope.mayUseFreeCredit) return false;
     const db = this.getDb();
     if (!db) return false;
     try {

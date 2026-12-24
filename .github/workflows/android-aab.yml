@@ -172,6 +172,11 @@ jobs:
           # Data safety — that build collects a device identifier (Privacy Policy §3.2 already discloses
           # it, and a Play declaration that contradicts the policy is a violation, not a mismatch).
           PLAY_INTEGRITY_CLOUD_PROJECT: ${{ secrets.PLAY_INTEGRITY_CLOUD_PROJECT }}
+          # ADMOB APP ID — optional, like the Meta credentials: build.gradle reads ADMOB_ANDROID_APP_ID and
+          # writes it into the manifest placeholder admobApplicationId; unset or malformed bakes "" and
+          # native ads stay inert. Without this line a repo secret would reach nothing and nothing would fail.
+          # The value is never committed and never invented — it comes only from the repo secret.
+          ADMOB_ANDROID_APP_ID: ${{ secrets.ADMOB_ANDROID_APP_ID }}
         # bundleRelease → the .aab for Play. assembleRelease → a SIGNED universal .apk for the website's
         # "Download app" button (a direct sideload — Play only accepts the .aab). Both use the same
         # release signingConfig, so the APK is genuinely installable.

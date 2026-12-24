@@ -344,12 +344,9 @@ window.addEventListener(CONSENT_EVENT, syncNativeMeta);
 if (isNativeApp()) {
   setTimeout(() => {
     void import('./lib/admobNative')
-      .then(({ maybeShowNativeAppOpenAd }) =>
-        maybeShowNativeAppOpenAd(async () => {
-          const { auth } = await import('./lib/firebase');
-          return auth.currentUser ? await auth.currentUser.getIdToken() : null;
-        }),
-      )
+      // No import('./lib/firebase') here: firebase is already in the startup graph, so a dynamic import
+      // would split nothing (Q-625). admobNative reads the signed-in token itself, inside this lazy chunk.
+      .then(({ maybeShowNativeAppOpenAd }) => maybeShowNativeAppOpenAd())
       .catch(() => {});
   }, 1200);
 }

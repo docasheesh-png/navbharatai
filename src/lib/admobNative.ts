@@ -11,6 +11,9 @@
 
 import { fetchAdAudience, fetchGoogleAdsConfig } from './googleAdsClient';
 import { isNativeApp, nativePlatformName } from './mobileNative';
+// Static on purpose: firebase is already in the startup graph, so import('./firebase') would split nothing (Q-625).
+// This module itself is only loaded lazily, inside the installed phone app.
+import { auth } from './firebase';
 
 const LAUNCH_COUNT_KEY = 'nb_admob_launch_count_v1';
 const LAUNCH_SESSION_MARK = 'nb_admob_launch_counted_v1';
@@ -82,7 +85,13 @@ async function getAdMobPlugin() {
  * Called once on native app launch. Counts every launch (1..5 ad-free), then from the 6th launch
  * shows an AdMob App Open ad ONLY if configured, enabled, and the user is NOT on an active hosting plan.
  */
-export async function maybeShowNativeAppOpenAd(getToken: () => Promise<string | null>): Promise<boolean> {
+async function signedInIdToken(): Promise<string | null> {
+  return auth.currentUser ? await auth.currentUser.getIdToken() : null;
+}
+
+export async function maybeShowNativeAppOpenAd(
+  getToken: () => Promise<string | null> = signedInIdToken,
+): Promise<boolean> {
   if (!isNativeApp() || appOpenAttempted) return false;
   appOpenAttempted = true;
   try {

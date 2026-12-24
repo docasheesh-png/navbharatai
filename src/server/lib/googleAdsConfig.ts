@@ -12,6 +12,8 @@
 import { parseEnvFlag } from './envFlag';
 
 export const ADS_TXT_PATH = '/ads.txt';
+/** IAB app-ads.txt — AdMob app verification, at the root of the developer website listed on Google Play. */
+export const APP_ADS_TXT_PATH = '/app-ads.txt';
 /** Google's IAB certification authority ID (fixed across all Google AdSense / Ad Manager accounts). */
 export const GOOGLE_ADS_CERT_ID = 'f08c47fec0942fa0';
 /** Default number of visits/opens before showing a vignette (web) or App Open ad (mobile). */
@@ -95,6 +97,34 @@ export function adsTxtBody(env: NodeJS.ProcessEnv = process.env): string | null 
   if (!pub) return null;
   const lines = [`google.com, ${pub}, DIRECT, ${GOOGLE_ADS_CERT_ID}`];
   const extra = String(env.ADSENSE_EXTRA_ADS_TXT ?? '').trim();
+  if (extra) {
+    for (const raw of extra.split(/\r?\n/)) {
+      const line = raw.trim();
+      if (line && !line.startsWith('<') && line.length <= 200) lines.push(line);
+    }
+  }
+  return lines.join('\n') + '\n';
+}
+
+/** Publisher ID for /app-ads.txt: ADMOB_PUBLISHER_ID when set, else ADSENSE_PUBLISHER_ID (same Google account is common). */
+export function appAdsPublisherId(env: NodeJS.ProcessEnv = process.env): string | null {
+  const admob = String(env.ADMOB_PUBLISHER_ID ?? '').trim();
+  // An explicitly set but malformed ADMOB_PUBLISHER_ID is an error, not a reason to silently publish another ID.
+  if (admob) return parseAdSensePublisherId(admob);
+  return parseAdSensePublisherId(env.ADSENSE_PUBLISHER_ID);
+}
+
+/**
+ * Authorized sellers for apps (/app-ads.txt, IAB app-ads.txt spec), or null when no publisher ID is
+ * configured/valid or all Google ads are killed. Same kill-switch semantics as adsTxtBody: only
+ * NAVBHARAT_GOOGLE_ADS=off hides it; NAVBHARAT_ADMOB=off stops showing ads but keeps app verification valid.
+ */
+export function appAdsTxtBody(env: NodeJS.ProcessEnv = process.env): string | null {
+  if (!googleAdsEnabled(env)) return null;
+  const pub = appAdsPublisherId(env);
+  if (!pub) return null;
+  const lines = [`google.com, ${pub}, DIRECT, ${GOOGLE_ADS_CERT_ID}`];
+  const extra = String(env.ADMOB_EXTRA_APP_ADS_TXT ?? '').trim();
   if (extra) {
     for (const raw of extra.split(/\r?\n/)) {
       const line = raw.trim();

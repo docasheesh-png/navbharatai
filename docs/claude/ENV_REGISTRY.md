@@ -5632,3 +5632,16 @@ neutral file, so an existing game's controls never change. `off` switches it off
   read-only endpoint at build start (at most 8, 8 s each, 15 s in all) and tells the user only a proven key or a
   rejected one. `off` makes no outbound check; keys are still written to the app. Code: `credentialProbe.ts` →
   `credentialProbeEnabled`, `probeCredentials`; called from `ToolDispatcher.ensureUserSecretsEnvFile`.
+
+### AGENTV3_CHARACTER_BRIEF (code default: ON; not set in Cloud Run) — 2026-12-24
+- Kill switch for the NB-12 character brief reader (`src/server/AgentV3/characterBrief.ts`). Default ON;
+  `AGENTV3_CHARACTER_BRIEF=off` leaves default character behaviour untouched. The reader is not yet wired
+  into the build pipeline.
+
+### AGENTV3_FREE_BUILD_MAX_COST_USD (code default: 0.25; not set in Cloud Run) — 2026-12-24
+- Per-build cost cap for the free first app build (`src/server/lib/OnboardingCreditStore.ts`). A positive
+  number; unreadable or non-positive values fall back to $0.25.
+
+### AGENTV3_FREE_BUILD_DAILY_BUDGET_USD (code default: 5.00; not set in Cloud Run) — 2026-12-24
+- Global daily budget cap for free first app builds (`src/server/lib/OnboardingCreditStore.ts`). A positive
+  number; unreadable or non-positive values fall back to $5.00/day.

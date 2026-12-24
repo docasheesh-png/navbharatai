@@ -569,8 +569,18 @@ describe('§7 native wiring and the crash-test gate', () => {
 
   it('Android collects crashes in release builds only', () => {
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toMatch(/manifestPlaceholders = \[crashlyticsCollectionEnabled: "false"\]/);
-    expect(gradle).toMatch(/release \{\s*manifestPlaceholders = \[crashlyticsCollectionEnabled: "true"\]/);
+    // Default (debug) is OFF. The map may carry other placeholders beside it (the AdMob App ID), so the
+    // check reads the defaultConfig map rather than requiring it to hold this one key alone.
+    const defaults = gradle.slice(gradle.indexOf('defaultConfig {'), gradle.indexOf('signingConfigs {'));
+    const defaultMap = defaults.match(/manifestPlaceholders = \[([\s\S]*?)\]/)?.[1] ?? '';
+    expect(defaultMap).toMatch(/crashlyticsCollectionEnabled: "false"/);
+    expect(defaultMap).not.toMatch(/crashlyticsCollectionEnabled: "true"/);
+    // The release block turns collection ON by setting the ONE key. It must not re-assign the whole map:
+    // a whole-map assignment would drop every other placeholder (the AdMob App ID) from release builds.
+    expect(gradle).toMatch(/release \{\s*manifestPlaceholders\.crashlyticsCollectionEnabled = "true"/);
+    const release = gradle.slice(gradle.search(/release \{\s*manifestPlaceholders\.crashlyticsCollectionEnabled/));
+    expect(release.slice(0, release.indexOf('\n        }')), 'release must not replace the whole placeholder map')
+      .not.toMatch(/manifestPlaceholders\s*=/);
     expect(gradle).toContain("apply plugin: 'com.google.firebase.crashlytics'");
     expect(read('android/app/src/main/AndroidManifest.xml')).toContain('android:value="${crashlyticsCollectionEnabled}"');
     expect(read('android/build.gradle')).toContain('firebase-crashlytics-gradle');

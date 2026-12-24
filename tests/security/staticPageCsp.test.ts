@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { STATIC_PAGE_CSP, useStaticPageCsp } from '../../src/server/lib/securityHeaders';
+import { STATIC_PAGE_CSP, useStaticPageCsp, usePublicAdPageCsp } from '../../src/server/lib/securityHeaders';
 import { MARKETING_PAGES } from '../../src/content/marketing';
 import { renderMarketingPage, renderAboutPage } from '../../src/server/lib/marketingPages';
 import { renderLegalPageHtml } from '../../src/server/lib/legalMarkdown';
@@ -61,10 +61,35 @@ describe('every server-rendered public page sends it, and /status does not', () 
     for (const f of ['src/server/routes/legal.ts', 'src/server/routes/marketing.ts']) {
       const src = code(read(f));
       const sends = src.match(/res\.type\('html'\)\.send\(render/g)?.length ?? 0;
-      const csp = src.match(/useStaticPageCsp\(res\);/g)?.length ?? 0;
       expect(sends, f).toBeGreaterThan(0);
-      expect(csp, f).toBe(sends);
+      const strict = src.match(/useStaticPageCsp\(res\);/g)?.length ?? 0;
+      if (f.endsWith('legal.ts')) {
+        // Legal pages NEVER carry ads, so every response keeps the strictly script-free policy.
+        expect(strict, f).toBe(sends);
+        expect(src, f).not.toContain('usePublicAdPageCsp');
+        continue;
+      }
+      // Product/SEO pages (marketing.ts) may carry the AdSense SEO banner, so each response uses
+      // usePublicAdPageCsp — which sends exactly STATIC_PAGE_CSP while ads are unconfigured or switched off.
+      const adAware = src.match(/usePublicAdPageCsp\(res\);/g)?.length ?? 0;
+      expect(strict + adAware, f).toBe(sends);
     }
+  });
+  it('product pages fall back to the strict CSP unless ads are configured', () => {
+    const set = (env: NodeJS.ProcessEnv) => {
+      const h: Record<string, string> = {};
+      usePublicAdPageCsp({ setHeader: (k, v) => { h[k] = v; } }, env);
+      return h['Content-Security-Policy'];
+    };
+    const pub = 'pub-1234567890123456';
+    expect(set({})).toBe(STATIC_PAGE_CSP);
+    expect(set({ ADSENSE_PUBLISHER_ID: pub, NAVBHARAT_GOOGLE_ADS: 'off' })).toBe(STATIC_PAGE_CSP);
+    // With ads configured the SEO pages get the ad policy, which still forbids everything by default,
+    // keeps framing same-origin and allows no eval.
+    const relaxed = set({ ADSENSE_PUBLISHER_ID: pub });
+    expect(relaxed.startsWith("default-src 'none'")).toBe(true);
+    expect(relaxed).toContain("frame-ancestors 'self'");
+    expect(relaxed).not.toMatch(/unsafe-eval/);
   });
   it('/status keeps the app policy — it runs an inline poller', () => {
     expect(code(read('src/server/routes/health.ts'))).not.toContain('useStaticPageCsp');

@@ -179,7 +179,10 @@ describe('🧤 the keeper dives', () => {
       }
       expect(Math.abs(tip)).toBeGreaterThan(0.8);
       expect(h.acting()).toBeNull();
-      expect(h.joints.hips.rotation.z).toBe(0);
+      // Back upright: the dive's lean is gone. Since NB-12 PR 2 a standing body has "idle life" — a slow weight
+      // shift of hips.rotation.z = sin(lifeTime * 0.72) * 0.028 — so "upright" means within that idle sway, not
+      // exactly 0 (the dive itself tips past 0.8, far outside it).
+      expect(Math.abs(h.joints.hips.rotation.z)).toBeLessThanOrEqual(0.028 + 1e-9);
     });
   }
 });

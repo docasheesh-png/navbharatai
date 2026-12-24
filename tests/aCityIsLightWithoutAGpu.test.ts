@@ -56,7 +56,9 @@ describe('📉 the light tier draws several times less, on the real starter', ()
     const c = census(region);
     expect(c.meshes).toBeGreaterThan(300);      // 360 measured: 209 of them the 12 vehicles
     expect(c.meshes).toBeLessThanOrEqual(380);
-    expect(c.tris).toBeLessThanOrEqual(90_000);
+    // 108,720 measured since NB-12 PR 4 (#4774): the sculpted anatomical crowd replaces the box crowd, still 3
+    // instanced draw calls. The ceiling keeps the same headroom the old 90,000 gave over 85k.
+    expect(c.tris).toBeLessThanOrEqual(115_000);
     world.dispose();
   }, 120_000);
 
@@ -64,7 +66,8 @@ describe('📉 the light tier draws several times less, on the real starter', ()
     const full = starterPlace({ autoQuality: false, quality: 'high' }); const f = census(full.region); full.world.dispose();
     const lite = starterPlace({ autoQuality: false, quality: 'low' }); const l = census(lite.region);
     expect(l.meshes).toBeLessThanOrEqual(170);  // 163 measured (68 of them the 4 parked cars the player can drive — kept whole)
-    expect(l.tris).toBeLessThanOrEqual(36_000); // 33,992 measured
+    // 40,412 measured since NB-12 PR 4 (#4774): sculpted crowd at the light tier's lower lathe detail (seg 6).
+    expect(l.tris).toBeLessThanOrEqual(43_000); // was 36,000 for 33,992 measured
     expect(l.meshes * 2).toBeLessThanOrEqual(f.meshes);
     expect(l.tris).toBeLessThanOrEqual(f.tris * 0.45);
     const traffic = lite.region.children.find((c) => c.name === 'City traffic')!;

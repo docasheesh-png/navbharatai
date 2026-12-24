@@ -48,7 +48,31 @@ describe('buildPublicConfig — the advertising pixel id, and nothing secret', (
     // `appCheckSiteKey` was added 2026-09-26: a reCAPTCHA Enterprise SITE key is public by design (it
     // is embedded in every page that uses it); its secret half is held by Google, never by us.
     expect(Object.keys(buildPublicConfig('1234567890123456')).sort())
-      .toEqual(['appCheckSiteKey', 'grievance', 'metaPixelId', 'platformFeePct']);
+      .toEqual(['appCheckSiteKey', 'googleAds', 'grievance', 'metaPixelId', 'platformFeePct']);
+  });
+
+  it('googleAds carries ONLY public ad IDs — never a secret or token', () => {
+    // Added with the Google Ads series: the browser needs the public AdSense client id, slot ids, GAM unit
+    // path and AdMob unit ids to request ads. Exact key lists keep anything else from slipping in.
+    const cfg = buildPublicConfig('1234567890123456', undefined, undefined, undefined, {
+      ADSENSE_PUBLISHER_ID: 'pub-1234567890123456',
+      ADMOB_SSV_SECRET: 'should-never-leak',
+      GOOGLE_ADS_SECRET: 'should-never-leak',
+    } as NodeJS.ProcessEnv);
+    expect(Object.keys(cfg.googleAds).sort()).toEqual(
+      ['admob', 'adsenseClientId', 'enabled', 'gamNetworkCode', 'gamRewardedUnitPath', 'slots', 'vignetteAfterVisits'],
+    );
+    expect(Object.keys(cfg.googleAds.slots).sort()).toEqual(['homeBanner', 'martTile', 'seoBanner']);
+    expect(Object.keys(cfg.googleAds.admob).sort()).toEqual([
+      'androidAppOpenId', 'androidRewardedId', 'appOpenAfterLaunches', 'appOpenEnabled',
+      'enabled', 'iosAppOpenId', 'iosRewardedId',
+    ]);
+    expect(JSON.stringify(cfg)).not.toContain('should-never-leak');
+    // Inert by default: with no IDs configured, no ad ID is ever served.
+    const inert = buildPublicConfig(null).googleAds;
+    expect(inert.adsenseClientId).toBeNull();
+    expect(Object.values(inert.slots).every((v) => v === null)).toBe(true);
+    expect(inert.gamRewardedUnitPath).toBeNull();
   });
 
   it('the grievance block carries the published contact and nothing beyond it', () => {

@@ -85,6 +85,9 @@ const isTest = (p: string) => p.includes('.test.') || p.includes('.spec.');
  * becomes a place to hide the next dead engine.
  */
 const KNOWN_UNREACHABLE = new Set([
+  // NB-12 PR 5 (#4775) merged the character brief reader one step ahead of its caller (the build
+  // pipeline that reads the user's look/moveset request). Remove this entry when that wiring lands.
+  'src/server/AgentV3/characterBrief.ts',
   // Forge describe-only calls are held until admitted budget/cancellation is wired. The independently
   // tested helper is retained for that integration; remove this exemption when its caller returns.
   'src/server/lib/objectForge/forgeSelfAuthor.ts',

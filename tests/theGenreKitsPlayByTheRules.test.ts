@@ -200,12 +200,12 @@ describe('the platform lays the genre kit down for its genre, and tells the buil
       expect(buildGameContract(p).genre, p).toBe('fighting');
       const plan = gameKitPlan(p, 'vite-react');
       expect(plan, p).toContain('generate_genre_kits');
-      expect(gameKitRecipeInput('generate_genre_kits', plan, p), p).toEqual({ include: ['fighting'] });
+      expect(gameKitRecipeInput('generate_genre_kits', plan, p), p).toEqual({ include: ['fighting'], fightingStarter: true });
     }
     for (const p of ['tower defense game banao', 'towers and waves game where enemies walk a path']) {
       const plan = gameKitPlan(p, 'vite-react');
       expect(plan, p).toContain('generate_genre_kits');
-      expect(gameKitRecipeInput('generate_genre_kits', plan, p), p).toEqual({ include: ['towerDefense'] });
+      expect(gameKitRecipeInput('generate_genre_kits', plan, p), p).toEqual({ include: ['towerDefense'], towerDefenseStarter: true });
     }
     for (const p of ['ludo game banao', 'a 3D car racing game on a track', 'make a bgmi for me']) expect(gameKitPlan(p, 'vite-react'), p).not.toContain('generate_genre_kits');
     const block = gameKitHandoffBlock([{ recipe: 'generate_game_runtime', ok: true, content: '' }, { recipe: 'generate_genre_kits', ok: true, content: '' }] as never, { request: 'fighting game' });

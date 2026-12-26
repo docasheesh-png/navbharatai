@@ -38,6 +38,9 @@ import { RHYTHM_STAGE_PATH, RHYTHM_STAGE, RHYTHM_STARTER_PATH, RHYTHM_STARTER } 
 import { IDLE_STARTER_PATH, IDLE_STARTER } from './GameIdleStarter';
 import { QUIZ_STARTER_PATH, QUIZ_STARTER } from './GameQuizStarter';
 import { FARMING_STARTER_PATH, FARMING_STARTER } from './GameFarmingStarter';
+import { CANVAS_STAGE, CANVAS_STAGE_PATH } from './GameRunner2DStarter';
+import { CUSTOM_STARTER, CUSTOM_STARTER_PATH } from './GameCustomStarter';
+import { BLUEPRINT_PATH, blueprintFileText, compileGameBlueprint, type GameBlueprint } from './GameBlueprint';
 
 /** The nine Indian-language tables, as TypeScript the kit's strings.ts compiles (JSON is valid TS; no backtick inside). */
 const INDIC_TABLES = INDIC_GAME_LANGUAGES.map((l) => '  ' + l + ': ' + JSON.stringify(INDIC_GAME_STRINGS[l]) + ',').join('\n');
@@ -3301,7 +3304,7 @@ function puzzleInstructions(ids: readonly PuzzleStarterId[]): string {
     + '\nMount the game the user asked for once from src/App.tsx. Make it the user\'s game by editing it or its options; never write a second copy of it.';
 }
 
-export function generateGameRuntime(include?: string[], opts: { rules?: unknown; combat?: unknown; puzzleStarters?: readonly PuzzleStarterId[]; rhythmStarter?: boolean; idleStarter?: boolean; quizStarter?: boolean; farmingStarter?: boolean } = {}): GameRuntimeResult {
+export function generateGameRuntime(include?: string[], opts: { rules?: unknown; combat?: unknown; puzzleStarters?: readonly PuzzleStarterId[]; rhythmStarter?: boolean; idleStarter?: boolean; quizStarter?: boolean; farmingStarter?: boolean; customStarter?: boolean; blueprint?: GameBlueprint } = {}): GameRuntimeResult {
   const wanted = Array.isArray(include) && include.length
     ? new Set(include.map((s) => String(s || '').trim().toLowerCase()).filter(Boolean))
     : null;
@@ -3358,6 +3361,12 @@ export function generateGameRuntime(include?: string[], opts: { rules?: unknown;
   if (opts.quizStarter === true) files[QUIZ_STARTER_PATH] = QUIZ_STARTER;
   // 🌾 THE FARMING STARTER: a farming / kheti request gets the ready farming game with the runtime (it holds the economy).
   if (opts.farmingStarter === true) files[FARMING_STARTER_PATH] = FARMING_STARTER;
+  // THE CUSTOM STARTER: a game request that matched no named starter still plays from the first preview.
+  if (opts.customStarter === true) {
+    files[CANVAS_STAGE_PATH] = CANVAS_STAGE;
+    files[CUSTOM_STARTER_PATH] = CUSTOM_STARTER;
+    files[BLUEPRINT_PATH] = blueprintFileText(opts.blueprint ?? compileGameBlueprint(''));
+  }
 
   return {
     files,
@@ -3433,6 +3442,11 @@ export function generateGameRuntime(include?: string[], opts: { rules?: unknown;
           + 'once from src/App.tsx: import { mountFarmingGame } from \'./game/farming/FarmingGame\'; const game = mountFarmingGame(ref.current) in a '
           + 'useEffect on a full-size <div ref={ref} />, and game.dispose() on unmount. Make it the user\'s farm by passing '
           + 'options.crops (or editing FARM_CROPS); never write a second farming game beside it.'
+        : '') +
+      (opts.customStarter === true
+        ? '\nTHE CUSTOM GAME ALREADY PLAYS ON DISK: src/game/custom/CustomGame.ts reads src/game/custom/blueprint.ts (compiled from the user\'s request). '
+          + 'Mount it once from src/App.tsx: import { mountCustomGame } from \'./game/custom/CustomGame\'; const game = mountCustomGame(ref.current) in a '
+          + 'useEffect on a full-size <div ref={ref} />, and game.dispose() on unmount. Make it the user\'s game by editing the blueprint or the starter; never write a second game beside it.'
         : ''),
   };
 }

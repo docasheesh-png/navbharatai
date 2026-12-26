@@ -1,6 +1,16 @@
 > 📚 **Older entries are archived by month in `docs/progress/PROGRESS-YYYY-MM.md`** (moved verbatim on 2026-11-24, admin decision):
 > `PROGRESS-2026-06.md` (112), `PROGRESS-2026-07.md` (546), `PROGRESS-2026-08.md` (400), `PROGRESS-2026-09.md` (664), `PROGRESS-2026-10.md` (270). This file keeps the current month and every undated entry, and stays append-only.
 
+## 2026-12-26 — Game engine: playable starters for unmatched requests, fighting, tower defense and India tables
+
+Admin: "navbharatai ka game engine ko aur strong aur flexible banao. user jo bole wahi ban jaye."
+
+**Limitations found:** fighting and tower defense had tested rules and no drawn game; chess, ludo, carrom, snakes and ladders, teen patti, match-3 and business had rules and no table; a request that matched no named starter got only the shared kit, so the builder invented the loop.
+
+**Upgrade:** ready starters now play from the first preview — `FightingGame`, `TowerDefenseGame`, `BoardTableGame` (mode written from the request), and `CustomGame` driven by a blueprint compiled from the user's words (arena, rock-paper-scissors, memory, hangman, pong, tennis/badminton, golf). Named starters still win. Kill switches of the existing seed are unchanged.
+
+**Locked by:** `tests/aGameRequestGetsAPlayableStarter.test.ts`; coverage rows for fighting, tower defense and the India tables moved from genre-kit / rules to starter.
+
 ## 2026-12-01 — Bullets stop at the first solid
 
 Gun games stopped shots only when a caller remembered to pass a wall query, and cars, distant town houses and stand-ins were not in that query. Hitscan and projectile sweeps now share `src/game/play/bulletCollision.ts`. The shell arms it for every game. A shot stops at the nearest collider; damage applies only when that hit is a character. Enemies check line of sight before they shoot. Piercing stays off unless the user asks for wallbang, piercing or x-ray bullets. The prompt, the post-build validator, CLAUDE.md and AGENTS.md state the rule.

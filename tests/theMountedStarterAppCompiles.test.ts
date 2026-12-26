@@ -11,6 +11,8 @@ import { STARTER_MOUNTS, starterMountedAppSource, type StarterMountId } from '..
 import { generateGameShell } from '../src/server/lib/GameShellGenerator';
 import { generateGame2D } from '../src/server/lib/Game2DGenerator';
 import { generateGameRuntime } from '../src/server/lib/GameRuntimeGenerator';
+import { generateGenreKits } from '../src/server/lib/GameGenreKitsGenerator';
+import { generateBoardGames } from '../src/server/lib/BoardGamesGenerator';
 
 const DIR = join(__dirname, `.tmp-mounted-starter-${process.pid}`);
 afterAll(() => rmSync(DIR, { recursive: true, force: true }));
@@ -41,7 +43,9 @@ describe('the mounted starter App typechecks', () => {
     const files: Record<string, string> = Object.assign({}, ...Object.values(GAME_RECIPES).map((g) => g().files));
     Object.assign(files, generateGameShell(undefined, { zombieWavesStarter: true, footballStarter: true, basketballStarter: true, physicsSandboxStarter: true, horrorStarter: true, busDrivingStarter: true, trainSimStarter: true, flightSimStarter: true, voxelStarter: true, rtsStarter: true, cricketStarter: true }).files);
     Object.assign(files, generateGame2D(undefined, { platformerStarter: true, runner2DStarter: true, spaceShooterStarter: true, archeryStarter: true, hideSeekStarter: true }).files);
-    Object.assign(files, generateGameRuntime(undefined, { puzzleStarters: [...ALL_PUZZLES], rhythmStarter: true, idleStarter: true, quizStarter: true, farmingStarter: true } as never).files);
+    Object.assign(files, generateGameRuntime(undefined, { puzzleStarters: [...ALL_PUZZLES], rhythmStarter: true, idleStarter: true, quizStarter: true, farmingStarter: true, customStarter: true } as never).files);
+    Object.assign(files, generateGenreKits(undefined, { fightingStarter: true, towerDefenseStarter: true }).files);
+    Object.assign(files, generateBoardGames(undefined, { boardTableStarter: true, boardMode: 'chess' }).files);
     const ids = Object.keys(STARTER_MOUNTS) as StarterMountId[];
     const missing = ids.filter((id) => typeof files[STARTER_MOUNTS[id].path] !== 'string');
     expect(missing, 'starter files on disk').toEqual([]);

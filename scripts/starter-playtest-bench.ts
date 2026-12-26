@@ -31,6 +31,8 @@ import { starterMountedAppSource, type StarterMountId } from '../src/server/Agen
 import { generateGameShell } from '../src/server/lib/GameShellGenerator';
 import { generateGame2D } from '../src/server/lib/Game2DGenerator';
 import { generateGameRuntime } from '../src/server/lib/GameRuntimeGenerator';
+import { generateGenreKits } from '../src/server/lib/GameGenreKitsGenerator';
+import { generateBoardGames } from '../src/server/lib/BoardGamesGenerator';
 import { cricketRulesFileSource, CRICKET_RULES_PATH } from '../src/server/lib/BoardGamesGenerator';
 import { gamePlaytestModule, gamePlaytestConfig, parsePlaytest, playtestVerdict, replayFromCode, DIMENSION_WEIGHTS } from '../src/server/AgentV3/gamePlaytest';
 
@@ -47,8 +49,7 @@ export interface StarterBenchCase {
 
 /**
  * One ready game per genre family the platform has a ready starter for, plus the other mounted starters, so a slide in
- * any one starter shows up. Board / card / tower-defense / fighting are rules kits the builder writes the game around,
- * so they are not here (nothing ready to play without a model).
+ * any one starter shows up, including the fighting, tower-defense, board-table and custom starters.
  */
 export const STARTER_BENCH_SET: readonly StarterBenchCase[] = [
   { id: 'racing-road', family: 'racing', shellComponent: 'RacingRoadGame' },
@@ -79,6 +80,10 @@ export const STARTER_BENCH_SET: readonly StarterBenchCase[] = [
   { id: 'voxel', family: 'voxel', mount: 'voxel' },
   { id: 'rts', family: 'rts', mount: 'rts' },
   { id: 'physics', family: 'physics-sandbox', mount: 'physics' },
+  { id: 'fighting', family: 'fighting', mount: 'fighting' },
+  { id: 'towerdefense', family: 'tower-defense', mount: 'towerdefense' },
+  { id: 'boardtable', family: 'board', mount: 'boardtable' },
+  { id: 'custom', family: 'unknown', mount: 'custom' },
 ];
 
 const ALL_PUZZLES = ['sudoku', '2048', 'tetris', 'snake', 'flappy', 'breakout'] as const;
@@ -91,7 +96,9 @@ export function kitFilesForBench(): Record<string, string> {
     busDrivingStarter: true, trainSimStarter: true, flightSimStarter: true, voxelStarter: true, rtsStarter: true, cricketStarter: true,
   }).files);
   Object.assign(files, generateGame2D(undefined, { platformerStarter: true, runner2DStarter: true, spaceShooterStarter: true, archeryStarter: true, hideSeekStarter: true }).files);
-  Object.assign(files, generateGameRuntime(undefined, { puzzleStarters: [...ALL_PUZZLES], rhythmStarter: true, idleStarter: true, quizStarter: true, farmingStarter: true } as never).files);
+  Object.assign(files, generateGameRuntime(undefined, { puzzleStarters: [...ALL_PUZZLES], rhythmStarter: true, idleStarter: true, quizStarter: true, farmingStarter: true, customStarter: true } as never).files);
+  Object.assign(files, generateGenreKits(undefined, { fightingStarter: true, towerDefenseStarter: true }).files);
+  Object.assign(files, generateBoardGames(undefined, { boardTableStarter: true, boardMode: 'chess' }).files);
   files[CRICKET_RULES_PATH] = cricketRulesFileSource('cricket game');
   return files;
 }

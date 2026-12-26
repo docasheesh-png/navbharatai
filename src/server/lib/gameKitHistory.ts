@@ -398,6 +398,9 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "cffab865fa287e6ea85733005b1f19ab916bac0c22f66a2825e76421e0283eb2",
     "7adce35fc4ea87fc73ea6504b12e10ba52b74afc1fd50c94ba766a94d79f4030"
   ],
+  "src/game/board/BoardTableGame.ts": [
+    "5830c380b46d53e380d75cefcac747619b335afca5926ca2648afd43e7bbc2c5"
+  ],
   "src/game/board/business.ts": [
     "6e18312645538ed41be8bbdefdabbf229679b60d0b3cf40bc08ac28cf915f017",
     "a1d0f01f1f35d41cd1b6e1407c9ca3679a76cdb246b7f95502d4b0e7a86e9221"
@@ -447,6 +450,9 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
   ],
   "src/game/board/snakes.ts": [
     "32ac37f4027c36696ed1ee8c329512fa8139c2e44632dd706adb77b285a9ee2f"
+  ],
+  "src/game/board/tableMode.ts": [
+    "c4c851a7a88aa0acfa8ddf9a85fbd0f510087a66935cdf31dab5f881da1f8d6d"
   ],
   "src/game/controls.test.ts": [
     "2df3798b667fc3fe66d971a938e25286bdf3066b668eed9527c6200d4c26f03c",
@@ -592,8 +598,17 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "2708481f622e997e5e747fea0298b28a431d9f82d22001fe386c521b30f224cf",
     "1dfcf0013380119f767d8de6f0d6ebace39bf1c817a8fd2356439746d9ba0d99"
   ],
+  "src/game/custom/CustomGame.ts": [
+    "c649a76771ff50a60d3d2b97c98039a2920c1cb4ba74e0752a6e67d067dfa98e"
+  ],
+  "src/game/custom/blueprint.ts": [
+    "c26da036b3c4d0a01d64180a7c5a1dd8d04a55bf1999ef12787047f3b98d3374"
+  ],
   "src/game/farming/FarmingGame.ts": [
     "4728f24f80e71ddebe1af170d04822b1cb250c01ef138db1632cfff4a03167f6"
+  ],
+  "src/game/fighting/FightingGame.ts": [
+    "13b87f11a14d40edae168f4df287a4c84ad615602c0d35088ef74e6c35eb9708"
   ],
   "src/game/forge/behave.ts": [
     "a6a8751f2a3e0a244fcb606b7e1f558a0617c95e713a710205ebdabd7751ce7e",
@@ -1121,6 +1136,9 @@ export const GAME_KIT_HISTORY: Readonly<Record<string, readonly string[]>> = {
     "39ac5bad22db409ec7c08c8e08fd1d4975aa1e3253f3172ab132770aa5b4869c",
     "0ef6a9dd2e19a764d7ac11c54bbc9ada669862827b00abf33bf3fb803c20ba7f",
     "5c0ef0de6cda1c524fcf860d364ba8244b27f271796cd283fe7d0832f9475430"
+  ],
+  "src/game/towerdefense/TowerDefenseGame.ts": [
+    "04a05dbb561cc13b972fd71cb1241dba552525521ce195cd711f692c0c60028d"
   ],
   "src/game/tuning.values.ts": [
     "df54a4e99b2923fc64ce2c2a99e1ab441bde2e33efd10dff02f726583a263d65",

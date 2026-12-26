@@ -10728,7 +10728,7 @@ export class ToolDispatcher {
         // captures on safe squares, overshooting home and the six-rolls-again rule wrong, and a family notices at once.
         const bgRec = (input as Record<string, unknown>) || {};
         const bgInclude = Array.isArray(bgRec.include) ? bgRec.include.filter((v): v is string => typeof v === 'string') : undefined;
-        const bg = generateBoardGames(bgInclude);
+        const bg = generateBoardGames(bgInclude, { boardTableStarter: bgRec.boardTableStarter === true, boardMode: typeof bgRec.boardMode === 'string' ? bgRec.boardMode : undefined });
         const bgWritten = await this.writeRecipeFiles(bg.files, agent);
         const bgLayers = await this.addMissingRecipeLayers(bg.files, agent);
         // The match's rules are the game's own file (created once, never replaced): the user changes them by asking.
@@ -10752,7 +10752,7 @@ export class ToolDispatcher {
         // code for — every such request used to be written from memory.
         const gkRec = (input as Record<string, unknown>) || {};
         const gkInclude = Array.isArray(gkRec.include) ? gkRec.include.filter((v): v is string => typeof v === 'string') : undefined;
-        const gk = generateGenreKits(gkInclude);
+        const gk = generateGenreKits(gkInclude, { fightingStarter: gkRec.fightingStarter === true, towerDefenseStarter: gkRec.towerDefenseStarter === true });
         const gkWritten = await this.writeRecipeFiles(gk.files, agent);
         const gkLayers = await this.addMissingRecipeLayers(gk.files, agent);
         this.scheduleCheckpoint('genre kits');
@@ -11132,7 +11132,7 @@ export class ToolDispatcher {
           ? grRec.include.filter((v): v is string => typeof v === 'string')
           : undefined;
         // The rules the user named (gameRules.ts → gameKitRecipeInput) arrive as data and become src/game/gameRules.ts.
-        const gr = generateGameRuntime(grInclude, { rules: grRec.rules, combat: grRec.combat, puzzleStarters: Array.isArray(grRec.puzzleStarters) ? grRec.puzzleStarters.filter((v): v is PuzzleStarterId => typeof v === 'string' && Object.prototype.hasOwnProperty.call(PUZZLE_STARTERS, v)) : undefined, rhythmStarter: grRec.rhythmStarter === true, idleStarter: grRec.idleStarter === true, quizStarter: grRec.quizStarter === true, farmingStarter: grRec.farmingStarter === true });
+        const gr = generateGameRuntime(grInclude, { rules: grRec.rules, combat: grRec.combat, puzzleStarters: Array.isArray(grRec.puzzleStarters) ? grRec.puzzleStarters.filter((v): v is PuzzleStarterId => typeof v === 'string' && Object.prototype.hasOwnProperty.call(PUZZLE_STARTERS, v)) : undefined, rhythmStarter: grRec.rhythmStarter === true, idleStarter: grRec.idleStarter === true, quizStarter: grRec.quizStarter === true, farmingStarter: grRec.farmingStarter === true, customStarter: grRec.customStarter === true, blueprint: grRec.blueprint && typeof grRec.blueprint === 'object' ? grRec.blueprint as never : undefined });
         const grWritten = await this.writeRecipeFiles(gr.files, agent);
         const grLayers = await this.addMissingRecipeLayers(gr.files, agent);
         this.scheduleCheckpoint('game runtime');

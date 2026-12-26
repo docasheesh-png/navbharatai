@@ -8,7 +8,8 @@ import { isOurStarterFile, starterTemplates } from './starterFragment';
 export type StarterMountId =
   | 'platformer' | 'runner2d' | 'rhythm' | 'idle' | 'quiz' | 'spaceshooter' | 'archery' | 'farming' | 'hideseek'
   | 'sudoku' | '2048' | 'tetris' | 'snake' | 'flappy' | 'breakout'
-  | 'zombie' | 'football' | 'basketball' | 'cricket' | 'physics' | 'horror' | 'busdriving' | 'trainsim' | 'flightsim' | 'voxel' | 'rts';
+  | 'zombie' | 'football' | 'basketball' | 'cricket' | 'physics' | 'horror' | 'busdriving' | 'trainsim' | 'flightsim' | 'voxel' | 'rts'
+  | 'fighting' | 'towerdefense' | 'boardtable' | 'custom';
 
 /** Default ON; only the exact word "off" switches it off. PURE (reads env). */
 export function gameStarterAutoMountEnabled(env: Record<string, string | undefined> = process.env): boolean {
@@ -49,6 +50,10 @@ export const STARTER_MOUNTS: Readonly<Record<StarterMountId, StarterEntry>> = {
   flightsim: { kind: 'react', path: 'src/game/FlightSimGame.tsx', component: 'FlightSimGame', label: 'flight simulator' },
   voxel: { kind: 'react', path: 'src/game/VoxelGame.tsx', component: 'VoxelGame', label: 'voxel sandbox' },
   rts: { kind: 'react', path: 'src/game/RtsGame.tsx', component: 'RtsGame', label: 'RTS' },
+  fighting: { kind: 'flat', path: 'src/game/fighting/FightingGame.ts', mount: 'mountFightingGame', label: 'fighting' },
+  towerdefense: { kind: 'flat', path: 'src/game/towerdefense/TowerDefenseGame.ts', mount: 'mountTowerDefenseGame', label: 'tower defense' },
+  boardtable: { kind: 'flat', path: 'src/game/board/BoardTableGame.ts', mount: 'mountBoardTableGame', label: 'board table' },
+  custom: { kind: 'flat', path: 'src/game/custom/CustomGame.ts', mount: 'mountCustomGame', label: 'custom game' },
 };
 
 /** The starters the seed asked its recipes to write for this request, read from the same recipe inputs the seed dispatches. PURE. */
@@ -80,6 +85,10 @@ export function starterMountsFromRecipeInputs(inputs: ReadonlyArray<Record<strin
     if (input.flightSimStarter === true) add('flightsim');
     if (input.voxelStarter === true) add('voxel');
     if (input.rtsStarter === true) add('rts');
+    if (input.fightingStarter === true) add('fighting');
+    if (input.towerDefenseStarter === true) add('towerdefense');
+    if (input.boardTableStarter === true) add('boardtable');
+    if (input.customStarter === true) add('custom');
   }
   return out;
 }

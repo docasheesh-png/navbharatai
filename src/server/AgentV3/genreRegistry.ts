@@ -39,7 +39,7 @@ export type GenreFamily =
   | 'physics-sandbox'
   | 'archery' | 'hide-seek';
 
-export type StarterId = 'racing-road' | 'lane-runner' | 'open-world' | 'platformer-2d' | 'zombie-waves' | 'football-3d' | 'basketball-3d' | 'puzzle-pack' | 'rhythm' | 'idle' | 'physics-sandbox' | 'horror' | 'cricket-3d' | 'quiz';
+export type StarterId = 'racing-road' | 'lane-runner' | 'open-world' | 'platformer-2d' | 'zombie-waves' | 'football-3d' | 'basketball-3d' | 'puzzle-pack' | 'rhythm' | 'idle' | 'physics-sandbox' | 'horror' | 'cricket-3d' | 'quiz' | 'fighting' | 'tower-defense' | 'board-table' | 'custom';
 export type RulesKitId = 'india-games-pack' | 'fighting' | 'tower-defense';
 /** The same names as gameDesignDocument's PlaytestAdapter (kept here so the registry imports no design-doc code). */
 export type RegistryPlaytestAdapter = 'canvas-2d' | 'three-3d' | 'dom' | 'board' | 'puzzle' | 'racing' | 'shooter' | 'fighting';
@@ -68,12 +68,12 @@ export const GENRE_REGISTRY: readonly GenreRegistryRow[] = [
   row({ family: 'shooter', starter: 'zombie-waves', rulesKit: null, playtestAdapter: 'shooter', defaultControls: ['joystick', 'aim', 'fire', 'reload'], assetSubjects: ['soldier', 'gun'], missing: 'a 2D shooter starter (the zombie-wave arena is 3D, laid with the shell only for a request drawn in 3D)' }),
   row({ family: 'fps', starter: 'zombie-waves', rulesKit: null, playtestAdapter: 'shooter', defaultControls: ['joystick', 'look', 'fire', 'aim'], assetSubjects: ['gun', 'enemy'], missing: 'a 2D shooter starter (the zombie-wave arena is 3D, laid with the shell only for a request drawn in 3D)' }),
   row({ family: 'tps', starter: 'zombie-waves', rulesKit: null, playtestAdapter: 'shooter', defaultControls: ['joystick', 'look', 'fire', 'aim'], assetSubjects: ['soldier', 'gun', 'cover'], missing: 'a 2D shooter starter (the zombie-wave arena is 3D, laid with the shell only for a request drawn in 3D)' }),
-  row({ family: 'fighting', starter: null, rulesKit: 'fighting', playtestAdapter: 'fighting', defaultControls: ['direction', 'attack', 'block'], assetSubjects: ['fighter', 'stage'], missing: 'a drawn, playable fight' }),
-  row({ family: 'tower-defense', starter: null, rulesKit: 'tower-defense', playtestAdapter: 'canvas-2d', defaultControls: ['tap-place', 'start-wave'], assetSubjects: ['tower', 'enemy', 'path'], missing: 'a drawn, playable tower-defense map' }),
+  row({ family: 'fighting', starter: 'fighting', rulesKit: 'fighting', playtestAdapter: 'fighting', defaultControls: ['direction', 'attack', 'block'], assetSubjects: ['fighter', 'stage'], missing: '' }),
+  row({ family: 'tower-defense', starter: 'tower-defense', rulesKit: 'tower-defense', playtestAdapter: 'canvas-2d', defaultControls: ['tap-place', 'start-wave'], assetSubjects: ['tower', 'enemy', 'path'], missing: '' }),
   row({ family: 'rts', starter: null, rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['select', 'move-order', 'build'], assetSubjects: ['base', 'unit'], missing: 'unit selection, orders, build menu, production, simple AI' }),
   row({ family: 'strategy', starter: null, rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['tap'], assetSubjects: [], missing: 'a strategy starter' }),
-  row({ family: 'board', starter: null, rulesKit: 'india-games-pack', playtestAdapter: 'board', defaultControls: ['tap'], assetSubjects: ['board'], missing: '' }),
-  row({ family: 'card', starter: null, rulesKit: 'india-games-pack', playtestAdapter: 'board', defaultControls: ['tap'], assetSubjects: ['cards'], missing: '' }),
+  row({ family: 'board', starter: 'board-table', rulesKit: 'india-games-pack', playtestAdapter: 'board', defaultControls: ['tap'], assetSubjects: ['board'], missing: '' }),
+  row({ family: 'card', starter: 'board-table', rulesKit: 'india-games-pack', playtestAdapter: 'board', defaultControls: ['tap'], assetSubjects: ['cards'], missing: '' }),
   row({ family: 'sports', starter: null, rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['direction', 'action'], assetSubjects: ['ball'], missing: 'a sports starter' }),
   row({ family: 'sports-cricket', starter: 'cricket-3d', rulesKit: 'india-games-pack', playtestAdapter: 'canvas-2d', defaultControls: ['direction', 'shot-timing'], assetSubjects: ['bat', 'ball', 'stumps'], missing: '' }),
   row({ family: 'sports-football', starter: 'football-3d', rulesKit: 'india-games-pack', playtestAdapter: 'canvas-2d', defaultControls: ['joystick', 'pass', 'shoot'], assetSubjects: ['football', 'goal', 'player'], missing: '' }),
@@ -91,7 +91,7 @@ export const GENRE_REGISTRY: readonly GenreRegistryRow[] = [
   row({ family: 'archery', starter: null, rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['aim', 'draw', 'release'], assetSubjects: ['bow', 'arrow', 'target'], missing: 'aim, draw and arrow flight' }),
   row({ family: 'hide-seek', starter: null, rulesKit: null, playtestAdapter: 'three-3d', defaultControls: ['joystick', 'action'], assetSubjects: ['child', 'hiding-spot'], missing: 'seeker AI and hiding spots' }),
   row({ family: 'physics-sandbox', starter: 'physics-sandbox', rulesKit: null, playtestAdapter: 'three-3d', defaultControls: ['tap', 'tool-pick'], assetSubjects: ['crate', 'ball'], missing: '' }),
-  row({ family: 'unknown', starter: null, rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['action'], assetSubjects: [], missing: 'the genre itself is not read' }),
+  row({ family: 'unknown', starter: 'custom', rulesKit: null, playtestAdapter: 'canvas-2d', defaultControls: ['action'], assetSubjects: [], missing: '' }),
 ];
 
 const BY_FAMILY = new Map<GenreFamily, GenreRegistryRow>(GENRE_REGISTRY.map((r) => [r.family, r]));

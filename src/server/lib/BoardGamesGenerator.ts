@@ -1,3 +1,6 @@
+import { CANVAS_STAGE, CANVAS_STAGE_PATH } from './GameRunner2DStarter';
+import { BOARD_TABLE_STARTER, BOARD_TABLE_STARTER_PATH, BOARD_TABLE_MODE_PATH, boardTableModeFile, type BoardTableMode } from './GameBoardTableStarter';
+
 // THE INDIA GAMES PACK — tested rules engines for the board and card games India plays (admin 2026-11-19 game-gap
 // audit: "ludo, carrom, chess, saanp-seedhi, cricket, teen patti nahi hain").
 //
@@ -2831,7 +2834,7 @@ export function cricketRulesFileSource(request: string | null | undefined): stri
   ].join('\n');
 }
 
-export function generateBoardGames(include?: string[]): BoardGamesResult {
+export function generateBoardGames(include?: string[], opts: { boardTableStarter?: boolean; boardMode?: string } = {}): BoardGamesResult {
   const wanted = Array.isArray(include) && include.length
     ? new Set(include.map((s) => String(s || '').trim().toLowerCase()).filter(Boolean))
     : null;
@@ -2847,11 +2850,21 @@ export function generateBoardGames(include?: string[]): BoardGamesResult {
     files[`${BOARD_DIR}/dice.ts`] = DICE;
     if (Object.keys(files).length === Object.keys(FILES).length - 1) files[`${BOARD_DIR}/index.ts`] = INDEX;
   }
+  if (opts.boardTableStarter) {
+    files[CANVAS_STAGE_PATH] = CANVAS_STAGE;
+    files[BOARD_TABLE_STARTER_PATH] = BOARD_TABLE_STARTER;
+    const mode = (['chess', 'ludo', 'snakes', 'carrom', 'teenpatti', 'match3', 'business'] as BoardTableMode[]).includes(opts.boardMode as BoardTableMode)
+      ? (opts.boardMode as BoardTableMode) : 'chess';
+    files[BOARD_TABLE_MODE_PATH] = boardTableModeFile(mode);
+  }
   return {
     files,
     dependencies: [],
     instructions:
-      `Added the India games pack (${Object.keys(files).length} files under ${BOARD_DIR}): tested rules for Ludo, Snakes & Ladders, chess, carrom, cricket, Business (vyapaar), football and card games (Teen Patti, rummy), `
+      (opts.boardTableStarter
+        ? 'THE BOARD TABLE ALREADY PLAYS ON DISK: src/game/board/BoardTableGame.ts — mountBoardTableGame(root, { mode: \'' + (opts.boardMode ?? 'chess') + '\' }). Restyle it; never write a second table.\n'
+        : '')
+      + `Added the India games pack (${Object.keys(files).length} files under ${BOARD_DIR}): tested rules for Ludo, Snakes & Ladders, chess, carrom, cricket, Business (vyapaar), football and card games (Teen Patti, rummy), `
       + 'a seeded die, and board geometry for drawing.\n'
       + '```ts\n' + EXAMPLE + '\n```\n'
       + 'RULES: the game\'s rules come from these engines — never re-implement Ludo, Snakes & Ladders, chess, Business or match-3 logic. For Business, every roll goes through rollBusiness(game, d1, d2), then follow game.phase: \'buy\' shows Buy / Skip (buy / decline), \'end\' shows End turn (endTurn), \'roll\' again means doubles; show each event in r.events (rent paid, chance card, jail, bankrupt), draw owners and houses from game.owner and game.houses, and let the player build (cannotBuild says why not) and mortgage; a computer player plays with computerTurn. Money in Business is pretend money. For match-3, every swap goes through swapTiles(game, a, b): ok false means swap the two back on screen; otherwise animate r.steps in order (cleared, then the fall, chain by chain) and show game.score, game.movesLeft and game.status; a Hint button uses match3Hint(game). For chess, highlight movesFrom(game, square) when a piece is tapped, ask which piece on a promotion, show check, and end the game on chessStatus (checkmate, stalemate and each draw named). For football, place everyone from footballLayout() (checkFootballLayout must be []), move the ball only with kickBall/stepBall (a goal is r.goal, a restart r.out), let keeperMove place and dive the keeper (act(\'dive\') / act(\'dive-left\')), keep the rest in shape with shapeSpot and send chaser() to the ball, and run the clock with tickMatch/scoreGoal/scoreline. For cricket, every ball goes through bowl() (with shotFromTiming for the player\'s tap) and the scoreboard shows summary() and match.innings[match.current].thisOver. For carrom, drag the striker along the baseline (placeStriker), aim and pull back for power, then play shot.frames as the animation and show shot.message. Card games are for FUN: points or pretend chips only — never real money, never a deposit, a wallet top-up or a cash prize (India bans real-money online games). Draw the board from '

@@ -1,3 +1,7 @@
+import { CANVAS_STAGE, CANVAS_STAGE_PATH } from './GameRunner2DStarter';
+import { FIGHTING_STARTER, FIGHTING_STARTER_PATH } from './GameFightingStarter';
+import { TOWER_DEFENSE_STARTER, TOWER_DEFENSE_STARTER_PATH } from './GameTowerDefenseStarter';
+
 /** What a recipe returns (the same shape as gameRecipeLayers' RecipeOutput; kept local so the registry can import this file). */
 export interface GenreKitsResult { files: Record<string, string>; dependencies: Array<{ name: string; version: string }>; instructions: string }
 
@@ -658,10 +662,12 @@ export const GENRE_KITS: Readonly<Record<string, { path: string; source: string 
   towerDefense: { path: TOWER_DEFENSE_PATH, source: TOWER_DEFENSE },
 };
 
-export function generateGenreKits(include?: string[]): GenreKitsResult {
+export function generateGenreKits(include?: string[], opts: { fightingStarter?: boolean; towerDefenseStarter?: boolean } = {}): GenreKitsResult {
   const names = Object.keys(GENRE_KITS).filter((n) => !include || include.length === 0 || include.includes(n));
   const files: Record<string, string> = {};
   for (const n of names) files[GENRE_KITS[n].path] = GENRE_KITS[n].source;
+  if (opts.fightingStarter) { files[CANVAS_STAGE_PATH] = CANVAS_STAGE; files[FIGHTING_STARTER_PATH] = FIGHTING_STARTER; }
+  if (opts.towerDefenseStarter) { files[CANVAS_STAGE_PATH] = CANVAS_STAGE; files[TOWER_DEFENSE_STARTER_PATH] = TOWER_DEFENSE_STARTER; }
   return {
     files,
     dependencies: [],
@@ -674,11 +680,17 @@ export function generateGenreKits(include?: string[]): GenreKitsResult {
           + ' the timer and the computer opponent. Draw match.p1 / match.p2 (x, facing, state, move, frame) and play hits from the events.'
           + ' Change the moves through createMatch({ moves }) — never write your own hit detection.'
         : '',
+      opts.fightingStarter
+        ? '🥊 THE FIGHT ALREADY PLAYS ON DISK: src/game/fighting/FightingGame.ts — mountFightingGame(root). Restyle it; never write a second fight.'
+        : '',
       names.includes('towerDefense')
         ? '• TOWER DEFENSE (src/game/genres/towerDefense.ts): createTowerDefense({ map }) with S spawn, E base, . path, # build tiles;'
           + ' placeTower / upgradeTower / sellTower; startWave (early = bonus); stepTowerDefense(td, dt) every frame. It finds the path,'
           + ' refuses towers on the path or without money, aims at the first enemy in range (or strongest / nearest), splash, frost slow,'
           + ' armour, flyers, growing waves, lives, victory and defeat. Draw td.enemies, td.towers and td.shots; never write your own waves.'
+        : '',
+      opts.towerDefenseStarter
+        ? '🏰 THE TOWER DEFENSE ALREADY PLAYS ON DISK: src/game/towerdefense/TowerDefenseGame.ts — mountTowerDefenseGame(root). Restyle it; never write a second map.'
         : '',
       '```ts',
       ...(names.includes('fighting') ? [

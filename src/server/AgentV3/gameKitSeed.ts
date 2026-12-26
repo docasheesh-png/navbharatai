@@ -68,6 +68,8 @@ import { GAME_SHELL_MODULES } from '../lib/GameShellGenerator';
 import { GAME_STARTERS } from '../lib/gameStarters';
 import { wantsSwimming, citizensWanted, runOverWanted, cinematicsWanted, openBuildingsWanted } from '../lib/GameOpenWorldGenerator';
 import { genreKitsFor } from '../lib/GameGenreKitsGenerator';
+import { boardTableModeFor } from '../lib/GameBoardTableStarter';
+import { compileGameBlueprint } from '../lib/GameBlueprint';
 import { athreeMapIntent, mapProfileFor } from '../lib/athreeMap/athreeMapIntent';
 import { namesGameTitleOfKind, namesGtaTitle } from '../lib/wellKnownGameTitles';
 import { athreeMapEnabled } from '../lib/athreeMap/athreeMapLibrary';
@@ -807,6 +809,53 @@ export function idleStarterWanted(request: string | null | undefined): boolean {
   try { return turnIsGame(text) && !gameKitWants3D(text); } catch { return false; }
 }
 
+/** A fighting request gets the ready fight, including a 3D fighting request (the playable fight is 2D until the builder restyles it). PURE. */
+export function fightingStarterWanted(request: string | null | undefined): boolean {
+  const text = String(request ?? '');
+  if (!text.trim() || !turnIsGame(text)) return false;
+  try { return buildGameContract(text).genre === 'fighting'; } catch { return false; }
+}
+
+/** A tower-defense request gets the ready map. PURE. */
+export function towerDefenseStarterWanted(request: string | null | undefined): boolean {
+  const text = String(request ?? '');
+  if (!text.trim() || !turnIsGame(text)) return false;
+  try { return genreKitsFor(text, buildGameContract(text).genre).includes('towerDefense'); } catch { return false; }
+}
+
+/** A named India-pack table game gets the ready board table, unless a 3D sport starter already owns the game. PURE. */
+export function boardTableStarterWanted(request: string | null | undefined): boolean {
+  const text = String(request ?? '');
+  if (!text.trim() || !turnIsGame(text)) return false;
+  if (cricketStarterWanted(text) || FOOTBALL.test(text) || BASKETBALL.test(text)) return false;
+  return boardTableModeFor(text) !== null;
+}
+
+/**
+ * A flat game that matched no named starter still gets a playable custom game compiled from the request.
+ * Named starters, board tables, fighting and tower defense win. A 3D request keeps the 3D kit. PURE.
+ */
+export function customStarterWanted(request: string | null | undefined): boolean {
+  const text = String(request ?? '');
+  if (!text.trim() || !turnIsGame(text) || gameKitWants3D(text)) return false;
+  // A request that already names a dedicated starter family keeps that family's old fallback when its
+  // starter is switched off or the view does not match — the custom game must not paper over that.
+  if (CRICKET.test(text) || FOOTBALL.test(text) || BASKETBALL.test(text)) return false;
+  if (FARMING_WORDS.test(text) || QUIZ_WORDS.test(text) || HIDE_SEEK_WORDS.test(text)) return false;
+  if (ARCHERY_WORDS.test(text) || SPACE_SHOOTER_WORDS.test(text) || RHYTHM_WORDS.test(text) || IDLE_WORDS.test(text)) return false;
+  if (fightingStarterWanted(text) || towerDefenseStarterWanted(text) || boardTableStarterWanted(text)) return false;
+  if (puzzleStartersFor(text).length) return false;
+  if (rhythmStarterWanted(text) || idleStarterWanted(text) || quizStarterWanted(text) || farmingStarterWanted(text)) return false;
+  if (archeryStarterWanted(text) || hideSeekStarterWanted(text) || spaceShooterStarterWanted(text)) return false;
+  try {
+    const g = buildGameContract(text).genre;
+    if (g === 'platformer' || g === 'runner' || g === 'snake' || g === 'board' || g === 'card' || g === 'quiz' || g === 'fighting') return false;
+    if (g === 'puzzle' && MATCH3.test(text)) return false;
+    if (g === 'arcade' && (/\bflappy\b/i.test(text) || /\bbreakout\b|\bbrick[\s-]?breaker\b/i.test(text))) return false;
+  } catch { return false; }
+  return true;
+}
+
 export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKitRecipe[], request?: string | null): Record<string, unknown> | undefined {
   if (recipe === 'generate_game_vfx' && !plan.includes('generate_game_3d')) return { include: ['audio'] };
   // 🍄 THE 2D PLATFORMER STARTER (game-maker plan P3): a platformer request gets the ready, playable platformer with the
@@ -845,8 +894,10 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
     const quizStarter = quizStarterWanted(request);
     // 🌾 THE FARMING STARTER: a farming / kheti request gets the ready farming game with the runtime (it holds the economy).
     const farmingStarter = farmingStarterWanted(request);
-    return rules.length || hasCombat || puzzleStarters.length || rhythmStarter || idleStarter || quizStarter || farmingStarter
-      ? { ...(rules.length ? { rules } : {}), ...(hasCombat ? { combat } : {}), ...(puzzleStarters.length ? { puzzleStarters } : {}), ...(rhythmStarter ? { rhythmStarter: true } : {}), ...(idleStarter ? { idleStarter: true } : {}), ...(quizStarter ? { quizStarter: true } : {}), ...(farmingStarter ? { farmingStarter: true } : {}) }
+    const customStarter = customStarterWanted(request);
+    const blueprint = customStarter ? compileGameBlueprint(request) : undefined;
+    return rules.length || hasCombat || puzzleStarters.length || rhythmStarter || idleStarter || quizStarter || farmingStarter || customStarter
+      ? { ...(rules.length ? { rules } : {}), ...(hasCombat ? { combat } : {}), ...(puzzleStarters.length ? { puzzleStarters } : {}), ...(rhythmStarter ? { rhythmStarter: true } : {}), ...(idleStarter ? { idleStarter: true } : {}), ...(quizStarter ? { quizStarter: true } : {}), ...(farmingStarter ? { farmingStarter: true } : {}), ...(customStarter ? { customStarter: true, blueprint } : {}) }
       : undefined;
   }
   // The spawner imports the 3D world (gameRecipeLayers.ts); a 2D game takes every other system.
@@ -857,7 +908,14 @@ export function gameKitRecipeInput(recipe: GameKitRecipe, plan: readonly GameKit
     let genre = 'unknown';
     try { genre = buildGameContract(request).genre; } catch { /* the whole pack */ }
     const include = genreKitsFor(request, genre);
-    return include.length ? { include } : undefined;
+    const fightingStarter = fightingStarterWanted(request);
+    const towerDefenseStarter = towerDefenseStarterWanted(request);
+    return include.length || fightingStarter || towerDefenseStarter
+      ? { ...(include.length ? { include } : {}), ...(fightingStarter ? { fightingStarter: true } : {}), ...(towerDefenseStarter ? { towerDefenseStarter: true } : {}) }
+      : undefined;
+  }
+  if (recipe === 'generate_board_games' && typeof request === 'string' && boardTableStarterWanted(request)) {
+    return { boardTableStarter: true, boardMode: boardTableModeFor(request) };
   }
   // Enemies the request asks for go in with the first build (GameEnemiesFeature.ts), not in a later "enemy banao" turn.
   if (recipe === 'generate_open_world') {

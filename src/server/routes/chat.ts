@@ -49,6 +49,9 @@ import {
   freeChatAnswerAllEnabled, FREE_ANSWER_ALL_RULES, isAppBuildRequest, detectReplyLanguage,
   appRequestDirective, missingProLine, isAboutNavBharatAI,
 } from '../lib/freeChatReplies';
+import { freeChatConversationId, recallFreeChatMemory, rememberFreeChatTurn } from '../memory/freeChatMemory';
+import { semanticMemoryEnabled } from '../memory/semanticMemory';
+import { applyChatCorrection, arithmeticDirectReply, chatSolveDirective, checkChatAnswer } from '../lib/solveAndCheck';
 
 function isChatImageEditRequest(req: Request): boolean {
   const files=Array.isArray(req.body?.fileAttachments) ? req.body.fileAttachments : [];
@@ -501,6 +504,28 @@ Be helpful, concise, and accurate. If the user wants to build an app, guide them
       }
     }
 
+    // A pure sum is answered exactly, with no model call. A greeting never reaches this.
+    if (!hasCanvas && !isBuildIntent) {
+      const sum = arithmeticDirectReply(message);
+      if (sum) {
+        markFreeAnswer(req);
+        if (req.body.stream === true) {
+          if (!res.headersSent) {
+            res.setHeader('Content-Type', 'text/event-stream');
+            res.setHeader('Cache-Control', 'no-cache');
+            res.setHeader('Connection', 'keep-alive');
+            res.setHeader('X-Accel-Buffering', 'no');
+            res.flushHeaders();
+          }
+          if (!res.writableEnded) res.write(`data: ${JSON.stringify({ c: sum })}\n\n`);
+          if (!res.writableEnded) { res.end('data: [DONE]\n\n'); }
+        } else {
+          res.json({ reply: sum });
+        }
+        return;
+      }
+    }
+
     // App awareness injection — inject only for conversation mode (not canvas/build).
     // Teaches every chat tier to answer "where is X?" and "how do I Y?" correctly.
     if (!hasCanvas && !isBuildIntent && (!answerAll || isAboutNavBharatAI(message))) {
@@ -530,6 +555,8 @@ Be helpful, concise, and accurate. If the user wants to build an app, guide them
     if (isFree) systemPrompt = `${systemPrompt}${answerShapeFor(message)}`;
 
     systemPrompt += chatReplyLanguageInstruction(replyLanguage);
+    const solveDirective = chatSolveDirective(message);
+    if (solveDirective) systemPrompt = `${systemPrompt}\n\n${solveDirective}`;
 
     // Every chat tier credits its creators consistently (single source of truth).
     systemPrompt = `${systemPrompt}\n\n${CREATOR_IDENTITY}`;
@@ -550,6 +577,13 @@ Be helpful, concise, and accurate. If the user wants to build an app, guide them
     if (hasMemory) {
       platformBlocks.push({ label: 'Conversation memory (summary of earlier discussion in this chat)', body: String(memorySummary).trim().slice(0, 2000) });
     }
+    // Semantic recall is gated (SEMANTIC_MEMORY, signed-in user, embeddings). Off ⇒ this is a no-op
+    // and a simple greeting pays nothing, including no extra identity check. The conversation id
+    // keeps one chat's words in that chat.
+    const chatUid = semanticMemoryEnabled() ? await verifyFirebaseToken(req).catch(() => null) : null;
+    const chatConversationId = freeChatConversationId(req.body);
+    const recalled = chatUid ? await recallFreeChatMemory(chatUid, chatConversationId, message, history) : '';
+    if (recalled) platformBlocks.push({ label: 'Relevant earlier turns from this chat', body: recalled });
     if (hasCanvas) {
       platformBlocks.push({
         label: `Canvas — the current app on the user's canvas (${currentApp.length} chars total)`,
@@ -900,7 +934,12 @@ Be helpful, concise, and accurate. If the user wants to build an app, guide them
             // FREE_CHAT_ANSWER_ALL: exactly one Pro line on an app request, even if the model left it out.
             const proTail = appAsk && outcome?.reason !== 'stalled' && streamedText.trim() ? missingProLine(streamedText, message, replyLanguage ? chatReplyLanguageCategory(replyLanguage) : undefined) : '';
             if (proTail) res.write(`data: ${JSON.stringify({ c: proTail })}\n\n`);
+            const checked = checkChatAnswer(message, streamedText);
+            if (checked.correction) res.write(`data: ${JSON.stringify({ c: `\n\n${checked.correction}` })}\n\n`);
             res.end('data: [DONE]\n\n');
+            if (streamedText.trim()) {
+              void rememberFreeChatTurn(chatUid, chatConversationId, message, applyChatCorrection(streamedText, checked));
+            }
           }
         }
         // The SAME shape the non-streaming branch writes, so one collection answers for both paths and
@@ -976,7 +1015,9 @@ Be helpful, concise, and accurate. If the user wants to build an app, guide them
         }
         if (routed.ok && routed.content.trim()) markFreeAnswer(req);
         const proTail = appAsk && routed.ok && routed.content ? missingProLine(routed.content, message, replyLanguage ? chatReplyLanguageCategory(replyLanguage) : undefined) : '';
-        res.json({ reply: `${routed.content}${proTail}` });
+        const reply = applyChatCorrection(`${routed.content}${proTail}`, checkChatAnswer(message, `${routed.content}${proTail}`));
+        if (routed.ok && routed.content.trim()) void rememberFreeChatTurn(chatUid, chatConversationId, message, reply);
+        res.json({ reply });
       }
     } catch(e: any) {
       console.error(`Error for tier ${tier}:`, e.message);

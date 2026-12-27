@@ -10,33 +10,28 @@ export function getRandomElement<T>(arr: T[]): T {
  * Used to compress long sessions into a concise context block.
  */
 export function generateSmartHeuristicSummary(history: Message[]): string {
-  const userMessages = history.filter(m => m.sender === 'user');
-  if (userMessages.length === 0) return 'Initialized default sandbox environment';
+  const turns = history.filter((m) => (m.sender === 'user' || m.sender === 'ai') && String(m.text ?? '').trim());
+  if (turns.length === 0) return 'Initialized default sandbox environment';
 
-  const completed: string[] = [];
-  const pending: string[] = [];
+  const clip = (text: string) => {
+    const t = text.replace(/\s+/g, ' ').trim();
+    return t.length <= 180 ? t : `${t.slice(0, 177)}...`;
+  };
+  // Keep the opening (where people state the facts they expect remembered) and the latest turns.
+  // The old summary labelled every "banao" line a completed feature build — a made-up milestone.
+  const opening = turns.slice(0, 4);
+  const recent = turns.length > 8 ? turns.slice(-6) : turns.slice(4);
+  const seen = new Set<Message>();
+  const lines: string[] = [];
+  for (const m of [...opening, ...recent]) {
+    if (seen.has(m)) continue;
+    seen.add(m);
+    lines.push(`- ${m.sender === 'user' ? 'User' : 'Assistant'}: ${clip(m.text)}`);
+  }
 
-  userMessages.forEach(m => {
-    const txt = m.text.toLowerCase();
-    if (txt.includes('build') || txt.includes('create') || txt.includes('make') || txt.includes('banao')) {
-      completed.push(`Feature build: "${m.text.slice(0, 35)}..."`);
-    } else if (txt.includes('fix') || txt.includes('bug') || txt.includes('correct') || txt.includes('error')) {
-      completed.push(`Debugging session: "${m.text.slice(0, 35)}..."`);
-    } else {
-      pending.push(`Pending item: "${m.text.slice(0, 35)}..."`);
-    }
-  });
-
-  // Plain facts when a list is empty — this text is handed to the AI as the chat's memory, so a filler
-  // phrase ("Workspace initiation under UCI protocol") was a made-up milestone the model could repeat.
-  if (completed.length === 0) completed.push('No build or fix requested yet');
-  if (pending.length === 0) pending.push('Nothing open');
-
-  return `### 🧠 COMPRESSED INTELLECTUAL WORKSPACE MEMORY
-- **Completed Milestones**:
-${completed.map(c => `  - ${c}`).join('\n')}
-- **Pending Actions**:
-${pending.map(p => `  - ${p}`).join('\n')}
+  return `### CONVERSATION MEMORY
+Earlier turns in this chat, in the speakers' own words:
+${lines.join('\n')}
 `;
 }
 
@@ -106,7 +101,8 @@ export function classifyBuildIntent(message: string): 'build' | 'chat' {
     return 'chat';
   }
 
-  return 'build';
+  // Ambiguous messages stay in chat. A question gets an answer; a build starts only when asked for.
+  return 'chat';
 }
 
 /**

@@ -195,7 +195,12 @@ describe('the workflow\'s own explanation no longer says "installing" about a pr
       const body = script
         .replace('${{ steps.nbai-preflight-secrets.outcome }}', secrets)
         .replace('${{ steps.nbai-preflight-xcode.outcome }}', xcode);
-      return execFileSync('bash', ['-e', '-c', body], { cwd: dir, env: { ...process.env, GITHUB_STEP_SUMMARY: join(dir, 's.md') } }).toString();
+      // The diagnostic is a GitHub Actions step, not this machine's npm. A copied npm_config_prefix
+      // makes nvm abort the shell before the step can name the failed stage (seen under the CI loopback).
+      const env = { ...process.env, GITHUB_STEP_SUMMARY: join(dir, 's.md') };
+      delete env.npm_config_prefix;
+      delete env.NPM_CONFIG_PREFIX;
+      return execFileSync('bash', ['-e', '-c', body], { cwd: dir, env }).toString();
     };
     expect(run('failure', 'success')).toContain('NBAI_FAILED_STAGE=preflight');
     expect(run('skipped', 'failure')).toContain('NBAI_FAILED_STAGE=preflight');

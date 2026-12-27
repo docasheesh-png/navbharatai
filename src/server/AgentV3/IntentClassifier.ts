@@ -856,10 +856,18 @@ const HI_WH_ANYWHERE =
  * (see `doubt`), exactly like every other line here.
  */
 const REGIONAL_QUESTION_ANYWHERE =
-  /\b(?:kai rite|kevi rite|kem karvu|kem karu|shu chhe|shu che|shu karvu|shu karu|kyare|janavo|janavjo|batavo|samjavo|kasa|kashi|kase karaych\w*|kay aahe|kaay|kuthe|kadhi|sanga|sangaa|sangal ka)\b/;
+  /\b(?:kai rite|kevi rite|kem karvu|kem karu|shu chhe|shu che|shu karvu|shu karu|kyare|janavo|janavjo|batavo|samjavo|kasa|kashi|kase karaych\w*|kay aahe|kaay|kuthe|kadhi|sanga|sangaa|sangal ka|eppadi|enna(?:\s+da)?|eppo|enga|ela(?:\s+cheyali)?|emiti|eppudu|ekkada|hege|enu|yaavaga|elli|kivabe|ki kore|kothay)\b/;
 
 const MIDSENTENCE_KYA_QUESTION =
   /(?:^|[\s,.!])kya\s+(?:aap|tum|main|mai|hum|hume)\b|(?:^|[\s,।!])क्या\s+(?:मैं|मई|आप|तुम|हम|हमें)(?:\s|$|[।,.!?])/;
+
+/** Devanagari question words. `\b` cannot see these letters, so the edges are spaces or punctuation. */
+const DEVANAGARI_WH =
+  /(?:^|[\s,।!?])(?:क्या|कैसे|कैसा|कैसी|क्यों|कब|कहाँ|कहां|किधर|कौन|कितना|कितने|कितनी)(?:$|[\s,।!?])/;
+const DEVANAGARI_WH_OPENER = /^(?:क्या|कैसे|कैसा|कैसी|क्यों|कब|कहाँ|कहां|किधर|कौन|कितना|कितने|कितनी)/;
+/** First-person Hindi verbs in native script — an order is second person (करो / बनाओ), never these. */
+const DEVANAGARI_FIRST_PERSON =
+  /(?:करूँ|करूं|करुँ|करुंगा|करूँगा|बनाऊँ|बनाऊं|बनाउँ|देखूँ|देखूं|खोलूँ|खोलूं|डालूँ|डालूं|लिखूँ|लिखूं|भेजूँ|भेजूं|समझूँ|समझूं|जाऊँ|जाऊं|लूँ|लूं|दूँ|दूं)/;
 
 /**
  * Connectives that JOIN a clause to the one before it without changing its mood.
@@ -878,6 +886,7 @@ function clauseReadsAsQuestion(raw: string): boolean {
   const text = raw.trim().replace(LEADING_CONNECTIVE, '').trim();
   if (!text) return false;
   if (WH_OPENERS.test(text)) return true;
+  if (DEVANAGARI_WH_OPENER.test(text)) return true;
   // 🔴 NO EARLY `return`, AND NO ANCHOR. This line has been wrong twice. It first read
   //     `if (AUX_OPENERS.test(text)) return AUX_ASKS_US.test(text);`
   // so a clause opening with ANY auxiliary that was not followed by a second-person subject returned
@@ -893,7 +902,8 @@ function clauseReadsAsQuestion(raw: string): boolean {
   // The verb-final Hindi question: a question word anywhere, and a FIRST-PERSON verb to go with it.
   // Both are required — the wh-word alone appears in plenty of statements ("kya baat hai"), and the
   // verb alone appears in plenty of plans ("main banau"). Together they are only ever a question.
-  return HI_WH_ANYWHERE.test(text) && HI_FIRST_PERSON_VERB.test(text);
+  if (HI_WH_ANYWHERE.test(text) && HI_FIRST_PERSON_VERB.test(text)) return true;
+  return DEVANAGARI_WH.test(text) && DEVANAGARI_FIRST_PERSON.test(text);
 }
 
 /**
@@ -1361,6 +1371,13 @@ export async function classifyIntentSmartDetailed(
     // bill in a shop") were read as an app order, because "picture" was not one of the answers.
     'A DESCRIPTION OF A SCENE — someone doing something, somewhere ("a boy leaning on a tree", "like a man',
     'making a bill in a shop") — with no app, website or tool named is "picture", not "build" or "unclear".',
+    'Read Hindi, Hinglish and other Indian languages as intention, not as English keywords. Examples:',
+    '  "yeh app kaise kholu?" → chat',
+    '  "यह ऐप कैसे खोलूँ" → chat',
+    '  "usme login add karo" when a project already exists → edit',
+    '  "ek todo app banao" → build',
+    '  "बनाओ" with nothing named → unclear',
+    '  "eppadi advertise panrathu sollu" → chat',
     ...(ctxLines.length ? ['', ...ctxLines] : []),
     '',
     `User message: "${message.slice(0, 300)}"`,

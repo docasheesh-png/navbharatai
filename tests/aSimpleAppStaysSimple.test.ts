@@ -20,6 +20,8 @@ describe('who stated the size', () => {
     'ek chhota sa notes app banao',
     'a tiny landing page for my bakery',
     'Build an expense tracker. Keep it simple.',
+    'simple rakhna, ek notes app banao',
+    'zyada features mat, todo app',
   ])('%s', (p) => expect(userAskedForSmallScope(p)).toBe(true));
 
   it.each([

@@ -29,8 +29,9 @@ async function runAction(argv: string, matches: number, clickOk = false) {
 describe('a selector that matches nothing is named as such, so the same wait is not repeated', () => {
   it('#2623: click on .ig-back with nothing matching says 0 matches and to look first', async () => {
     const r = await runAction(browserActionPayload('click', { selector: '.ig-back' }, PREVIEW), 0);
-    expect(r).toMatch(/^ERROR: locator\.click: Timeout 8000ms exceeded\./);
+    expect(r).toMatch(/^ERROR: /);
     expect(r).toContain('No element on this page matches ".ig-back" (0 matches)');
+    expect(r).not.toContain('Timeout 8000ms');
   });
   it('every selector action gets the same note (type, hover, double_click, select_option)', async () => {
     for (const action of ['type', 'hover', 'double_click', 'select_option']) {

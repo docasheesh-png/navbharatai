@@ -600,13 +600,20 @@ ${persistentBrowserPageJs()}
     if(a.action==='navigate'){await page.goto(a.url,{waitUntil:'networkidle',timeout:20000});result='Navigated to '+a.url;}
     else if(a.action==='click_xy'){cursorX=a.x;cursorY=a.y;await page.mouse.click(a.x,a.y);await page.waitForLoadState('networkidle',{timeout:8000}).catch(()=>{});result='Clicked ('+a.x+','+a.y+')';}
     else if(a.action==='type_text'){await page.keyboard.type(a.text||'');result='Typed text';}
-    else if(a.action==='click'){const c=await elCenter(a.selector);if(c){cursorX=c.x;cursorY=c.y;}await page.click(a.selector,{timeout:8000});result='Clicked '+a.selector;}
-    else if(a.action==='type'){const c=await elCenter(a.selector);if(c){cursorX=c.x;cursorY=c.y;}await page.fill(a.selector,a.text||'',{timeout:8000});result='Typed into '+a.selector;}
+    else if(['click','type','hover','double_click','select_option'].indexOf(a.action)>=0){
+      // Q-3805: a missing selector used to wait out the 8 s timeout. If nothing matches, say so at once.
+      let missing=false;
+      try{missing=(await page.$$(a.selector)).length===0;}catch(_e){missing=false;}
+      if(missing) throw new Error('No element on this page matches '+JSON.stringify(a.selector)+' (0 matches), so the same selector will only wait again. Look at the page first (screenshot or page text) and use a selector that exists.');
+      const c=await elCenter(a.selector);if(c){cursorX=c.x;cursorY=c.y;}
+      if(a.action==='click'){await page.click(a.selector,{timeout:8000});result='Clicked '+a.selector;}
+      else if(a.action==='type'){await page.fill(a.selector,a.text||'',{timeout:8000});result='Typed into '+a.selector;}
+      else if(a.action==='hover'){await page.hover(a.selector,{timeout:8000});result='Hovered '+a.selector;}
+      else if(a.action==='double_click'){await page.dblclick(a.selector,{timeout:8000});result='Double-clicked '+a.selector;}
+      else{await page.selectOption(a.selector,a.text||'',{timeout:8000});result='Selected "'+(a.text||'')+'" in '+a.selector;}
+    }
     else if(a.action==='scroll'){cursorX=640;cursorY=a.direction==='up'?200:520;await page.evaluate(d=>window.scrollBy(0,d==='up'?-700:700),a.direction||'down');result='Scrolled '+(a.direction||'down');}
     else if(a.action==='press'){await page.keyboard.press(a.text||'Enter');result='Pressed '+(a.text||'Enter');}
-    else if(a.action==='hover'){const c=await elCenter(a.selector);if(c){cursorX=c.x;cursorY=c.y;}await page.hover(a.selector,{timeout:8000});result='Hovered '+a.selector;}
-    else if(a.action==='double_click'){const c=await elCenter(a.selector);if(c){cursorX=c.x;cursorY=c.y;}await page.dblclick(a.selector,{timeout:8000});result='Double-clicked '+a.selector;}
-    else if(a.action==='select_option'){const c=await elCenter(a.selector);if(c){cursorX=c.x;cursorY=c.y;}await page.selectOption(a.selector,a.text||'',{timeout:8000});result='Selected "'+(a.text||'')+'" in '+a.selector;}
     else if(a.action==='wait'){await page.waitForTimeout(2500);result='Waited';}
     else{result='Unknown browser action: '+a.action;}
     await page.waitForTimeout(600);
@@ -614,7 +621,7 @@ ${persistentBrowserPageJs()}
     result='ERROR: '+String(e&&e.message||e);
     // failedbr #2623 (Q-3805): a click on '.ig-back' waited out its 8 s timeout, and the builder sent the SAME click again
     // and waited another 8 s, because the timeout error did not say the selector matched NOTHING. Say so, once, on failure.
-    if(a.selector&&['click','type','hover','double_click','select_option'].indexOf(a.action)>=0){
+    if(a.selector&&['click','type','hover','double_click','select_option'].indexOf(a.action)>=0 && result.indexOf('(0 matches)')<0){
       try{const n=(await page.$$(a.selector)).length;if(n===0)result+=' | No element on this page matches '+JSON.stringify(a.selector)+' (0 matches), so the same selector will only wait again. Look at the page first (screenshot or page text) and use a selector that exists.';}catch(_e){}
     }
   }

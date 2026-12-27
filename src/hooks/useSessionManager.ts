@@ -156,7 +156,8 @@ export function useSessionManager(deps: SessionManagerDeps) {
     // A long thread keeps a short summary for the AI's context (the request sends the last 40 turns);
     // a summary already saved is kept as it is.
     let memSummary = targetSession.memorySummary || '';
-    if (!memSummary && transcript.length > 40) {
+    const staleHeuristic = memSummary.includes('COMPRESSED INTELLECTUAL WORKSPACE MEMORY');
+    if ((!memSummary || staleHeuristic) && transcript.length > 40) {
       memSummary = generateSmartHeuristicSummary(transcript);
     }
 

@@ -1,6 +1,18 @@
 > 📚 **Older entries are archived by month in `docs/progress/PROGRESS-YYYY-MM.md`** (moved verbatim on 2026-11-24, admin decision):
 > `PROGRESS-2026-06.md` (112), `PROGRESS-2026-07.md` (546), `PROGRESS-2026-08.md` (400), `PROGRESS-2026-09.md` (664), `PROGRESS-2026-10.md` (270). This file keeps the current month and every undated entry, and stays append-only.
 
+## 2026-12-27 — Request intelligence: follow the user's words, remember this chat, recover faster
+
+Admin: make NavBharatAI more intelligent, toward superintelligence, and do what is needed.
+
+This is a bounded, reviewable upgrade. It does not rewrite production code by itself, does not change billing, and does not turn on semantic memory unless `SEMANTIC_MEMORY` is already on.
+
+**What was weak:** Hindi questions in native script missed the Roman question rules; "usme login add karo" was a weak pointer; "simple rakhna" / "bina login" were not restated as a contract every lane reads; Hindi named parts were never audited; chat memory summaries invented "Feature build" milestones; free chat never used the existing semantic-memory stack; a missing browser selector waited 8 seconds.
+
+**Upgrade:** `requestContract.ts` restates the user's exclusions, "only X", small-scope Hindi and true "usme" follow-ups. Devanagari and more romanized Indian questions are detected. Known Hindi parts are audited through English synonyms. Chat summaries keep the speakers' own words. Signed-in free chat can recall this conversation when semantic memory is enabled. A missing selector fails at once.
+
+**Locked by:** `requestContract.test.ts`, `aHindiQuestionIsReadAsAQuestion.test.ts`, `aFollowUpUsmePointsAtThisApp.test.ts`, `freeChatMemoryIsWired.test.ts`, plus the updated named-parts, small-scope, chat-utils and browser-miss tests.
+
 ## 2026-12-26 — Game engine: playable starters for unmatched requests, fighting, tower defense and India tables
 
 Admin: "navbharatai ka game engine ko aur strong aur flexible banao. user jo bole wahi ban jaye."

@@ -40,7 +40,7 @@ export function askUnrelatedEnabled(env: NodeJS.ProcessEnv = process.env): boole
 const WHOLE_THING = /\b(?:apps?|application|web\s*apps?|websites?|web\s*sites?|sites?|games?|puzzles?|quiz(?:zes)?|calculators?|trackers?|planners?|chatbots?|dashboards?|portals?|stores?|shops?|pdfs?|e-?books?|ebooks?|documents?|landing\s+pages?|clones?|software|softwares)\b/i;
 
 /** The order points at the app that is already here. */
-const POINTS_HERE = /\b(?:this|the|my|the\s+same|same|current|existing|our|isi|iss?|isme|ismein|isme|yahi|yahin|meri|mera|mere|apni|apna|apne|hamari|hamara)\s+(?:wali\s+|wala\s+|wale\s+)?(?:apps?|application|websites?|sites?|games?|puzzles?|quiz(?:zes)?|calculators?|trackers?|planners?|chatbots?|projects?)\b|\b(?:isme|ismein|isi\s+me|isi\s+mein|in\s+it|to\s+it|into\s+it|here)\b/i;
+const POINTS_HERE = /\b(?:this|the|my|the\s+same|same|current|existing|our|isi|iss?|isme|ismein|isme|yahi|yahin|meri|mera|mere|apni|apna|apne|hamari|hamara)\s+(?:wali\s+|wala\s+|wale\s+)?(?:apps?|application|websites?|sites?|games?|puzzles?|quiz(?:zes)?|calculators?|trackers?|planners?|chatbots?|projects?)\b|\b(?:isme|ismein|isi\s+me|isi\s+mein|in\s+it|to\s+it|into\s+it|here)\b|\b(?:usme|usmein)\s+(?:bhi\s+)?(?:add|daalo|dalo|daal|lagao|laga|jodo|jod|hatao|hata|fix|badlo|login|naya|nayi|ek)\b/i;
 
 /** "Make it …", "isko …" — the order is about the thing already here. */
 const ABOUT_IT = /\b(?:make|turn|convert|change|redesign|style|restyle)\s+it\b|\b(?:isko|ise|isse|usko|use)\s/i;

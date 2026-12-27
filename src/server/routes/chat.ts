@@ -49,6 +49,8 @@ import {
   freeChatAnswerAllEnabled, FREE_ANSWER_ALL_RULES, isAppBuildRequest, detectReplyLanguage,
   appRequestDirective, missingProLine, isAboutNavBharatAI,
 } from '../lib/freeChatReplies';
+import { freeChatConversationId, recallFreeChatMemory, rememberFreeChatTurn } from '../memory/freeChatMemory';
+import { semanticMemoryEnabled } from '../memory/semanticMemory';
 
 function isChatImageEditRequest(req: Request): boolean {
   const files=Array.isArray(req.body?.fileAttachments) ? req.body.fileAttachments : [];
@@ -550,6 +552,13 @@ Be helpful, concise, and accurate. If the user wants to build an app, guide them
     if (hasMemory) {
       platformBlocks.push({ label: 'Conversation memory (summary of earlier discussion in this chat)', body: String(memorySummary).trim().slice(0, 2000) });
     }
+    // Semantic recall is gated (SEMANTIC_MEMORY, signed-in user, embeddings). Off ⇒ this is a no-op
+    // and a simple greeting pays nothing, including no extra identity check. The conversation id
+    // keeps one chat's words in that chat.
+    const chatUid = semanticMemoryEnabled() ? await verifyFirebaseToken(req).catch(() => null) : null;
+    const chatConversationId = freeChatConversationId(req.body);
+    const recalled = chatUid ? await recallFreeChatMemory(chatUid, chatConversationId, message, history) : '';
+    if (recalled) platformBlocks.push({ label: 'Relevant earlier turns from this chat', body: recalled });
     if (hasCanvas) {
       platformBlocks.push({
         label: `Canvas — the current app on the user's canvas (${currentApp.length} chars total)`,
@@ -901,6 +910,9 @@ Be helpful, concise, and accurate. If the user wants to build an app, guide them
             const proTail = appAsk && outcome?.reason !== 'stalled' && streamedText.trim() ? missingProLine(streamedText, message, replyLanguage ? chatReplyLanguageCategory(replyLanguage) : undefined) : '';
             if (proTail) res.write(`data: ${JSON.stringify({ c: proTail })}\n\n`);
             res.end('data: [DONE]\n\n');
+            if (outcome?.ok !== false && streamedText.trim()) {
+              void rememberFreeChatTurn(chatUid, chatConversationId, message, streamedText);
+            }
           }
         }
         // The SAME shape the non-streaming branch writes, so one collection answers for both paths and
@@ -976,7 +988,9 @@ Be helpful, concise, and accurate. If the user wants to build an app, guide them
         }
         if (routed.ok && routed.content.trim()) markFreeAnswer(req);
         const proTail = appAsk && routed.ok && routed.content ? missingProLine(routed.content, message, replyLanguage ? chatReplyLanguageCategory(replyLanguage) : undefined) : '';
-        res.json({ reply: `${routed.content}${proTail}` });
+        const reply = `${routed.content}${proTail}`;
+        if (routed.ok && routed.content.trim()) void rememberFreeChatTurn(chatUid, chatConversationId, message, reply);
+        res.json({ reply });
       }
     } catch(e: any) {
       console.error(`Error for tier ${tier}:`, e.message);

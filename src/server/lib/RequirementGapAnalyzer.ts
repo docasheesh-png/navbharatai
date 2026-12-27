@@ -1159,10 +1159,12 @@ const SMALL_SCOPE_WORD = String.raw`(?:simple|basic|minimal|minimalist|small|tin
 const APP_NOUN = String.raw`(?:app|apps|application|web ?app|website|site|page|tool|tracker|game|list|calculator|dashboard|form|planner|manager|timer|counter|to-?do|notes?|blog|portfolio|journal|diary|quiz|clock|widget|landing)`;
 const SMALL_SCOPE_RE = new RegExp(String.raw`\b${SMALL_SCOPE_WORD}(?:\s+sa|\s+si)?\s+(?!(?:but|yet|though|however)\b)(?:[\w'-]+\s+){0,3}${APP_NOUN}\b`, 'i');
 const KEEP_IT_SIMPLE_RE = /\bkeep\s+(?:it|this|the\s+(?:app|ui|design))\s+(?:very\s+|really\s+)?(?:simple|basic|minimal)\b/i;
+/** Hindi / Hinglish size orders the English regex cannot see: "simple rakhna", "zyada features mat". */
+const KEEP_IT_SIMPLE_HI = /\b(?:simple|basic|minimal)\s+(?:rakhna|rakho|rakh\s+do|hi\s+rakhna|rakhna\s+hai)\b|\bzyada\s+(?:features?|cheezein|cheezien|cheez)\s+mat\b|\bsirf\s+(?:simple|basic)\b|(?:सिंपल|सरल)\s+(?:रखना|रखो)|ज़्यादा\s+(?:फीचर|फ़ीचर)\s+मत/i;
 
 export function userAskedForSmallScope(prompt: string): boolean {
   const text = String(prompt ?? '');
-  return SMALL_SCOPE_RE.test(text) || KEEP_IT_SIMPLE_RE.test(text);
+  return SMALL_SCOPE_RE.test(text) || KEEP_IT_SIMPLE_RE.test(text) || KEEP_IT_SIMPLE_HI.test(text);
 }
 
 export function buildRequirementGuidance(

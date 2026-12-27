@@ -378,6 +378,7 @@ export function useChatEngine(deps: ChatEngineDeps) {
             replyLanguage: resolveChatReplyLanguage(messageToSend, historyForAPI) ?? chatReplyLanguageFromPicker(preferredLanguage),
             history: historyForModelRequest(historyForAPI),
             memorySummary: memorySummary || undefined,
+            conversationId: currentSessionId,
             agent: currentAgent,
             mode: currentMode,
             intent: detectedIntent,

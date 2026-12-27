@@ -48,34 +48,32 @@ describe('generateSmartHeuristicSummary', () => {
     expect(generateSmartHeuristicSummary([])).toBe('Initialized default sandbox environment');
   });
 
-  it('returns fallback string when history has only AI messages', () => {
+  it('keeps an assistant-only history as conversation memory, not a fake empty workspace', () => {
     const history = [makeMessage('ai', 'Hello!')];
-    expect(generateSmartHeuristicSummary(history)).toBe('Initialized default sandbox environment');
+    expect(generateSmartHeuristicSummary(history)).toContain('Assistant: Hello!');
   });
 
-  it('classifies build/create messages as completed milestones', () => {
+  it('keeps the user\'s own words instead of labelling a build as a finished milestone', () => {
     const history = [makeMessage('user', 'Build me a todo app')];
     const summary = generateSmartHeuristicSummary(history);
-    expect(summary).toContain('Completed Milestones');
-    expect(summary).toContain('Feature build');
+    expect(summary).toContain('User: Build me a todo app');
+    expect(summary).not.toContain('Feature build');
+    expect(summary).not.toContain('Completed Milestones');
   });
 
-  it('classifies fix/bug messages as debugging sessions', () => {
+  it('keeps a fix request in the user\'s words', () => {
     const history = [makeMessage('user', 'Fix the bug in the login page')];
-    const summary = generateSmartHeuristicSummary(history);
-    expect(summary).toContain('Debugging session');
+    expect(generateSmartHeuristicSummary(history)).toContain('User: Fix the bug in the login page');
   });
 
-  it('classifies unrecognized messages as pending items', () => {
+  it('keeps a question in the user\'s words', () => {
     const history = [makeMessage('user', 'What is React?')];
-    const summary = generateSmartHeuristicSummary(history);
-    expect(summary).toContain('Pending Actions');
-    expect(summary).toContain('Pending item');
+    expect(generateSmartHeuristicSummary(history)).toContain('User: What is React?');
   });
 
-  it('includes WORKSPACE MEMORY header', () => {
+  it('includes CONVERSATION MEMORY header', () => {
     const history = [makeMessage('user', 'Banao ek app')];
-    expect(generateSmartHeuristicSummary(history)).toContain('WORKSPACE MEMORY');
+    expect(generateSmartHeuristicSummary(history)).toContain('CONVERSATION MEMORY');
   });
 });
 
@@ -152,6 +150,8 @@ describe('classifyBuildIntent', () => {
 
   it('returns "build" when no special pattern matches (default)', () => {
     expect(classifyBuildIntent('create a todo list for me please definitely yes')).toBe('build');
+    expect(classifyBuildIntent('the sky is blue today')).toBe('chat');
+    expect(classifyBuildIntent('aaj mausam accha hai')).toBe('chat');
   });
 });
 

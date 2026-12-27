@@ -175,6 +175,38 @@ function stem(word: string): string {
 }
 
 /**
+ * Hindi / Hinglish names for parts the code will spell in English. A part written only in Devanagari
+ * used to be contracted and then never audited (`unchecked`). A known synonym lets the same word
+ * search run; an unknown Hindi word stays unchecked rather than guessed.
+ */
+const INDIC_PART_SYNONYMS: Record<string, readonly string[]> = {
+  बारकोड: ['barcode'], स्कैनर: ['scanner', 'scan'], उधार: ['credit', 'udhaar', 'loan'],
+  खाता: ['ledger', 'khata', 'account'], स्टॉक: ['stock', 'inventory'], बिल: ['bill', 'invoice'],
+  चालान: ['invoice'], लीडरबोर्ड: ['leaderboard'], डार्क: ['dark'], मोड: ['mode'],
+  लॉगिन: ['login'], लॉग: ['login'], भुगतान: ['payment', 'pay'], खोज: ['search'],
+  फ़िल्टर: ['filter'], फिल्टर: ['filter'], सूचना: ['notification'], रिपोर्ट: ['report'],
+  डैशबोर्ड: ['dashboard'], प्रोफाइल: ['profile'], प्रोफ़ाइल: ['profile'], सेटिंग: ['setting'],
+};
+
+function auditWords(part: string): { words: string[]; unchecked: boolean } {
+  const words = significantWords(part);
+  const latin = words.filter((w) => !/[^\x00-\x7f]/.test(w));
+  const indic = words.filter((w) => /[^\x00-\x7f]/.test(w));
+  if (indic.length === 0) return { words: latin, unchecked: false };
+  const extra: string[] = [];
+  let unknown = false;
+  for (const w of indic) {
+    const syn = INDIC_PART_SYNONYMS[w];
+    if (!syn) { unknown = true; continue; }
+    extra.push(...syn);
+  }
+  const all = [...latin, ...extra];
+  if (all.length === 0) return { words: [], unchecked: true };
+  // A mixed part with one unknown Hindi word is still looked for by the words we CAN translate.
+  return { words: all, unchecked: unknown && extra.length === 0 && latin.length === 0 };
+}
+
+/**
  * Look for each named part in what was built. PURE.
  *
  * Deliberately generous toward "traced": ONE significant word found anywhere (a path, an identifier, a label, a
@@ -198,9 +230,9 @@ export function auditNamedParts(
     ...bodies.map((s) => `${String(s?.path ?? '')}\n${String(s?.content ?? '')}`),
   ].join('\n').toLowerCase();
   for (const part of audit.named) {
-    const words = significantWords(part);
-    if (words.some((w) => /[^\x00-\x7f]/.test(w))) { audit.unchecked.push(part); continue; }
-    if (words.some((w) => haystack.includes(stem(w)))) audit.traced.push(part);
+    const looked = auditWords(part);
+    if (looked.unchecked) { audit.unchecked.push(part); continue; }
+    if (looked.words.some((w) => haystack.includes(stem(w)) || haystack.includes(w))) audit.traced.push(part);
     else audit.untraced.push(part);
   }
   return audit;

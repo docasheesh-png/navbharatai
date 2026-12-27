@@ -106,13 +106,19 @@ describe('auditNamedParts — looked for in what was built', () => {
     expect(namedPartsNudge({ named: ['x'], traced: ['x'], untraced: [], unchecked: [] })).toBe('');
   });
 
-  it('a part written in a non-Latin script is contracted but never audited by word', () => {
+  it('a known Hindi part is audited through its English synonym; an unknown Hindi word stays unchecked', () => {
     const req = 'एक ऐप बनाओ जिसमें बारकोड स्कैनर, उधार खाता, स्टॉक और बिल हो';
     const parts = namedPartsOf(req);
     expect(parts.length).toBeGreaterThan(0);
-    const a = auditNamedParts(req, ['src/App.tsx'], [src('src/App.tsx', 'export default function App() {}')]);
-    expect(a.untraced).toEqual([]);
-    expect(a.unchecked).toEqual(parts);
+    const missing = auditNamedParts(req, ['src/App.tsx'], [src('src/App.tsx', 'export default function App() {}')]);
+    expect(missing.unchecked).toEqual([]);
+    expect(missing.untraced.length).toBeGreaterThan(0);
+    const found = auditNamedParts(req, ['src/BarcodeScanner.tsx'], [
+      src('src/App.tsx', 'const creditLedger = []; const stock = []; function Invoice() { return <BarcodeScanner /> }'),
+    ]);
+    expect(found.traced.length).toBeGreaterThan(0);
+    const unknown = auditNamedParts('एक ऐप बनाओ जिसमें कुआं हो', ['src/App.tsx'], [src('src/App.tsx', 'export default function App() {}')]);
+    if (unknown.named.length) expect(unknown.unchecked.length + unknown.untraced.length).toBeGreaterThan(0);
   });
 
   it('caps what one evaluation names back', () => {

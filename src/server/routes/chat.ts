@@ -910,7 +910,7 @@ Be helpful, concise, and accurate. If the user wants to build an app, guide them
             const proTail = appAsk && outcome?.reason !== 'stalled' && streamedText.trim() ? missingProLine(streamedText, message, replyLanguage ? chatReplyLanguageCategory(replyLanguage) : undefined) : '';
             if (proTail) res.write(`data: ${JSON.stringify({ c: proTail })}\n\n`);
             res.end('data: [DONE]\n\n');
-            if (outcome?.ok !== false && streamedText.trim()) {
+            if (streamedText.trim()) {
               void rememberFreeChatTurn(chatUid, chatConversationId, message, streamedText);
             }
           }

@@ -3794,6 +3794,11 @@ the flag entries above promise.
   router reads the request with the same intent the analysis used, so the two cannot disagree. Some non-template
   new builds move from complex to simple routing — the switch exists for exactly that. Test:
   `tests/aFeatureNamedInAnAppOrderIsNotTheTask.test.ts`.
+- **🔐 `AGENTV3_REQUEST_CONTRACT` — THE USER'S OWN CONSTRAINTS ARE RESTATED TO EVERY LANE (2026-12-27). ⚠️ NOT set;
+  default ON; `off` reverts.** `requestContract.ts` reads exclusions (`bina login`, `without ads`), an only/sirf limit,
+  a small-scope Hindi order (`simple rakhna`), and a true follow-up pointer (`usme login add karo`). The note is empty
+  when the request named none of these, so an ordinary "a todo app" is unchanged. It restates the user's words; it
+  does not add domain extras. Kill switch: `AGENTV3_REQUEST_CONTRACT=off`.
 - **🔐 `AGENTV3_REQUEST_SCOPE` — A LOGIN NOBODY ASKED FOR IS NOT BUILT (autopsy 70e030bb, 2026-10-04). ⚠️ NOT set;
   default ON; `off` reverts.** "An app which takes notes from online classes" opened on a username/password form with a
   hashed demo account, and "Clear Completed" (a to-do prop the contract invented) deleted every note. `requestScope.ts`:

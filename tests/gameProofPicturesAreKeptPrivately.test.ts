@@ -171,7 +171,9 @@ describe('30 days: the day in the key is the expiry, swept and refused', () => {
 });
 
 describe('the admin route: admin only, streamed, never a public URL', () => {
-  const KEY = 'game-proof-v1/2026-11-26/b-1/start-aaaaaaaaaaaa.jpg';
+  // The admin route expires a key by calendar day against Date.now(), so a fixture date ages out.
+  // 2026-11-26 was inside the 30-day window when this test was written and returned 410 on 2026-12-27.
+  const KEY = `game-proof-v1/${new Date().toISOString().slice(0, 10)}/b-1/start-aaaaaaaaaaaa.jpg`;
   function capture(verify: (req: any, res: any, next: () => void) => void, store: ProofPictureStore | null) {
     const chains = new Map<string, Array<(req: any, res: any, next: () => void) => any>>();
     const app = { get: (path: string, ...h: any[]) => { chains.set(`GET ${path}`, h); } };

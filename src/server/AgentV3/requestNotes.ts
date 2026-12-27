@@ -100,6 +100,7 @@ import { savedKeyNamesBuilderNote } from './CommandGovernance';
 import { savedAddressGoneBuilderNote } from './credentialProbe';
 import { renderNamedPartsContract } from './namedParts';
 import { renderRequestContract } from './requestContract';
+import { renderSolvePlan } from '../lib/solveAndCheck';
 
 export interface RequestNoteInputs {
   /** The user's words for this turn. */
@@ -234,6 +235,8 @@ export function requestNotesFor(input: RequestNoteInputs): RequestNotesResult {
     { code: 'named-parts', text: input.importTurn || input.bugHuntAskedByUser === true ? '' : namedPartsNote(input.prompt) },
     // The user's own exclusions, "only X", small-scope Hindi, and "usme" follow-ups. Empty when they named none.
     { code: 'request-contract', text: input.importTurn || input.bugHuntAskedByUser === true ? '' : renderRequestContract(input.prompt) },
+    // Complex requests get an ordered plan from the user's own parts. Simple requests stay unchanged.
+    { code: 'solve-plan', text: input.importTurn || input.bugHuntAskedByUser === true ? '' : renderSolvePlan(input.prompt) },
     // Which keys the app has, by name (Q-3791): told up front so no lane has to ask `.env` and be refused.
     { code: 'saved-keys', text: savedKeyNamesBuilderNote(input.savedKeyNames ?? []) },
     // The saved database address does not exist (Q-3797): said before any file is written, to every lane.

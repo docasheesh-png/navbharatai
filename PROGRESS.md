@@ -1,6 +1,15 @@
 > 📚 **Older entries are archived by month in `docs/progress/PROGRESS-YYYY-MM.md`** (moved verbatim on 2026-11-24, admin decision):
 > `PROGRESS-2026-06.md` (112), `PROGRESS-2026-07.md` (546), `PROGRESS-2026-08.md` (400), `PROGRESS-2026-09.md` (664), `PROGRESS-2026-10.md` (270). This file keeps the current month and every undated entry, and stays append-only.
 
+## 2026-12-27 — Solve and check: complex turns planned, answers and builds checked
+
+The first request-intelligence change read the user's words more carefully. This follow-up changes how a hard turn is solved. Default ON, no admin flag required. Simple greetings and a plain todo build pay nothing extra: no second model call.
+
+**Chat:** a complex question gets a solve-in-order instruction. A pure sum is answered exactly. A wrong sum or an unclosed code fence is corrected on the reply.
+**Build:** a complex request gets an ordered plan from the user's own parts. After the build, a login the user declined is named back to the builder if it was built anyway.
+
+**Locked by:** `src/server/lib/solveAndCheck.test.ts`.
+
 ## 2026-12-27 — Request intelligence: follow the user's words, remember this chat, recover faster
 
 Admin: make NavBharatAI more intelligent, toward superintelligence, and do what is needed.

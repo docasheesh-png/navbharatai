@@ -276,6 +276,7 @@ import { analyzeDependencyConstraints } from '../AI/reasoning/ConstraintSolver';
 import { analyzeTestCoverage, testCoverageSummary } from './TestCoverageAnalysis';
 import { analyzeRequirementCoverage, requirementCoverageSummary, currentRequestForCoverage } from './RequirementCoverage';
 import { auditNamedParts, namedPartsNudge, MAX_NUDGES } from './namedParts';
+import { declinedFeatureNudge } from '../lib/solveAndCheck';
 import { binaryTextWriteRefusal } from './binaryTextWrite';
 import { isKeyboardOnlyGame, touchGameNoteEnabled, touchPlayableNote } from './touchPlayableGame';
 import { vehicleShapeHalves, vehicleShapeFindings, handWrittenVehicleNote, type VehicleShapeHalves } from './handWrittenVehicleScan';
@@ -7471,6 +7472,8 @@ export class ToolDispatcher {
         try {
           if (this.namedPartsNudges < MAX_NUDGES) namedNudge = namedPartsNudge(auditNamedParts(requestText, snap.files, snap.sources));
           if (namedNudge) this.namedPartsNudges++;
+          const declined = declinedFeatureNudge(requestText, snap.sources);
+          if (declined) namedNudge = namedNudge ? `${namedNudge}\n\n${declined}` : declined;
         } catch { namedNudge = ''; }
         // Best-effort runnability pass (Phase 6 — Execution Quality): can the app
         // actually start/build? Reads package.json; never throws, never breaks

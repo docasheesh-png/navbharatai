@@ -2475,6 +2475,7 @@ REMOVING an extra website or extra domain: unused days are returned to the walle
     description: `NavBharatAI Pro is the agentic app-builder chat (now NavBharatAI Pro). You:
 • CONVERSATION — discuss ideas, plan features, ask questions (use the Plan/Advise modes for read-only planning).
 • BUILD — describe an app and it plans, codes, previews and ships a complete real project (not just a single HTML canvas).
+• PLAN AND CHECK — a complex request is turned into an ordered plan from the parts you named, and after the build the engine checks that a feature you declined was not added anyway.
 • EDIT — once an app exists, ask to change it and it patches precisely, preserving everything you didn't ask to change. A Hinglish follow-up that points at this app is read as a change to THIS app. If you ask to keep the app small, to leave a feature out, or to build only one thing, those limits are handed to the builder in your own words.
 Also supports: file attachments (text, code, .zip project import), image analysis (vision), and PDF reading.
 
@@ -2525,6 +2526,7 @@ Tap a tab to open that surface (it takes over the screen on mobile); tap it agai
 • Explains concepts in any language (Hindi, English, Hinglish, Tamil, Telugu, Bengali, Marathi, Punjabi, and more).
 • Analyzes documents (PDF/text files), describes images, reviews code.
 • Does NOT make pictures itself (admin 2026-09-30). Ask it for an image ("ek logo banao", "draw a red car") and it tells you exactly where pictures are made — tap **Mode** → **Image Generator AI**, describe the picture and press send; the first 5 pictures a day are free, then ₹1 each from the wallet — and it can write a good description for you to paste there.
+• Checks hard questions more carefully (2026-12-27). A simple greeting stays a short reply. A multi-part or step-by-step question is solved in order, a pure arithmetic question is answered exactly, and a wrong sum or an unclosed code block is corrected before the reply is finished.
 • Remembers the whole conversation, not just the last few messages (2026-11-25). The chat used to lose the start of a conversation after about 10–15 messages; it now carries a long conversation — both your messages and its own replies — and only shortens the middle of a genuinely huge thread, keeping the opening and the recent turns whole. So "what did I say at the beginning?" and a fact stated in your first message still work far later in the chat. When semantic memory is switched on for a signed-in user, this chat can also recall an earlier turn from THIS same conversation by meaning; another chat's words are never mixed in.
 • Writes the answer on screen as it is being written, word by word, instead of making you wait for the whole reply (2026-11-25). For a question that needs live web facts it also says on screen that it is looking them up.
 • Responds in the SAME language and tone the user writes in — Hindi reply for Hindi input, English for English, etc.

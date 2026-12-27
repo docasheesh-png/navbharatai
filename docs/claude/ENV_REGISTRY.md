@@ -3794,6 +3794,12 @@ the flag entries above promise.
   router reads the request with the same intent the analysis used, so the two cannot disagree. Some non-template
   new builds move from complex to simple routing — the switch exists for exactly that. Test:
   `tests/aFeatureNamedInAnAppOrderIsNotTheTask.test.ts`.
+- **🔐 `AGENTV3_SOLVE_PLAN` — A COMPLEX BUILD GETS AN ORDERED PLAN FROM THE USER'S OWN PARTS (2026-12-27). ⚠️ NOT set;
+  default ON; `off` reverts.** `solveAndCheck.ts` `renderSolvePlan`: a request with two or more named parts, or one
+  that is otherwise complex, gets a numbered plan every lane reads. A simple "a todo app" gets no plan. No extra
+  model call. Kill switch: `AGENTV3_SOLVE_PLAN=off`. Chat uses the separate `CHAT_SOLVE_AND_CHECK` switch (also
+  default ON): a complex question gets a solve-in-order instruction, a pure sum is answered exactly, and a wrong
+  sum or an unclosed code fence is corrected on the reply.
 - **🔐 `AGENTV3_REQUEST_CONTRACT` — THE USER'S OWN CONSTRAINTS ARE RESTATED TO EVERY LANE (2026-12-27). ⚠️ NOT set;
   default ON; `off` reverts.** `requestContract.ts` reads exclusions (`bina login`, `without ads`), an only/sirf limit,
   a small-scope Hindi order (`simple rakhna`), and a true follow-up pointer (`usme login add karo`). The note is empty

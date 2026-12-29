@@ -6,7 +6,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockReq, mockRes } from './helpers/routeTestUtils';
 
 const bucketCalls = vi.hoisted(() => ({ names: [] as string[], saved: [] as Array<{ key: string; opts: any }>, deleted: [] as string[] }));
@@ -172,6 +172,11 @@ describe('30 days: the day in the key is the expiry, swept and refused', () => {
 
 describe('the admin route: admin only, streamed, never a public URL', () => {
   const KEY = 'game-proof-v1/2026-11-26/b-1/start-aaaaaaaaaaaa.jpg';
+  // The route asks readProofPicture, which defaults to Date.now(). The fixture day is 2026-11-26, so a wall clock
+  // more than 30 days later answers 410 for a picture the assertions expect to serve or miss. Freeze the clock
+  // on the fixture instant; the 30-day retention checks themselves stay unchanged.
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(NOW); });
+  afterEach(() => { vi.useRealTimers(); });
   function capture(verify: (req: any, res: any, next: () => void) => void, store: ProofPictureStore | null) {
     const chains = new Map<string, Array<(req: any, res: any, next: () => void) => any>>();
     const app = { get: (path: string, ...h: any[]) => { chains.set(`GET ${path}`, h); } };

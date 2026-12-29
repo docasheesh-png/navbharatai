@@ -127,7 +127,9 @@ describe('3 · a recipe\'s dependency is installed, not named', () => {
     expect(install).toContain('/tmp/nbai-npm-install.lock');
     expect(res.content).toMatch(/📦 Installed @types\/three@\^0\.180\.0, three@\^0\.180\.0 into package\.json/);
     expect(recorded.get('package.json')).toContain('"three"');
-  });
+    // Isolated ~1.6 s; under coverage ~3.9 s. generate_game_shell writes the kit and its missing layers through
+    // ToolDispatcher, which the full instrumented suite has pushed past the 20 s default. Same assertions.
+  }, 45_000);
 
   it('any other recipe\'s "Add the dependency" line is replaced by what really happened', async () => {
     const res = await dispatcher(act, recorded).dispatch(call('run_recipe', { name: 'generate_qr', input: {} }), 'architect');

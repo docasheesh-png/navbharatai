@@ -1,6 +1,18 @@
 > 📚 **Older entries are archived by month in `docs/progress/PROGRESS-YYYY-MM.md`** (moved verbatim on 2026-11-24, admin decision):
 > `PROGRESS-2026-06.md` (112), `PROGRESS-2026-07.md` (546), `PROGRESS-2026-08.md` (400), `PROGRESS-2026-09.md` (664), `PROGRESS-2026-10.md` (270). This file keeps the current month and every undated entry, and stays append-only.
 
+## 2026-12-29 — Unblock main: node-forge 1.6.0, proof-picture clock, suite-only flakes
+
+`main` could not pass the local CI gate: `audit:gate` blocked on `node-forge@1.4.5` (GHSA-9qhm-wq3j-j774, GHSA-q5xr-2c22-5qfr), `tests/gameProofPicturesAreKeptPrivately.test.ts` used the wall clock against a 2026-11-26 fixture and answered 410 after 30 days, and three suite-only failures appeared only in the full instrumented run.
+
+- `node-forge` `^1.4.2` → `^1.6.0` (lockfile regenerated). 1.6.0 is the current patched release and covers both high advisories (fixed in 1.4.6 and 1.5.0) plus the later moderate fixes. No allowlist entry. The lockfile floor in `tests/runtimeParsersCarryTheirSecurityFixes.test.ts` is now `>=1.6.0`. The older GHSA-86w9-cpqp-85rv allowlist stays: that signature-verification advisory is still unfixed, and production still never verifies with forge.
+- The admin proof-picture route tests freeze `Date` at `2026-11-26T10:00:00Z`. Same 200/404/410 assertions and the same 30-day retention.
+- `gamesGetRecordedSounds` compile check: isolated ~1.1 s, coverage ~2.9 s; full suite hit the 20 s default. Generate the shell once and allow 45 s. Assertions unchanged.
+- `theCandyGameAutopsy` game-shell install: isolated ~1.6 s, coverage ~3.9 s; full suite hit 20 s. Allow 45 s. Assertions unchanged.
+- `theTownIsPlannedInSlices`: isolated p90 ~4.8 ms, worst slice ~27 ms. Full suite failed p90 at 10.65 ms with a 16.9 s stalled slice, and the file itself ran ~70 s. Remeasure when a slice is ≥ 200 ms (a stall, not the planner); keep the 6 ms / 10 ms bounds; file timeout 90 s.
+- `canaryResumeProvenance` identity-writer census: isolated ~1.0 s, coverage ~2.2 s; the unblock run's full suite hit the 20 s default. File timeout 45 s. Assertions unchanged.
+- `aGameIsPlayedBeforeItIsDone` keyboard-only playtest: isolated the phone stage finishes in ~63 s; the CI browser job (two Chromiums) hit the 90 s production budget at 90.8 s, scored mobile 0 without checking the phone, and reported GAME_PLAYTEST_OK. The test now requires `phoneChecked`, and the harness budget is 120 s. Production `PLAYTEST_BUDGET_MS` stays 90 s. The catch assertions are unchanged.
+
 ## 2026-12-26 — Game engine: playable starters for unmatched requests, fighting, tower defense and India tables
 
 Admin: "navbharatai ka game engine ko aur strong aur flexible banao. user jo bole wahi ban jaye."

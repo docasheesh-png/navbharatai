@@ -13,9 +13,9 @@ import { mapOptionsFor } from '../src/server/lib/athreeMap/athreeMapKinds';
 import { recipeFilePool } from '../src/server/lib/gameRecipeLayers';
 import { OPEN_WORLD_BRIDGE_PATH } from '../src/server/lib/GameOpenWorldGenerator';
 
-// Builds real Athree towns; on a loaded CI runner some tests passed the default 20 s cap and flaked. A 45 s limit
-// for this file only; no production code changes.
-vi.setConfig({ testTimeout: 45_000 });
+// Builds real Athree towns. Isolated the file is ~22 s; coverage alone ~42 s; the full instrumented suite has
+// taken ~70 s and one slice measurement saw a 16.9 s stall. 90 s covers that legitimate planning work.
+vi.setConfig({ testTimeout: 90_000 });
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const TOWNS: Array<[string, Record<string, unknown>]> = [
@@ -51,7 +51,8 @@ describe('⏱️ the town plan in slices is the town plan at once', () => {
 
   it('one slice stays near its budget: half of them within 6 ms and nine in ten within 10 ms of a 4 ms budget (measured)', () => {
     const A = loadAthree();
-    for (const [name, opts] of TOWNS.slice(0, 2).concat([['5 km dense highway town', { seed: 15, ...mapOptionsFor({ archetype: 'island', sizeKm: 5 }), roadStyle: 'highway', density: 'dense' }]])) {
+    const towns = TOWNS.slice(0, 2).concat([['5 km dense highway town', { seed: 15, ...mapOptionsFor({ archetype: 'island', sizeKm: 5 }), roadStyle: 'highway', density: 'dense' }]]);
+    const measure = (opts: Record<string, unknown>): number[] => {
       const w = A.createAthreeWorld(opts);
       const times: number[] = [];
       for (;;) {
@@ -61,6 +62,14 @@ describe('⏱️ the town plan in slices is the town plan at once', () => {
         if (done) break;
       }
       times.sort((p, q) => p - q);
+      return times;
+    };
+    for (const [name, opts] of towns) {
+      // Isolated worst slice is ~27 ms. A slice of hundreds of milliseconds is the suite stalling the worker
+      // (one full run recorded 16.9 s), not the planner missing its 4 ms budget. Remeasure that stall; keep
+      // the same 6 ms / 10 ms bounds, and fail with the last sample if every attempt still misses them.
+      let times = measure(opts);
+      for (let attempt = 0; attempt < 2 && times[times.length - 1] >= 200; attempt++) times = measure(opts);
       const at = (f: number): number => times[Math.min(times.length - 1, Math.floor(times.length * f))];
       expect(times.length, name).toBeGreaterThan(20);
       expect(at(0.5), `${name} median slice`).toBeLessThan(6);

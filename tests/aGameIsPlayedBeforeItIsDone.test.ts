@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { makeTempDir } from './helpers/tempDir';
 import {
   gamePlaytestModule, gamePlaytestConfig, gamePlaytestScript, parsePlaytest, playtestVerdict, scorePlaytest,
-  isCanvasGameProject, replayFromCode, gamePlaytestEnabled, PLAYTEST_RESULT_MARKER, type PlaytestRun,
+  isCanvasGameProject, replayFromCode, gamePlaytestEnabled, phoneUnmeasured, PLAYTEST_RESULT_MARKER, type PlaytestRun,
 } from '../src/server/AgentV3/gamePlaytest';
 import { buildFindingSuggestions } from '../src/server/AgentV3/buildFindingSuggestions';
 
@@ -75,9 +75,13 @@ describe.skipIf(!haveBrowser)('the playtest, in a real browser, against games bu
     if (runs[path]) return runs[path];
     const dir = makeTempDir('nbai-playtest-');
     const file = join(dir, 'run.mjs');
-    writeFileSync(file, gamePlaytestModule(gamePlaytestConfig(base + path), `import playwright from '${PW}';\nconst { chromium } = playwright;`));
+    // Production keeps the 90 s playtest budget. This file runs beside another Chromium in CI, and one
+    // keyboard-only play then hit that budget at 90.8 s before the phone stage, so mobile scored 0 without
+    // being checked and the verdict stayed OK. Give the test harness time to finish the phone stage.
+    const config = { ...gamePlaytestConfig(base + path), budgetMs: 120_000 };
+    writeFileSync(file, gamePlaytestModule(config, `import playwright from '${PW}';\nconst { chromium } = playwright;`));
     const { execFile } = await import('node:child_process');
-    const stdout = await new Promise<string>((res, rej) => execFile(process.execPath, [file], { env: { ...process.env, PLAYWRIGHT_BROWSERS_PATH: BROWSERS }, timeout: 120_000 }, (e, o) => (e ? rej(e) : res(o))));
+    const stdout = await new Promise<string>((res, rej) => execFile(process.execPath, [file], { env: { ...process.env, PLAYWRIGHT_BROWSERS_PATH: BROWSERS }, timeout: 150_000 }, (e, o) => (e ? rej(e) : res(o))));
     runs[path] = parsePlaytest(stdout);
     return runs[path];
   }
@@ -90,7 +94,7 @@ describe.skipIf(!haveBrowser)('the playtest, in a real browser, against games bu
     expect(blank.brightness).toBeLessThanOrEqual(35);
     expect(good.brightness!).toBeGreaterThan(blank.brightness! + 40);
     expect(playtestVerdict(blank, REPLAY_WIRED).message).toContain(`picture brightness ${blank.brightness}/255, contrast ${blank.spread}`);
-  }, 300_000);
+  }, 360_000);
   it('a game that works scores as playable: it runs, moves, answers the keys, a drag and a thumb', async () => {
     const run = await play('/good');
     const v = playtestVerdict(run, REPLAY_WIRED);
@@ -101,7 +105,7 @@ describe.skipIf(!haveBrowser)('the playtest, in a real browser, against games bu
     expect(v.score!.dimensions.stable).toBe(100);
     expect(v.score!.overall).toBeGreaterThanOrEqual(85);
     expect(v.message).toMatch(/^Game Quality Score \d+\/100/);
-  }, 150_000);
+  }, 180_000);
 
   it('THE GAP: a game that paints beautifully and ignores every control is caught, and Controls is the weakest', async () => {
     const v = playtestVerdict(await play('/deaf'), REPLAY_WIRED);
@@ -110,15 +114,19 @@ describe.skipIf(!haveBrowser)('the playtest, in a real browser, against games bu
     expect(v.score!.dimensions.responds).toBe(0);
     expect(v.score!.weakest).toBe('responds');
     expect(v.message).toMatch(/did not respond to the arrows\/WASD, Space or a drag/);
-  }, 150_000);
+  }, 180_000);
 
   it('a keyboard-only game works on a desktop and is caught on a phone', async () => {
-    const v = playtestVerdict(await play('/keyboard-only'), REPLAY_WIRED);
+    const run = await play('/keyboard-only');
+    // An unfinished phone stage also scores mobile 0, and that unmeasured zero must not read as a catch.
+    expect(run.phoneChecked).toBe(true);
+    expect(phoneUnmeasured(run)).toBe(false);
+    const v = playtestVerdict(run, REPLAY_WIRED);
     expect(v.score!.dimensions.responds).toBeGreaterThanOrEqual(85);
     expect(v.score!.dimensions.mobile).toBe(0);
     expect(v.code).toBe('GAME_PLAYTEST_ISSUES');
     expect(v.score!.weakest).toBe('mobile');
-  }, 150_000);
+  }, 180_000);
 
   it('a game that throws the moment the player moves is caught as unstable, with the error', async () => {
     const run = await play('/crash');
@@ -127,19 +135,19 @@ describe.skipIf(!haveBrowser)('the playtest, in a real browser, against games bu
     expect(v.score!.dimensions.stable).toBeLessThan(100);
     expect(v.message).toMatch(/player\.velocity is undefined/);
     expect(v.code).toBe('GAME_PLAYTEST_ISSUES');
-  }, 150_000);
+  }, 180_000);
 
   it('a blank, single-colour game screen is caught as not running', async () => {
     const v = playtestVerdict(await play('/blank'), REPLAY_WIRED);
     expect(v.score!.dimensions.runs).toBe(0);
     expect(v.code).toBe('GAME_PLAYTEST_ISSUES');
-  }, 150_000);
+  }, 180_000);
 
   it('a page with no game surface is NOT RUN — never a pass', async () => {
     const run = await play('/no-canvas');
     expect(run.ok).toBe(false);
     expect(playtestVerdict(run, REPLAY_WIRED).code).toBe('GAME_PLAYTEST_NOT_RUN');
-  }, 150_000);
+  }, 180_000);
 });
 
 describe('the score is made of measurements', () => {

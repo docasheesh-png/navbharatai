@@ -10,6 +10,7 @@
 - `gamesGetRecordedSounds` compile check: isolated ~1.1 s, coverage ~2.9 s; full suite hit the 20 s default. Generate the shell once and allow 45 s. Assertions unchanged.
 - `theCandyGameAutopsy` game-shell install: isolated ~1.6 s, coverage ~3.9 s; full suite hit 20 s. Allow 45 s. Assertions unchanged.
 - `theTownIsPlannedInSlices`: isolated p90 ~4.8 ms, worst slice ~27 ms. Full suite failed p90 at 10.65 ms with a 16.9 s stalled slice, and the file itself ran ~70 s. Remeasure when a slice is ≥ 200 ms (a stall, not the planner); keep the 6 ms / 10 ms bounds; file timeout 90 s.
+- `canaryResumeProvenance` identity-writer census: isolated ~1.0 s, coverage ~2.2 s; the unblock run's full suite hit the 20 s default. File timeout 45 s. Assertions unchanged.
 
 ## 2026-12-26 — Game engine: playable starters for unmatched requests, fighting, tower defense and India tables
 

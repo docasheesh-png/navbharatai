@@ -18,7 +18,13 @@ describe('Dependabot keeps undici on the 7.x line on purpose', () => {
   });
 });
 
-describe('all installed and locked undici copies include the content-encoding DoS fix', () => {
+describe('all installed and locked undici copies include the December 2026 security fixes', () => {
+  it('runs on a Node whose bundled undici is at least 6.29.2', () => {
+    // Global fetch uses Node's bundled undici, not the npm package. 6.29.2 is the
+    // 6.x release that fixes the paused-parser crash in fetch() (GHSA-h5rf-4xrf-76mc).
+    expect(satisfies(process.versions.undici ?? '0.0.0', '>=6.29.2')).toBe(true);
+  });
+
   it('keeps the direct dependency and shared override on the patched 7.x floor', () => {
     expect(satisfies(minVersion(manifest.dependencies.undici), '>=7.30.1 <8')).toBe(true);
     // The shared override FOLLOWS the direct dependency ("$undici") instead of repeating its range. A
@@ -31,7 +37,7 @@ describe('all installed and locked undici copies include the content-encoding Do
   it('overrides e2b’s optional alias without changing its major version', () => {
     const alias = manifest.overrides.e2b?.undici8;
     expect(alias).toMatch(/^npm:undici@/);
-    expect(satisfies(minVersion(alias.replace('npm:undici@', '')), '>=8.12.2 <9')).toBe(true);
+    expect(satisfies(minVersion(alias.replace('npm:undici@', '')), '>=8.14.1 <9')).toBe(true);
     expect(lock.packages['node_modules/undici8'].name).toBe('undici');
     expect(lock.packages['node_modules/undici8'].optional).toBe(true);
   });
@@ -43,7 +49,7 @@ describe('all installed and locked undici copies include the content-encoding Do
       'node_modules/undici', 'node_modules/undici8',
     ]));
     for (const [path, entry] of copies as [string, { version: string }][]) {
-      expect(satisfies(entry.version, '>=7.30.1 <8 || >=8.12.2 <9'), path).toBe(true);
+      expect(satisfies(entry.version, '>=7.30.1 <8 || >=8.14.1 <9'), path).toBe(true);
     }
   });
 
@@ -62,7 +68,7 @@ describe('all installed and locked undici copies include the content-encoding Do
       throw error;
     }
     const installedAlias = JSON.parse(readFileSync(aliasPath, 'utf8'));
-    expect(satisfies(installedAlias.version, '>=8.12.2 <9')).toBe(true);
+    expect(satisfies(installedAlias.version, '>=8.14.1 <9')).toBe(true);
     expect(installedAlias.version).toBe(lock.packages['node_modules/undici8'].version);
   });
 });

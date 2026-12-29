@@ -1,6 +1,10 @@
 > 📚 **Older entries are archived by month in `docs/progress/PROGRESS-YYYY-MM.md`** (moved verbatim on 2026-11-24, admin decision):
 > `PROGRESS-2026-06.md` (112), `PROGRESS-2026-07.md` (546), `PROGRESS-2026-08.md` (400), `PROGRESS-2026-09.md` (664), `PROGRESS-2026-10.md` (270). This file keeps the current month and every undated entry, and stays append-only.
 
+## 2026-12-29 — Remaining undici copies: e2b alias 8.14.1 and Node 22.24.0
+
+PR #4789 updates the direct undici copy to 7.30.5. Two other copies stayed behind. e2b loads its optional `undici8` alias first on Node 22, and 8.12.2 is still inside the December advisories fixed in 8.14.1. Global `fetch` uses the undici bundled with Node, and the runtime image `node:22.23.4` ships undici 6.29.1, which is still exposed to the paused-parser crash fixed in 6.29.2. The alias is now 8.14.1, and every platform Node pin is 22.24.0. The version tests lock both floors, and a runtime check fails if the Node running the suite still bundles undici older than 6.29.2.
+
 ## 2026-12-26 — Game engine: playable starters for unmatched requests, fighting, tower defense and India tables
 
 Admin: "navbharatai ka game engine ko aur strong aur flexible banao. user jo bole wahi ban jaye."

@@ -154,7 +154,7 @@
     "undici": "$undici",
     "js-yaml": "^4.3.2",
     "nanoid": "^3.3.17",
-    "tar": "^8.0.5",
+    "tar": "^8.2.3",
     "basic-ftp": "6.2.1",
     "unzipper": "^0.12.5",
     "monaco-editor": {

@@ -1,6 +1,14 @@
 > 📚 **Older entries are archived by month in `docs/progress/PROGRESS-YYYY-MM.md`** (moved verbatim on 2026-11-24, admin decision):
 > `PROGRESS-2026-06.md` (112), `PROGRESS-2026-07.md` (546), `PROGRESS-2026-08.md` (400), `PROGRESS-2026-09.md` (664), `PROGRESS-2026-10.md` (270). This file keeps the current month and every undated entry, and stays append-only.
 
+## 2026-12-29 — tar 8.2.3 clears the new high advisories blocking the undici bump
+
+`npm run audit:gate` failed on `main` and on PR #4789 after two new high `tar` advisories: GHSA-q6pp-gp3x-fc7h (`ReadEntry.arrayBuffer()` disclosing neighbouring process memory, fixed in 8.1.4) and GHSA-qxp6-2fh7-hvwj (`extract()` of a gzip stream that fails partway throwing from a zlib `data` handler, fixed in 8.1.5). The override was `"tar": "^8.0.5"`, so every consumer resolved to 8.0.5.
+
+- Override `"tar": "^8.2.3"`; lockfile regenerated. 8.2.3 is the current patched release and also carries the later 8.1.6–8.2.3 parser and Windows extract fixes. No allowlist entry.
+- Consumers still resolve to one copy: `@capacitor/cli` (`tar.extract({ file, cwd })` of the platform templates), `e2b` (`tar.create({ gzip, cwd, follow, noDirRecurse, file }, paths)`), `firebase-tools` (`tar.create({ gzip, file, cwd, portable }, files)`), and `node-gyp` (`tar.extract`). Those option names are unchanged in 8.2.3. A gzip create/extract round-trip and the Capacitor iOS SPM template extract both succeeded; `npx cap --version` still prints 8.6.3.
+- `tests/runtimeParsersCarryTheirSecurityFixes.test.ts` now floors every locked `tar` copy at `>=8.2.3` and checks that `extract` and `create` still round-trip a gzip archive.
+
 ## 2026-12-29 — Unblock main: node-forge 1.6.0, proof-picture clock, suite-only flakes
 
 `main` could not pass the local CI gate: `audit:gate` blocked on `node-forge@1.4.5` (GHSA-9qhm-wq3j-j774, GHSA-q5xr-2c22-5qfr), `tests/gameProofPicturesAreKeptPrivately.test.ts` used the wall clock against a 2026-11-26 fixture and answered 410 after 30 days, and three suite-only failures appeared only in the full instrumented run.

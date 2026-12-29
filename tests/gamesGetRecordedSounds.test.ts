@@ -169,13 +169,18 @@ export const audio = { load: async (n: string, u: string, g: number) => { (globa
     expect(byName.bad).toBeUndefined(); expect(byName.worse).toBeUndefined();
   });
   it('the audio module, shell and sound library all compile; the shell loads the library once, after unlock', () => {
-    const files = { ...generateGameVfxAudio().files, ...generateGameShell().files, ['seeded/' + GAME_SOUND_LIBRARY_PATH]: generateSoundLibraryModule(SOUND_LIBRARY.slice(0, 3)) };
+    // Isolated this is ~1 s; under coverage ~3 s. The full instrumented suite has pushed it past the 20 s default
+    // because it generates the kit and asks the TypeScript compiler to transpile every file. The work is the
+    // assertion, so the timeout follows the measured cost; no check is removed.
+    const vfx = generateGameVfxAudio();
+    const generatedShell = generateGameShell();
+    const files = { ...vfx.files, ...generatedShell.files, ['seeded/' + GAME_SOUND_LIBRARY_PATH]: generateSoundLibraryModule(SOUND_LIBRARY.slice(0, 3)) };
     for (const [path, src] of Object.entries(files)) {
       if (!/\.tsx?$/.test(path)) continue;
       const out = ts.transpileModule(src, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, jsx: ts.JsxEmit.ReactJSX }, reportDiagnostics: true });
       expect(out.diagnostics?.filter((d) => d.category === ts.DiagnosticCategory.Error), path).toEqual([]);
     }
-    const shell = Object.values(generateGameShell().files).find((src) => src.includes("from './fx/soundLibrary'"))!;
+    const shell = Object.values(generatedShell.files).find((src) => src.includes("from './fx/soundLibrary'"))!;
     expect(shell).toContain("import { loadSoundLibrary } from './fx/soundLibrary';");
     expect(shell.indexOf('audio.unlock();')).toBeLessThan(shell.indexOf('loadSoundLibrary();'));
     // The kit always ships the stand-in, so the shell's import resolves in a game seeded without recorded sounds.
@@ -186,7 +191,7 @@ export const audio = { load: async (n: string, u: string, g: number) => { (globa
     for (const name of ['loadSoundLibrary', 'startAmbience']) expect(generateSoundLibraryModule(SOUND_LIBRARY.slice(0, 2))).toContain(`export function ${name}(`);
     const audio = Object.entries(files).find(([p]) => p.endsWith('fx/audio.ts'))![1];
     expect(audio).toContain('this.gains.get(name)');
-  });
+  }, 45_000);
   it('published games serve recorded audio with an audio content type', () => {
     expect(contentTypeFor('public/sfx/library/step.ogg')).toBe('audio/ogg');
     expect(contentTypeFor('x.m4a')).toBe('audio/mp4');

@@ -29,7 +29,7 @@ ARG TEMURIN_21=eclipse-temurin:21-jdk-jammy
 FROM ${TEMURIN_17} AS jdk17
 FROM ${TEMURIN_21} AS jdk21
 
-FROM node:22.23.4-bookworm
+FROM node:22.24.0-bookworm
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
       git curl unzip zip ca-certificates perl \

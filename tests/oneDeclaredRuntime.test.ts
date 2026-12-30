@@ -27,10 +27,11 @@ const root = join(__dirname, '..');
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { engines?: { node?: string } };
 const WORKFLOW_DIR = join(root, '.github/workflows');
 const workflows = readdirSync(WORKFLOW_DIR).filter((f) => /\.ya?ml$/.test(f));
-// Node's global fetch uses its bundled undici, not the npm override. Node 22.23.4
-// includes undici 6.29.1, fixing GHSA-xjj6-f33q-929c without a Node major upgrade.
-// https://nodejs.org/en/blog/release/v22.23.4
-const PATCHED_NODE_VERSION = '22.23.4';
+// Node's global fetch uses its bundled undici, not the npm override. Node 22.24.0
+// includes undici 6.29.2, which fixes the fetch() paused-parser crash
+// (GHSA-h5rf-4xrf-76mc) and the other 6.x advisories published with it.
+// https://nodejs.org/en/blog/release/v22.24.0
+const PATCHED_NODE_VERSION = '22.24.0';
 
 /** The major version a `>=22`-style range requires. */
 const requiredMajor = (): number => {

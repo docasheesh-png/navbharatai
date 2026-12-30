@@ -4,6 +4,25 @@
 ## 2026-12-29 — Remaining undici copies: e2b alias 8.14.1 and Node 22.24.0
 
 PR #4789 updates the direct undici copy to 7.30.5. Two other copies stayed behind. e2b loads its optional `undici8` alias first on Node 22, and 8.12.2 is still inside the December advisories fixed in 8.14.1. Global `fetch` uses the undici bundled with Node, and the runtime image `node:22.23.4` ships undici 6.29.1, which is still exposed to the paused-parser crash fixed in 6.29.2. The alias is now 8.14.1, and every platform Node pin is 22.24.0. The version tests lock both floors, and a runtime check fails if the Node running the suite still bundles undici older than 6.29.2.
+## 2026-12-29 — tar 8.2.3 clears the new high advisories blocking the undici bump
+
+`npm run audit:gate` failed on `main` and on PR #4789 after two new high `tar` advisories: GHSA-q6pp-gp3x-fc7h (`ReadEntry.arrayBuffer()` disclosing neighbouring process memory, fixed in 8.1.4) and GHSA-qxp6-2fh7-hvwj (`extract()` of a gzip stream that fails partway throwing from a zlib `data` handler, fixed in 8.1.5). The override was `"tar": "^8.0.5"`, so every consumer resolved to 8.0.5.
+
+- Override `"tar": "^8.2.3"`; lockfile regenerated. 8.2.3 is the current patched release and also carries the later 8.1.6–8.2.3 parser and Windows extract fixes. No allowlist entry.
+- Consumers still resolve to one copy: `@capacitor/cli` (`tar.extract({ file, cwd })` of the platform templates), `e2b` (`tar.create({ gzip, cwd, follow, noDirRecurse, file }, paths)`), `firebase-tools` (`tar.create({ gzip, file, cwd, portable }, files)`), and `node-gyp` (`tar.extract`). Those option names are unchanged in 8.2.3. A gzip create/extract round-trip and the Capacitor iOS SPM template extract both succeeded; `npx cap --version` still prints 8.6.3.
+- `tests/runtimeParsersCarryTheirSecurityFixes.test.ts` now floors every locked `tar` copy at `>=8.2.3` and checks that `extract` and `create` still round-trip a gzip archive.
+
+## 2026-12-29 — Unblock main: node-forge 1.6.0, proof-picture clock, suite-only flakes
+
+`main` could not pass the local CI gate: `audit:gate` blocked on `node-forge@1.4.5` (GHSA-9qhm-wq3j-j774, GHSA-q5xr-2c22-5qfr), `tests/gameProofPicturesAreKeptPrivately.test.ts` used the wall clock against a 2026-11-26 fixture and answered 410 after 30 days, and three suite-only failures appeared only in the full instrumented run.
+
+- `node-forge` `^1.4.2` → `^1.6.0` (lockfile regenerated). 1.6.0 is the current patched release and covers both high advisories (fixed in 1.4.6 and 1.5.0) plus the later moderate fixes. No allowlist entry. The lockfile floor in `tests/runtimeParsersCarryTheirSecurityFixes.test.ts` is now `>=1.6.0`. The older GHSA-86w9-cpqp-85rv allowlist stays: that signature-verification advisory is still unfixed, and production still never verifies with forge.
+- The admin proof-picture route tests freeze `Date` at `2026-11-26T10:00:00Z`. Same 200/404/410 assertions and the same 30-day retention.
+- `gamesGetRecordedSounds` compile check: isolated ~1.1 s, coverage ~2.9 s; full suite hit the 20 s default. Generate the shell once and allow 45 s. Assertions unchanged.
+- `theCandyGameAutopsy` game-shell install: isolated ~1.6 s, coverage ~3.9 s; full suite hit 20 s. Allow 45 s. Assertions unchanged.
+- `theTownIsPlannedInSlices`: isolated p90 ~4.8 ms, worst slice ~27 ms. Full suite failed p90 at 10.65 ms with a 16.9 s stalled slice, and the file itself ran ~70 s. Remeasure when a slice is ≥ 200 ms (a stall, not the planner); keep the 6 ms / 10 ms bounds; file timeout 90 s.
+- `canaryResumeProvenance` identity-writer census: isolated ~1.0 s, coverage ~2.2 s; the unblock run's full suite hit the 20 s default. File timeout 45 s. Assertions unchanged.
+- `aGameIsPlayedBeforeItIsDone` keyboard-only playtest: isolated the phone stage finishes in ~63 s; the CI browser job (two Chromiums) hit the 90 s production budget at 90.8 s, scored mobile 0 without checking the phone, and reported GAME_PLAYTEST_OK. The test now requires `phoneChecked`, and the harness budget is 120 s. Production `PLAYTEST_BUDGET_MS` stays 90 s. The catch assertions are unchanged.
 
 ## 2026-12-26 — Game engine: playable starters for unmatched requests, fighting, tower defense and India tables
 

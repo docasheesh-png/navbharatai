@@ -1,7 +1,11 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import ts from 'typescript';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// Whole-tree TypeScript censuses. Isolated the identity-writer scan is ~1.0 s and ~2.2 s under coverage;
+// the full instrumented suite pushed it past the 20 s default. The scans are the assertions.
+vi.setConfig({ testTimeout: 45_000 });
 import { canaryWorkspaceId, isCanaryWorkspace } from './canaryIsolation';
 import { isWorkspaceId, ownedByVerifiedUid, workspaceIdFor } from '../../lib/workspaceIdentity';
 

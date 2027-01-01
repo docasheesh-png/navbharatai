@@ -8,6 +8,16 @@ After merging `main` into the remaining-undici branch, `npm audit` reported a ne
 ## 2026-12-29 — Remaining undici copies: e2b alias 8.14.1 and Node 22.24.0
 
 PR #4789 updates the direct undici copy to 7.30.5. Two other copies stayed behind. e2b loads its optional `undici8` alias first on Node 22, and 8.12.2 is still inside the December advisories fixed in 8.14.1. Global `fetch` uses the undici bundled with Node, and the runtime image `node:22.23.4` ships undici 6.29.1, which is still exposed to the paused-parser crash fixed in 6.29.2. The alias is now 8.14.1, and every platform Node pin is 22.24.0. The version tests lock both floors, and a runtime check fails if the Node running the suite still bundles undici older than 6.29.2.
+## 2027-01-01 — ws 8.23.4 and js-yaml 4.3.3 clear the new high advisories
+
+`npm run audit:gate` on `main` (`63f4e2332`) failed on two high packages. `ws` 8.23.1 is the production WebSocket library (Sonic voice and online royale) and is covered by GHSA-25qv-j4h4-x525, GHSA-8862-65x6-997w, GHSA-rx28-c24h-x234 and GHSA-w7p6-25gg-jppr, all fixed in 8.23.4. `js-yaml` 4.3.2 is held by the override and is covered by GHSA-2xrw-5p2q-h55j, fixed in 4.3.3. The 5.x line is a major jump and was not taken.
+
+- `ws` `^8.23.1` → `^8.23.4`; override `"js-yaml": "^4.3.3"`. Lockfile regenerated. One copy of each. `@google/genai`, `openai` and `firebase-tools` resolve to the same `ws` 8.23.4. No allowlist entry.
+- `tests/runtimeParsersCarryTheirSecurityFixes.test.ts` floors every locked `ws` copy at `>=8.23.4` and every `js-yaml` copy at `>=4.3.3`.
+- `tests/patchedWsAndYamlStillDoTheirJobs.test.ts` opens a local WebSocket, sends and receives one ordinary message, and parses an ordinary YAML document.
+
+`glob` 10.5.0, 13.0.6 and 7.2.3 stay. GHSA-ph72-6qx5-m2gq and GHSA-w4g8-mp59-hhc3 are fixed only in glob 15, and glob 15 removes `globStream` and changes the iterator types. That is a major jump for `firebase-tools`, `e2b`, `@capacitor/cli` and `rimraf`, so it is not a clearly safe upgrade. Those advisories are moderate and low; the audit gate does not block them. Remaining exposure: glob 10.5.0 and 13.0.6.
+
 ## 2026-12-29 — tar 8.2.3 clears the new high advisories blocking the undici bump
 
 `npm run audit:gate` failed on `main` and on PR #4789 after two new high `tar` advisories: GHSA-q6pp-gp3x-fc7h (`ReadEntry.arrayBuffer()` disclosing neighbouring process memory, fixed in 8.1.4) and GHSA-qxp6-2fh7-hvwj (`extract()` of a gzip stream that fails partway throwing from a zlib `data` handler, fixed in 8.1.5). The override was `"tar": "^8.0.5"`, so every consumer resolved to 8.0.5.

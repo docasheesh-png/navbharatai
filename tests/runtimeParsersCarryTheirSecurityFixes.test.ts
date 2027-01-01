@@ -18,6 +18,11 @@ const FLOORS: Record<string, { range: string; advisories: string[] }> = {
   // 8.2.3 is the current patched release: the two high advisories are fixed in 8.1.4 and 8.1.5, and 8.2.3 also carries
   // the later 8.1.6–8.2.3 parser and Windows extract fixes. Consumers call tar.extract({ file, cwd }) and tar.create(...).
   tar: { range: '>=8.2.3', advisories: ['GHSA-q6pp-gp3x-fc7h', 'GHSA-qxp6-2fh7-hvwj'] },
+  // ws is the production WebSocket library (Sonic voice and online royale). 8.23.4 is the current patched release
+  // for the four high DoS advisories; two of them were already fixed in 8.23.2.
+  ws: { range: '>=8.23.4', advisories: ['GHSA-25qv-j4h4-x525', 'GHSA-8862-65x6-997w', 'GHSA-rx28-c24h-x234', 'GHSA-w7p6-25gg-jppr'] },
+  // js-yaml is a dev dependency used to read workflow and Cloud Build YAML. 4.3.3 is the 4.x fix; 5.x is a major jump.
+  'js-yaml': { range: '>=4.3.3', advisories: ['GHSA-2xrw-5p2q-h55j'] },
 };
 
 function copiesOf(name: string): Array<[string, string]> {
